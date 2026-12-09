@@ -1,6 +1,6 @@
 # Game Design Document (GDD) — Echoes of the Wild
 
-**Versie:** v0.2.0 (Walking Skeleton Mijlpaal)  
+**Versie:** v0.3.0 (Karakterprogressie, Vitale Overlevingswaarden & Character Sheet)  
 **Engine:** Godot 4.7.2 (Standard, statisch getypeerde GDScript)  
 **Genre:** 2D Top-Down Sandbox Survival Roguelike RPG (geïnspireerd door *Elin*)
 
@@ -34,6 +34,24 @@
 - **Dag/Nachtcyclus:**
   - `240` beurten per dag: **Dag** (`0–159`) en **Nacht** (`160–239`) met atmosferische nachtverkleuring (`CanvasModulate`).
 - **HUD:**
-  - Vitale waarden (Gezondheid, Stamina, Honger, Draaggewicht `15 + Strength * 2` kg).
+  - Vitale waarden (Gezondheid, Stamina, Honger, Draaggewicht `15 + Strength * 2` kg met live status Normaal / Overbelast / Te Zwaar).
   - Wereldstatus (Dag, Beurt `X/240`, Dag/Nacht, Bioom, Tegelhoogte, Coördinaten, Seed).
-  - Sneltoetshints en een scrollbare, kleurgecodeerde Action Log.
+  - Sneltoetshints, klikbare knoppen `[K] Character Sheet` en `[R] Sleep at Camp (100t)`, en een scrollbare, kleurgecodeerde Action & Formula Log.
+
+## 4. Karakterprogressie & Vitale Overlevingswaarden (v0.3.0)
+
+- **6 Attributen & 8 Vaardigheden (`CharacterProgression`):**
+  - Attributen: `Strength`, `Endurance`, `Dexterity`, `Perception`, `Learning`, `Magic`.
+  - Vaardigheden (met gekoppeld hoofdattribuut): `Mining (STR)`, `Woodcutting (STR)`, `Crafting (DEX)`, `Cooking (LER)`, `Farming (END)`, `Swordsmanship (STR)`, `Evasion (DEX)`, `Fishing (PER)`.
+  - Alle attributen en vaardigheden starten op **Level 1** met **100% Potential** (begrensd op `20%–300%`).
+  - Effectieve XP-winst: `base_xp * (potential / 100.0)`; drempel voor volgend niveau: `round(50 * level^1.35)` (Lv1: `50`, Lv2: `127`, Lv3: `220`).
+  - Bij een level-up daalt de Potential met `-15%` (minimum `20%`). Het gebruiken van een vaardigheid geeft `50%` gekoppelde basis-XP aan het bijbehorende attribuut.
+  - Alle XP-winsten, Potential-vermenigvuldigers en level-ups tonen live formule-uitwerkingen in de HUD Action Log.
+- **Vitale Overlevingswaarden & Faalregels:**
+  - **Stamina-uitputting:** Bij `0` Stamina worden beweging en fysieke acties geblokkeerd met een duidelijke waarschuwing totdat de speler rust (`Space`/`E` indien gevoed) of slaapt.
+  - **Honger & Uithongering:** Honger neemt geleidelijk af per beurt (`0.25`/beurt). Bij `0` Honger wordt passief herstel geblokkeerd en verliest de speler geleidelijk HP.
+  - **Tweetraps Draaggewicht (Encumbrance):** Draagcapaciteit is `15 + Strength * 2` kg (groeit dynamisch mee met Strength). Bij `100%–150%` belasting kost elke beweging/actie `+2` extra stamina; boven `150%` wordt beweging geblokkeerd.
+  - **Slapen op de Slaapmat (`R`):** Slapen op of naast de Starter Camp Mat spoelt `100` beurten vooruit, herstelt volledige Stamina en gedeeltelijke Gezondheid (`+30` HP), en verbruikt beperkt Honger (`-15`).
+  - **Vergevingsgezinde Soft Collapse (HP = 0):** De speler ontwaakt de volgende ochtend (`Dag + 1`, `Beurt 0`) bij de Starter Camp Mat met `50%` HP en `50%` Stamina zonder enige voortgang te verliezen.
+- **Character Sheet Modal (`K`):**
+  - Opent/sluit via `K`, `Esc` of muisklik op `[K] Character Sheet` / `Close [K / Esc]`, en toont alle 6 attributen, 8 vaardigheden, XP-voortgangsbalken, kleurgecodeerde Potential %, draagcapaciteit-formule en actuele vitale status.

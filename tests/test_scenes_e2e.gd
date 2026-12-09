@@ -130,3 +130,103 @@ func test_02_main_scene_hud_movement_wait_and_night_tint(tree: SceneTree) -> Str
 	main_scene.queue_free()
 	await tree.process_frame
 	return "OK"
+
+
+func test_03_character_sheet_modal_hud_vitals_and_sleep(tree: SceneTree) -> String:
+	var app_state: Node = tree.root.get_node_or_null("AppState")
+	if app_state == null:
+		return "Autoload AppState must be present"
+
+	var session: Object = GameSessionScript.new()
+	session.start_new_game(12345)
+	app_state.set("active_session", session)
+
+	var packed: Resource = load("res://scenes/Main.tscn")
+	if packed == null or not (packed is PackedScene):
+		return "Failed to load res://scenes/Main.tscn"
+
+	var main_scene: Node = (packed as PackedScene).instantiate()
+	tree.root.add_child(main_scene)
+	await tree.process_frame
+
+	var char_modal: Control = main_scene.get_node_or_null("%CharacterSheetModal") as Control
+	var char_btn: Button = main_scene.get_node_or_null("%CharacterButton") as Button
+	var sleep_btn: Button = main_scene.get_node_or_null("%SleepButton") as Button
+	var weight_label: Label = main_scene.get_node_or_null("%WeightLabel") as Label
+	var log_box: RichTextLabel = main_scene.get_node_or_null("%ActionLogText") as RichTextLabel
+
+	if char_modal == null or char_btn == null or sleep_btn == null or weight_label == null or log_box == null:
+		main_scene.queue_free()
+		return "Missing CharacterSheetModal, CharacterButton, or SleepButton in Main scene"
+
+	if char_modal.visible:
+		main_scene.queue_free()
+		return "CharacterSheetModal should start hidden"
+
+	# Gain XP to populate live formula log and level up Mining -> Lv2
+	session.gain_skill_xp("mining", 50.0, "Iron Vein")
+	session.set_carry_weight(17.0)
+	main_scene.call("refresh_ui")
+	await tree.process_frame
+
+	if not weight_label.text.contains("Encumbered"):
+		main_scene.queue_free()
+		return "Expected HUD WeightLabel to display Encumbered state at 17.0/17.0 kg, got: %s" % weight_label.text
+
+	if not log_box.text.contains("Mining") or not log_box.text.contains("100%") or not log_box.text.contains("Strength"):
+		main_scene.queue_free()
+		return "Expected ActionLogText to display live XP/Potential formula breakdown"
+
+	# Open Character Sheet via mouse button click
+	char_btn.emit_signal("pressed")
+	await tree.process_frame
+	if not char_modal.visible:
+		main_scene.queue_free()
+		return "CharacterSheetModal should open when CharacterButton is clicked"
+
+	var rendered_text: String = String(char_modal.call("get_summary_text"))
+	for expected_name: String in [
+		"Strength", "Endurance", "Dexterity", "Perception", "Learning", "Magic",
+		"Mining", "Woodcutting", "Crafting", "Cooking", "Farming", "Swordsmanship", "Evasion", "Fishing",
+	]:
+		if not rendered_text.contains(expected_name):
+			main_scene.queue_free()
+			return "CharacterSheetModal missing entry for: %s" % expected_name
+	if not rendered_text.contains("Lv.2") or not rendered_text.contains("85%"):
+		main_scene.queue_free()
+		return "CharacterSheetModal did not reflect Mining Lv.2 and 85%% Potential: %s" % rendered_text
+
+	# Close Character Sheet via Close button
+	var close_btn: Button = char_modal.get_node_or_null("%CloseCharSheetButton") as Button
+	if close_btn == null:
+		main_scene.queue_free()
+		return "Missing CloseCharSheetButton inside CharacterSheetModal"
+	close_btn.emit_signal("pressed")
+	await tree.process_frame
+	if char_modal.visible:
+		main_scene.queue_free()
+		return "CharacterSheetModal should hide when CloseCharSheetButton is pressed"
+
+	# Toggle via keyboard helper (K)
+	main_scene.call("toggle_character_sheet")
+	await tree.process_frame
+	if not char_modal.visible:
+		main_scene.queue_free()
+		return "toggle_character_sheet should open CharacterSheetModal"
+	main_scene.call("toggle_character_sheet")
+	await tree.process_frame
+	if char_modal.visible:
+		main_scene.queue_free()
+		return "toggle_character_sheet should close CharacterSheetModal"
+
+	# Sleep via HUD SleepButton (near starter camp mat)
+	var turns_before: int = int(session.get_time_state()["total_turns"])
+	sleep_btn.emit_signal("pressed")
+	await tree.process_frame
+	if int(session.get_time_state()["total_turns"]) != turns_before + 100:
+		main_scene.queue_free()
+		return "SleepButton should advance 100 turns when near Starter Camp Mat"
+
+	main_scene.queue_free()
+	await tree.process_frame
+	return "OK"

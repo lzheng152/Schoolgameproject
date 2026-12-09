@@ -15,4 +15,19 @@
 - **Visual Verification:** Captured `1280×720` rendered screenshots of Title Screen, Overworld (Day), and Overworld (Night) to confirm crisp pixel scaling, HUD legibility, and atmospheric night tinting.
 
 ### Next Milestone
-- Ticket #3 (`v0.3.0`): Survival vitals mechanics, encumbrance, soft camp respawn, and Attribute/Skill/Potential progression system.
+- Ticket #4 (`v0.4.0`): Resource Gathering, Inventory & Equipment.
+
+---
+
+## Milestone v0.3.0: Character Progression, Survival Vitals & Character Sheet (Ticket #3)
+
+### Goals
+- Implement the 6 attributes and 8 skills with `Elin`-style Potential multipliers (`20%–300%`), `round(50 * level^1.35)` level thresholds, `-15%` Potential decay on level-up, and `50%` linked XP to parent attributes.
+- Enforce survival vitals rules: Stamina exhaustion blocking physical actions, Hunger starvation HP drain & blocked passive recovery, dynamic two-tier Encumbrance (`15 + Strength * 2` kg), 100-turn Camp Mat sleep, and forgiving soft roguelike collapse on HP = 0.
+- Build the Character Sheet modal (`K`) with keyboard and mouse support and live XP/Potential formula breakdowns in the HUD Action Log.
+
+### Key Engineering Decisions & Lessons
+- **Dedicated Pure Progression Module (`CharacterProgression.gd`):** Isolating attribute/skill state and XP/Potential math inside `CharacterProgression` keeps `GameSession` focused on orchestration and makes future persistence (`v1.0`) and meal Potential boosts (`v0.6`) straightforward.
+- **Fractional Hunger Accumulator:** Tracking `_hunger_exact: float` at `0.25`/turn ensures 240-turn day/night cycles drain hunger smoothly without rounding errors, while `int(ceil(_hunger_exact))` guarantees starvation triggers strictly at `0` Hunger.
+- **Dynamic Modal Node Ownership:** Setting `owner = self` before `unique_name_in_owner = true` on procedurally constructed modal buttons ensures clean `%NodeName` lookup in Godot 4.
+- **Visual Verification:** Captured `character_sheet.png` and `hud_progression_log.png` at `1280×720` to confirm zero overlap, clear Potential color-coding, and readable live formula breakdowns.

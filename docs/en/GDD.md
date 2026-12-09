@@ -1,6 +1,6 @@
 # Game Design Document (GDD) — Echoes of the Wild
 
-**Version:** v0.2.0 (Walking Skeleton Milestone)  
+**Version:** v0.3.0 (Character Progression, Survival Vitals & Character Sheet)  
 **Engine:** Godot 4.7.2 (Standard, statically typed GDScript)  
 **Genre:** 2D Top-Down Sandbox Survival Roguelike RPG (inspired by *Elin*)
 
@@ -34,6 +34,24 @@
 - **Day/Night Cycle:**
   - `240` turns per day: **Day** (`0–159`) and **Night** (`160–239`) with smooth dusk/dawn atmospheric night tinting (`CanvasModulate`).
 - **HUD:**
-  - Vitals bars & values (Health, Stamina, Hunger, Carry Weight `15 + Strength * 2` kg).
+  - Vitals bars & values (Health, Stamina, Hunger, Carry Weight `15 + Strength * 2` kg with live Normal / Encumbered / Overburdened status).
   - World status (Day, Turn `X/240`, Day/Night, Biome, Tile Elevation, Coordinates, Seed).
-  - Quick-key hints and a color-coded scrollable Action Log.
+  - Quick-key hints, clickable `[K] Character Sheet` and `[R] Sleep at Camp (100t)` buttons, and a color-coded scrollable Action & Formula Log.
+
+## 4. Character Progression & Survival Vitals (v0.3.0)
+
+- **6 Attributes & 8 Skills (`CharacterProgression`):**
+  - Attributes: `Strength`, `Endurance`, `Dexterity`, `Perception`, `Learning`, `Magic`.
+  - Skills (with linked parent attribute): `Mining (STR)`, `Woodcutting (STR)`, `Crafting (DEX)`, `Cooking (LER)`, `Farming (END)`, `Swordsmanship (STR)`, `Evasion (DEX)`, `Fishing (PER)`.
+  - Every attribute and skill starts at **Level 1** with **100% Potential** (clamped `20%–300%`).
+  - Effective XP gain: `base_xp * (potential / 100.0)`; level threshold: `round(50 * level^1.35)` (Lv1: `50`, Lv2: `127`, Lv3: `220`).
+  - Leveling up reduces Potential by `-15%` (minimum `20%`). Using a skill grants `50%` linked base XP to its parent attribute.
+  - All XP gains, Potential multipliers, and level-ups print live formula breakdowns in the HUD Action Log.
+- **Survival Vitals & Failure Rules:**
+  - **Stamina Exhaustion:** Reaching `0` Stamina blocks movement and physical actions with a clear warning until restored via waiting (`Space`/`E` when fed) or sleeping.
+  - **Hunger & Starvation:** Hunger drains gradually over turns (`0.25`/turn). At `0` Hunger, passive recovery is blocked and starvation drains HP each turn.
+  - **Two-Tier Encumbrance:** Capacity is `15 + Strength * 2` kg (scaling dynamically as Strength levels up). `100%–150%` load adds `+2` stamina cost per move/action; `>150%` blocks movement.
+  - **Camp Mat Sleep (`R`):** Sleeping on or beside the Starter Camp Mat advances `100` turns, restores full Stamina and partial Health (`+30` HP), and consumes modest Hunger (`-15`).
+  - **Forgiving Soft Collapse (HP = 0):** Player awakens at the Starter Camp Mat the next morning (`Day + 1`, `Turn 0`) at `50%` HP and `50%` Stamina without deleting any progression or world state.
+- **Character Sheet Modal (`K`):**
+  - Opens/closes via `K`, `Esc`, or mouse click on `[K] Character Sheet` / `Close [K / Esc]`, displaying all 6 attributes, 8 skills, XP progress bars, color-coded Potential %, carry capacity formula, and live vitals summary.

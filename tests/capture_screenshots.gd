@@ -39,7 +39,24 @@ func _capture() -> void:
 	await _wait_frames(4)
 	_save_viewport(out_dir.path_join("overworld_day.png"))
 
-	# 3. Advance into Night (Turn 175) and move a couple steps to show action log + night tint
+	# 3. Demonstrate XP/Potential formula log, encumbrance status, and Character Sheet modal
+	session.gain_skill_xp("mining", 50.0, "Iron Vein")
+	session.gain_skill_xp("woodcutting", 30.0, "Oak Timber")
+	session.modify_skill_potential("cooking", 35.0, "Hearty Meal")
+	session.set_carry_weight(17.5)
+	main_scene.call("refresh_ui")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("hud_progression_log.png"))
+
+	# 4. Open Character Sheet modal (K)
+	main_scene.call("toggle_character_sheet")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("character_sheet.png"))
+	main_scene.call("toggle_character_sheet")
+	await _wait_frames(2)
+
+	# 5. Advance into Night (Turn 175) and move a couple steps to show action log + night tint
+	session.set_carry_weight(0.0)
 	main_scene.call("execute_move", Vector2i(1, 0))
 	main_scene.call("execute_move", Vector2i(0, 1))
 	for _i: int in range(173):
