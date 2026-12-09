@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v0.5.0] — Material Crafting, 5 Stations & 3-Ingredient Nutrition Cooking
+### Added
+- External JSON recipe table (`data/recipes.json`) containing all `15` data-driven recipes spanning all `8` materials (`Wood`–`Mithril`), hand-crafting (`5t`, `3 Sta`), and the 4 crafting stations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`), loaded via `DataRegistry.gd`.
+- `CraftingSystem.gd`: pure headless crafting module validating station adjacency (`3×3` neighborhood), material input resolution (including Bronze and Steel alloys), Crafting-skill quality tier rolling (`Normal`, `Fine`, `Superior`, `Masterwork`), and live UI preview tooltips.
+- `CookingSystem.gd`: 3-ingredient nutrition cooking module at a `Cooking Station` (`5t`, `2 Sta`) combining `1–3` of the `7` ingredients with Cooking-skill scaling, Cooking + linked Learning XP, and `+10%` to `+30%` Potential restoration.
+- `GameSession.gd` crafting, cooking, station proximity (`get_nearby_stations`, `has_nearby_station`, `set_station_at`), and meal consumption (`eat_item`) restoring Hunger, granting summed ingredient attribute XP, restoring attribute & linked-skill Potential, and logging `[Craft]`, `[Cook]`, and `[Eat]` formulas.
+- `CraftingModal.gd` (`C` key & `[C] Craft / Cook` HUD button) with Crafting and 3-Slot Cooking tabs, keyboard and mouse controls, material selector, and live preview tooltips; plus `Eat [E]` button in `InventoryModal.gd` and 3 new retro WAV SFX (`craft.wav`, `cook.wav`, `eat.wav`).
+- Behavioral & E2E test suite `tests/test_crafting_cooking.gd` (6 new tests; 23 passed, 0 failed) and visual verification captures (`crafting_modal.png`, `cooking_modal.png`).
+- Updated bilingual (EN/NL) school documentation for `v0.5.0`.
+
 ## [v0.4.0] — Inventory, Equipment Slots, Modular Item Factory & Resource Gathering
 ### Added
 - External JSON tables for `16` base item types (`data/item_types.json`), `4` quality tiers (`data/qualities.json`), `7` ingredients (`data/ingredients.json`), material `min_tool_hardness` gating (`data/materials.json`), and `wild_mushroom` tiles (`data/tiles.json`), loaded via `DataRegistry.gd`.

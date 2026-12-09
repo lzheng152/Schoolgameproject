@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/Main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/ui/WorldRenderer.gd" id="2_renderer"]
 [ext_resource type="Script" path="res://scripts/ui/CharacterSheetModal.gd" id="3_charsheet"]
 [ext_resource type="Script" path="res://scripts/ui/InventoryModal.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://scripts/ui/CraftingModal.gd" id="5_crafting"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -159,6 +160,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "[I] Inventory"
 
+[node name="CraftingButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "[C] Craft / Cook"
+
 [node name="CharacterButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -240,3 +246,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("4_inventory")
+
+[node name="CraftingModal" type="Control" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_crafting")

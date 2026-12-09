@@ -2,6 +2,16 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v0.5.0] — Materiaal-Craften, 5 Werkstations & 3-Ingrediënten Voedingskoken
+### Toegevoegd
+- Externe JSON-receptentabel (`data/recipes.json`) met alle `15` datagedreven recepten over alle `8` materialen (`Wood`–`Mithril`), hand-craften (`5t`, `3 Sta`) en de 4 craftstations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`), geladen via `DataRegistry.gd`.
+- `CraftingSystem.gd`: headless crafting-module voor station-nabijheidscontrole (`3×3`-omgeving), materiaal-invoerresolutie (inclusief Bronze- en Steel-legeringen), kwaliteitsworpen op basis van Crafting-skill (`Normal`, `Fine`, `Superior`, `Masterwork`) en live preview-tooltips.
+- `CookingSystem.gd`: 3-ingrediënten voedingskookmodule bij een `Cooking Station` (`5t`, `2 Sta`) die `1–3` van de `7` ingrediënten combineert met Cooking-skill bonussen, Cooking + gekoppelde Learning XP en `+10%` tot `+30%` Potential-herstel.
+- `GameSession.gd` uitgebreid met craften, koken, station-nabijheid (`get_nearby_stations`, `has_nearby_station`, `set_station_at`) en maaltijden eten (`eat_item`) voor Hongerherstel, gesommeerde attribuut-XP, attribuut- & vaardigheids-Potential-herstel en `[Craft]`/`[Cook]`/`[Eat]`-logformules.
+- `CraftingModal.gd` (`C`-toets & `[C] Craft / Cook`-knop) met Crafting- en 3-Slot Cooking-tabbladen, toetsenbord- en muisbediening, materiaalkeuze en live preview-tooltips; plus `Eat [E]`-knop in `InventoryModal.gd` en 3 nieuwe retro WAV-SFX (`craft.wav`, `cook.wav`, `eat.wav`).
+- Gedrags- & E2E-testsuite `tests/test_crafting_cooking.gd` (6 nieuwe tests; 23 geslaagd, 0 gefaald) en visuele verificatie-screenshots (`crafting_modal.png`, `cooking_modal.png`).
+- Tweetalige (EN/NL) schooldocumentatie bijgewerkt voor `v0.5.0`.
+
 ## [v0.4.0] — Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen
 ### Toegevoegd
 - Externe JSON-tabellen voor `16` basis-itemtypes (`data/item_types.json`), `4` kwaliteitsniveaus (`data/qualities.json`), `7` ingrediënten (`data/ingredients.json`), `min_tool_hardness` hardheidscontrole (`data/materials.json`) en `wild_mushroom`-tegels (`data/tiles.json`), geladen via `DataRegistry.gd`.

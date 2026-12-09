@@ -402,6 +402,18 @@ def generate_all() -> None:
             synth_tone(0.045, 300.0, 460.0, "square", 0.18)
             + synth_tone(0.06, 460.0, 620.0, "triangle", 0.18)
         ),
+        "craft.wav": (
+            synth_tone(0.05, 420.0, 660.0, "square", 0.20)
+            + synth_tone(0.06, 660.0, 880.0, "triangle", 0.22)
+        ),
+        "cook.wav": (
+            synth_tone(0.07, 300.0, 420.0, "sine", 0.18)
+            + synth_tone(0.09, 480.0, 640.0, "triangle", 0.20)
+        ),
+        "eat.wav": (
+            synth_tone(0.05, 260.0, 340.0, "triangle", 0.18)
+            + synth_tone(0.05, 340.0, 440.0, "sine", 0.18)
+        ),
     }
     for name, samples in sfx.items():
         write_wav(AUDIO_DIR / name, samples)

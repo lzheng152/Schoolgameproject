@@ -46,3 +46,17 @@
 - **Data-Driven Material Hardness Progression:** Adding `min_tool_hardness` to `data/materials.json` ensures every material tier unlocks the next cleanly (`Wood` mines `Stone`, `Stone` mines `Copper`, `Copper` mines `Iron`, `Iron` mines `Silver`, `Steel/Silver` mines `Mithril`) without hardcoded switch statements.
 - **Context-Sensitive Interact (`E`) vs. Wait (`Space`):** Separating `E` (`interact()`) from `Space` (`wait_turn()`) lets players seamlessly milk the Homestead Goat, forage mushrooms, or gather adjacent nodes with one key while preserving pure turn-waiting and bump-to-gather ergonomics.
 - **Visual Verification:** Captured `inventory_equipment.png` and updated `overworld_day.png` at `1280×720` confirming crisp wild mushroom sprites, 3-column Inventory/Equipment modal layout, and live encumbrance updates.
+
+---
+
+## Milestone v0.5.0: Material Crafting, 5 Stations & 3-Ingredient Nutrition Cooking (Ticket #5)
+
+### Goals
+- Deliver all 15 data-driven material recipes across hand-crafting and the 4 crafting stations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`) with Crafting-skill quality rolling (`Normal`–`Masterwork`).
+- Deliver 3-ingredient nutrition cooking at a `Cooking Station` (`5` turns, `2` stamina) and meal consumption restoring Hunger, summed attribute XP, and `+10%`–`+30%` attribute & linked-skill Potential.
+- Build the keyboard + mouse Crafting & Cooking modal (`C`) with live preview tooltips, plus `Eat [E]` in Inventory and retro WAV SFX.
+
+### Key Engineering Decisions & Lessons
+- **Forward-Compatible Station Proximity (`get_nearby_stations`):** Checking `station_id`, `building_id`, `tile_id`, and adjacent entities within the `3×3` neighborhood allows Ticket #5 crafting/cooking to interoperate seamlessly with Ticket #6 base building without coupling data structures.
+- **Typed-Array Facade Resilience:** Accepting `Array` at the `GameSession.cook_meal()` / `preview_cook()` boundary and normalizing to `Array[String]` prevents GDScript strict-array errors when callers pass inline literals.
+- **Visual Verification:** Captured `crafting_modal.png` and `cooking_modal.png` at `1280×720` confirming crisp typography, station readiness indicators, quality chance breakdown, and 3-slot cooking preview.

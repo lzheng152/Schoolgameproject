@@ -46,3 +46,17 @@
 - **Datagedreven Materiaalhardheid-progressie:** Door `min_tool_hardness` in `data/materials.json` op te nemen ontgrendelt elke materiaalklasse netjes de volgende (`Wood` mijnt `Stone`, `Stone` mijnt `Copper`, `Copper` mijnt `Iron`, `Iron` mijnt `Silver`, `Steel/Silver` mijnt `Mithril`) zonder hardgecodeerde uitzonderingen.
 - **Contextgevoelige Interactie (`E`) vs. Wachten (`Space`):** Door `E` (`interact()`) te scheiden van `Space` (`wait_turn()`) kunnen spelers met één toets de geit melken, paddenstoelen plukken of aangrenzende bronnen verzamelen, terwijl puur wachten en bump-to-gather behouden blijven.
 - **Visuele Verificatie:** `inventory_equipment.png` en bijgewerkte `overworld_day.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe paddenstoelsprites, 3-koloms Inventaris-lay-out en live encumbrance-updates.
+
+---
+
+## Mijlpaal v0.5.0: Materiaal-Craften, 5 Werkstations & 3-Ingrediënten Voedingskoken (Ticket #5)
+
+### Doelen
+- Alle 15 datagedreven materiaalrecepten leveren voor hand-craften en de 4 craftstations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`) met kwaliteitsworpen op basis van Crafting-skill (`Normal`–`Masterwork`).
+- 3-ingrediënten voedingskoken leveren bij een `Cooking Station` (`5` beurten, `2` stamina) en maaltijden eten met herstel van Honger, gesommeerde attribuut-XP en `+10%`–`+30%` attribuut- & vaardigheids-Potential.
+- De Crafting & Cooking modal (`C`) bouwen met volledige toetsenbord- en muisondersteuning, live preview-tooltips, `Eat [E]` in de Inventaris en retro WAV-SFX.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Toekomstbestendige Station-detectie (`get_nearby_stations`):** Door binnen de `3×3`-omgeving te controleren op `station_id`, `building_id`, `tile_id` en aangrenzende entiteiten werkt Ticket #5 direct samen met geplaatste gebouwen uit Ticket #6 zonder strakke koppeling.
+- **Robuuste Facade-API voor Arrays:** Door `Array` te accepteren op `GameSession.cook_meal()` / `preview_cook()` en intern te normaliseren naar `Array[String]` ontstaan er geen GDScript-typefouten bij aanroepers met array-literals.
+- **Visuele Verificatie:** `crafting_modal.png` en `cooking_modal.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe typografie, station-status, kwaliteitskansen en 3-slot kookpreview.

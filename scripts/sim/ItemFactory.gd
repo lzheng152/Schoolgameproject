@@ -227,11 +227,22 @@ static func format_tooltip(item: Dictionary) -> String:
 		lines.append("Weight: %.2f kg  |  Value: %d g" % [unit_wt, val])
 
 	if int(item.get("nutrition", 0)) > 0:
-		lines.append("Nutrition: +%d Hunger  |  Boosts: %s (+%.0f%% Pot)" % [
-			int(item.get("nutrition", 0)),
-			String(item.get("attribute_id", "")).capitalize(),
-			float(item.get("potential_restore", 0.0)),
-		])
+		var xp_map: Variant = item.get("attribute_xp_map", {})
+		if xp_map is Dictionary and not (xp_map as Dictionary).is_empty():
+			var xp_parts: PackedStringArray = PackedStringArray()
+			for attr_id: String in (xp_map as Dictionary).keys():
+				xp_parts.append("%s +%.1f XP" % [attr_id.capitalize(), float((xp_map as Dictionary)[attr_id])])
+			lines.append("Nutrition: +%d Hunger  |  Potential: +%.0f%%" % [
+				int(item.get("nutrition", 0)),
+				float(item.get("potential_restore", 0.0)),
+			])
+			lines.append("Meal XP: " + ", ".join(xp_parts))
+		else:
+			lines.append("Nutrition: +%d Hunger  |  Boosts: %s (+%.0f%% Pot)" % [
+				int(item.get("nutrition", 0)),
+				String(item.get("attribute_id", "")).capitalize(),
+				float(item.get("potential_restore", 0.0)),
+			])
 
 	var desc: String = String(item.get("description", ""))
 	if not desc.is_empty():
