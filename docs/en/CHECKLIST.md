@@ -38,7 +38,12 @@
 ## Upcoming Milestones (v0.5.0 – v1.0.0)
 
 - [ ] Ticket #5: Modular Material Crafting & Stations (`v0.5.0`)
-- [ ] Ticket #6: Cooking & Farming Systems (`v0.6.0`)
+- [x] Ticket #6: Farming & Improved Seed Breeding (`v0.6.0`)
+  - [x] All 3 crops (`Wheat`, `Carrot`, `Berry Bush`) defined in `data/crops.json` with growth stages, yields, and seed breeding parameters
+  - [x] Planting on valid overworld soil tiles, visual growth stage progression across days/turns in `WorldRenderer.gd`, and mature crop harvesting (`E` / `InventoryModal` `Plant [P]`)
+  - [x] Harvesting grants Cooking ingredients, awards Farming + linked Endurance XP, and rolls Farming-skill-scaled improved seed quality
+  - [x] Improved seeds persist quality tier in inventory and boost harvest yield and ingredient nutrition when grown
+  - [x] Headless `GameSession` and real-scene E2E tests pass (`tests/test_farming.gd`, 23 passed, 0 failed); EN & NL docs updated for `v0.6.0`
 - [ ] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)
 - [ ] Ticket #8: Solo *Elin*-Style Turn-Based Combat & Enemy AI (`v0.8.0`)
 - [ ] Ticket #9: Underground Cavern Dungeon (`20×20`) & Transitions (`v0.9.0`)

@@ -2,6 +2,16 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v0.6.0] — Landbouw & Verbeterde Zaadveredeling
+### Toegevoegd
+- Externe JSON-gewasstabel (`data/crops.json`) geladen via `DataRegistry.gd` voor alle 3 landbouwgewassen (`Wheat`, `Carrot`, `Berry Bush`) met 4 visuele groeifasen (`Planted` → `Sprout` → `Growing` → `Mature`), groeiduur in beurten/dagen (`1`/`2`/`3` dagen), basisopbrengst, geldige vruchtbare grondtegels en Farming-geschaalde zaadveredelingsparameters.
+- Zelfstandige simulatiemodule `FarmingSystem.gd` met JSON-serialiseerbare akkerstatus (`to_dict`/`from_dict`), kwaliteitszaden (`Normal` → `Fine` → `Superior` → `Masterwork` in afzonderlijke inventarisstapels), beurtgebaseerde groeivoortgang en veredelingskansen (`base_upgrade_chance + (Farming Lv - 1) * 5%`, max `85%`).
+- `GameSession.gd` landbouw-facade (`create_seed`, `plant_seed`, `plant_seed_by_crop`, `harvest_crop_at`, `get_crop_at`, `get_crops`, `get_seed_upgrade_chance`), startzaden bij een nieuw spel, automatische gewasgroei bij beurtvoortgang/collapse en contextgevoelig oogsten met `E` (`interact()`) voor ingrediënten + Farming- en gekoppelde Endurance-XP.
+- Verbeterde zaden behouden hun kwaliteitsniveau in de inventaris en leveren bij oogst `+tier` extra opbrengst en `+tier*3` extra voedingswaarde (plus `+tier*2%` Potential-herstel) op.
+- 12 nieuwe `32×32` pixel-art akker- en groeifasetegels (`crop_wheat_0..3.png`, `crop_carrot_0..3.png`, `crop_berry_bush_0..3.png`) in `tools/generate_assets.py`, getekend in `WorldRenderer.gd` met oogstranden en kwaliteitsmarkeringen, plus `Plant [P]`-knop in `InventoryModal.gd`.
+- Gedrags- en scene-E2E-testsuite `tests/test_farming.gd` (6 tests; volledige suite 23 geslaagd, 0 gefaald) en visuele verificatie-screenshot `farming_homestead.png`.
+- Tweetalige (EN/NL) schooldocumentatie bijgewerkt voor `v0.6.0`.
+
 ## [v0.4.0] — Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen
 ### Toegevoegd
 - Externe JSON-tabellen voor `16` basis-itemtypes (`data/item_types.json`), `4` kwaliteitsniveaus (`data/qualities.json`), `7` ingrediënten (`data/ingredients.json`), `min_tool_hardness` hardheidscontrole (`data/materials.json`) en `wild_mushroom`-tegels (`data/tiles.json`), geladen via `DataRegistry.gd`.

@@ -46,3 +46,17 @@
 - **Data-Driven Material Hardness Progression:** Adding `min_tool_hardness` to `data/materials.json` ensures every material tier unlocks the next cleanly (`Wood` mines `Stone`, `Stone` mines `Copper`, `Copper` mines `Iron`, `Iron` mines `Silver`, `Steel/Silver` mines `Mithril`) without hardcoded switch statements.
 - **Context-Sensitive Interact (`E`) vs. Wait (`Space`):** Separating `E` (`interact()`) from `Space` (`wait_turn()`) lets players seamlessly milk the Homestead Goat, forage mushrooms, or gather adjacent nodes with one key while preserving pure turn-waiting and bump-to-gather ergonomics.
 - **Visual Verification:** Captured `inventory_equipment.png` and updated `overworld_day.png` at `1280×720` confirming crisp wild mushroom sprites, 3-column Inventory/Equipment modal layout, and live encumbrance updates.
+
+---
+
+## Milestone v0.6.0: Farming & Improved Seed Breeding (Ticket #6)
+
+### Goals
+- Deliver a complete data-driven farming loop for `Wheat` (1 day), `Carrot` (2 days), and `Berry Bush` (3 days) defined in `data/crops.json`.
+- Enable planting seeds on valid fertile soil tiles, multi-day visual growth stage progression, mature harvesting for Cooking ingredients + Farming & Endurance XP, and Farming-skill-scaled seed quality breeding (`Normal` → `Fine` → `Superior` → `Masterwork`).
+- Ensure improved seeds persist their quality tier in inventory and deliver measurably better harvest yield and nutrition when grown.
+
+### Key Engineering Decisions & Lessons
+- **Isolated `FarmingSystem.gd` Module:** Encapsulating plot storage, growth advancement, and seed breeding math in `FarmingSystem.gd` keeps `GameSession.gd` changes minimal and provides clean `to_dict()`/`from_dict()` hooks for `v1.0` JSON persistence.
+- **Quality-Tiered Seed Stacking:** Leveraging `ItemFactory`'s `stack_key = "seed::quality:crop_id"` ensures Normal, Fine, Superior, and Masterwork seeds stack cleanly without colliding and preserve their `quality_tier`, `yield_bonus`, and `nutrition_bonus` metadata in inventory.
+- **Visual Clarity:** Added 12 `32×32` furrowed-soil crop stage sprites to `tools/generate_assets.py` plus maturity border highlights and quality corner badges in `WorldRenderer.gd`, verified via `farming_homestead.png`.

@@ -233,6 +233,14 @@ static func format_tooltip(item: Dictionary) -> String:
 			float(item.get("potential_restore", 0.0)),
 		])
 
+	if String(item.get("base_type_id", "")) == "seed":
+		var y_bonus: int = int(item.get("yield_bonus", 0))
+		var n_bonus: int = int(item.get("nutrition_bonus", 0))
+		if y_bonus > 0 or n_bonus > 0:
+			lines.append("Seed Bonus: +%d Harvest Yield  |  +%d Ingredient Nutrition" % [y_bonus, n_bonus])
+		else:
+			lines.append("Plantable on fertile meadow or homestead soil.")
+
 	var desc: String = String(item.get("description", ""))
 	if not desc.is_empty():
 		lines.append("")

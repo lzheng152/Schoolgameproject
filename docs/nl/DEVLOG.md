@@ -46,3 +46,17 @@
 - **Datagedreven Materiaalhardheid-progressie:** Door `min_tool_hardness` in `data/materials.json` op te nemen ontgrendelt elke materiaalklasse netjes de volgende (`Wood` mijnt `Stone`, `Stone` mijnt `Copper`, `Copper` mijnt `Iron`, `Iron` mijnt `Silver`, `Steel/Silver` mijnt `Mithril`) zonder hardgecodeerde uitzonderingen.
 - **Contextgevoelige Interactie (`E`) vs. Wachten (`Space`):** Door `E` (`interact()`) te scheiden van `Space` (`wait_turn()`) kunnen spelers met één toets de geit melken, paddenstoelen plukken of aangrenzende bronnen verzamelen, terwijl puur wachten en bump-to-gather behouden blijven.
 - **Visuele Verificatie:** `inventory_equipment.png` en bijgewerkte `overworld_day.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe paddenstoelsprites, 3-koloms Inventaris-lay-out en live encumbrance-updates.
+
+---
+
+## Mijlpaal v0.6.0: Landbouw & Verbeterde Zaadveredeling (Ticket #6)
+
+### Doelen
+- Een volledige datagedreven landbouwcyclus opleveren voor `Wheat` (1 dag), `Carrot` (2 dagen) en `Berry Bush` (3 dagen) in `data/crops.json`.
+- Zaden planten op geldige vruchtbare grondtegels, visuele groeifasen over meerdere dagen, rijpe oogst voor Cooking-ingrediënten + Farming- & Endurance-XP en Farming-geschaalde zaadveredeling (`Normal` → `Fine` → `Superior` → `Masterwork`).
+- Garanderen dat verbeterde zaden hun kwaliteitsniveau behouden in de inventaris en meetbaar betere opbrengst en voedingswaarde opleveren.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Geïsoleerde `FarmingSystem.gd`-module:** Door akkerstatus, groeivoortgang en veredelingswiskunde onder te brengen in `FarmingSystem.gd` blijven wijzigingen in `GameSession.gd` minimaal en staan `to_dict()`/`from_dict()`-hooks klaar voor `v1.0` JSON-opslag.
+- **Kwaliteitsgestapelde Zaden:** Via `ItemFactory`'s `stack_key = "seed::quality:crop_id"` stapelen Normal-, Fine-, Superior- en Masterwork-zaden netjes gescheiden met behoud van `quality_tier`, `yield_bonus` en `nutrition_bonus`.
+- **Visuele Duidelijkheid:** 12 `32×32` geploegde akker- en groeifasetegels toegevoegd aan `tools/generate_assets.py` plus oogstranden en kwaliteitsmarkeringen in `WorldRenderer.gd`, geverifieerd met `farming_homestead.png`.
