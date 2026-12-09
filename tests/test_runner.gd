@@ -8,6 +8,7 @@ const SUITE_PATHS: Array[String] = [
 	"res://tests/test_progression_vitals.gd",
 	"res://tests/test_inventory_gathering.gd",
 	"res://tests/test_crafting_cooking.gd",
+	"res://tests/test_farming.gd",
 	"res://tests/test_scenes_e2e.gd",
 ]
 

@@ -57,6 +57,20 @@
 - De Crafting & Cooking modal (`C`) bouwen met volledige toetsenbord- en muisondersteuning, live preview-tooltips, `Eat [E]` in de Inventaris en retro WAV-SFX.
 
 ### Belangrijke Technische Keuzes & Lessen
-- **Toekomstbestendige Station-detectie (`get_nearby_stations`):** Door binnen de `3×3`-omgeving te controleren op `station_id`, `building_id`, `tile_id` en aangrenzende entiteiten werkt Ticket #5 direct samen met geplaatste gebouwen uit Ticket #6 zonder strakke koppeling.
+- **Toekomstbestendige Station-detectie (`get_nearby_stations`):** Door binnen de `3×3`-omgeving te controleren op `station_id`, `building_id`, `tile_id` en aangrenzende entiteiten werkt Ticket #5 direct samen met geplaatste gebouwen uit Ticket #7 zonder strakke koppeling.
 - **Robuuste Facade-API voor Arrays:** Door `Array` te accepteren op `GameSession.cook_meal()` / `preview_cook()` en intern te normaliseren naar `Array[String]` ontstaan er geen GDScript-typefouten bij aanroepers met array-literals.
 - **Visuele Verificatie:** `crafting_modal.png` en `cooking_modal.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe typografie, station-status, kwaliteitskansen en 3-slot kookpreview.
+
+---
+
+## Mijlpaal v0.6.0: Landbouw & Verbeterde Zaadveredeling (Ticket #6)
+
+### Doelen
+- Een volledige datagedreven landbouwcyclus opleveren voor `Wheat` (1 dag), `Carrot` (2 dagen) en `Berry Bush` (3 dagen) in `data/crops.json`.
+- Zaden planten op geldige vruchtbare grondtegels, visuele groeifasen over meerdere dagen, rijpe oogst voor Cooking-ingrediënten + Farming- & Endurance-XP en Farming-geschaalde zaadveredeling (`Normal` → `Fine` → `Superior` → `Masterwork`).
+- Garanderen dat verbeterde zaden hun kwaliteitsniveau behouden in de inventaris en meetbaar betere opbrengst en voedingswaarde opleveren.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Geïsoleerde `FarmingSystem.gd`-module:** Door akkerstatus, groeivoortgang en veredelingswiskunde onder te brengen in `FarmingSystem.gd` blijven wijzigingen in `GameSession.gd` minimaal en staan `to_dict()`/`from_dict()`-hooks klaar voor `v1.0` JSON-opslag.
+- **Kwaliteitsgestapelde Zaden:** Via `ItemFactory`'s `stack_key = "seed::quality:crop_id"` stapelen Normal-, Fine-, Superior- en Masterwork-zaden netjes gescheiden met behoud van `quality_tier`, `yield_bonus` en `nutrition_bonus`.
+- **Visuele Duidelijkheid:** 12 `32×32` geploegde akker- en groeifasetegels toegevoegd aan `tools/generate_assets.py` plus oogstranden en kwaliteitsmarkeringen in `WorldRenderer.gd`, geverifieerd met `farming_homestead.png`.

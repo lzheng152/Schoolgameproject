@@ -11,6 +11,7 @@ const ItemFactoryScript := preload("res://scripts/sim/ItemFactory.gd")
 const InventoryManagerScript := preload("res://scripts/sim/InventoryManager.gd")
 const CraftingSystemScript := preload("res://scripts/sim/CraftingSystem.gd")
 const CookingSystemScript := preload("res://scripts/sim/CookingSystem.gd")
+const FarmingSystemScript := preload("res://scripts/sim/FarmingSystem.gd")
 
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
@@ -45,10 +46,16 @@ const FORAGE_BASE_XP: float = 10.0
 const MILK_TURNS: int = 1
 const MILK_STAMINA_COST: int = 1
 
+const PLANT_TURNS: int = 2
+const PLANT_STAMINA_COST: int = 2
+const HARVEST_TURNS: int = 2
+const HARVEST_STAMINA_COST: int = 2
+
 var _registry: DataRegistryScript = DataRegistryScript.new()
 var _progression: CharacterProgressionScript = CharacterProgressionScript.new()
 var _item_factory: ItemFactoryScript = ItemFactoryScript.new()
 var _inventory: InventoryManagerScript = InventoryManagerScript.new()
+var _farming: FarmingSystemScript = FarmingSystemScript.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _world_seed: int = 0
 
@@ -104,9 +111,13 @@ func start_new_game(world_seed: int = 0) -> void:
 	_progression.initialize_from_registry(_registry)
 	_item_factory.reset_uid_counter(1)
 	_inventory.clear()
+	_farming.clear()
 	_inventory.add_item(_item_factory.create_item(_registry, "axe", "wood", "normal"))
 	_inventory.add_item(_item_factory.create_item(_registry, "pickaxe", "wood", "normal"))
 	_inventory.add_item(_item_factory.create_item(_registry, "fishing_rod", "wood", "normal"))
+	_inventory.add_item(_farming.create_seed(_registry, _item_factory, "wheat", 2, "normal"))
+	_inventory.add_item(_farming.create_seed(_registry, _item_factory, "carrot", 2, "normal"))
+	_inventory.add_item(_farming.create_seed(_registry, _item_factory, "berry_bush", 1, "normal"))
 
 	var base_str: int = _progression.get_attribute_level("strength")
 	_hunger_exact = 100.0
@@ -494,6 +505,185 @@ func create_item(
 
 func create_ingredient(ingredient_id: String, count: int = 1, quality_id: String = "normal") -> Dictionary:
 	return _item_factory.create_ingredient(_registry, ingredient_id, count, quality_id)
+
+
+func create_seed(crop_id: String, count: int = 1, quality_id: String = "normal") -> Dictionary:
+	return _farming.create_seed(_registry, _item_factory, crop_id, count, quality_id)
+
+
+func get_crop_at(pos: Vector2i) -> Dictionary:
+	return _farming.get_crop_at(pos)
+
+
+func get_crops() -> Array[Dictionary]:
+	return _farming.get_all_crops()
+
+
+func get_seed_upgrade_chance(crop_id: String) -> float:
+	var farm_lv: int = int(_progression.get_skill("farming").get("level", 1))
+	return _farming.get_seed_upgrade_chance(_registry, crop_id, farm_lv)
+
+
+func plant_seed(seed_uid: String, target_pos: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	var pos: Vector2i = _player_pos if target_pos.x < 0 else target_pos
+	if not is_in_bounds(pos) or not _is_adjacent_or_same(pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot plant seeds.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var seed_item: Dictionary = _inventory.get_item_by_uid(seed_uid)
+	if seed_item.is_empty() or String(seed_item.get("base_type_id", "")) != "seed":
+		return {"ok": false, "reason": "invalid_seed", "turns_spent": 0, "sfx": "bump"}
+
+	var crop_id: String = String(seed_item.get("crop_id", seed_item.get("variant_id", "")))
+	var quality_id: String = String(seed_item.get("quality_id", "normal"))
+	var tile: Dictionary = _tiles[pos.y][pos.x]
+	var check: Dictionary = _farming.can_plant_at(_registry, tile, pos, get_entity_at(pos), crop_id)
+	if not bool(check.get("ok", false)):
+		var reason: String = String(check.get("reason", "cannot_plant"))
+		if reason == "already_planted":
+			_log("A crop is already growing on this tile.", "blocked")
+		elif reason == "invalid_soil":
+			var tdef: Dictionary = _registry.get_tile_def(String(tile.get("tile_id", "")))
+			_log("Cannot plant on %s — find fertile meadow or homestead soil." % String(tdef.get("display_name", "this tile")), "blocked")
+		return {"ok": false, "reason": reason, "turns_spent": 0, "sfx": "bump"}
+
+	var rem: Dictionary = _inventory.remove_item(seed_uid, 1)
+	if not bool(rem.get("ok", false)):
+		return {"ok": false, "reason": "missing_seed", "turns_spent": 0, "sfx": "bump"}
+	_sync_carry_weight()
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = PLANT_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var plant_res: Dictionary = _farming.plant_crop(_registry, pos, crop_id, quality_id, _day, _turn_in_day)
+	var plot: Dictionary = plant_res.get("plot", {})
+	var crop_def: Dictionary = _registry.get_crop(crop_id)
+	var plant_xp: float = float(crop_def.get("plant_xp", 8.0))
+	var xp_res: Dictionary = gain_skill_xp("farming", plant_xp, "Planting")
+
+	_log(
+		"[Farming: Plant] Planted %s at (%d, %d) (-%d Sta, %dt)." % [
+			String(seed_item.get("display_name", "Seed")),
+			pos.x,
+			pos.y,
+			sta_cost,
+			PLANT_TURNS,
+		],
+		"farming"
+	)
+
+	var adv: Dictionary = _advance_turns(PLANT_TURNS, true)
+	return {
+		"ok": true,
+		"action": "plant",
+		"pos": pos,
+		"crop_id": crop_id,
+		"quality_id": quality_id,
+		"plot": plot,
+		"stamina_spent": sta_cost,
+		"turns_spent": PLANT_TURNS,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "gather",
+	}
+
+
+func plant_seed_by_crop(crop_id: String, target_pos: Vector2i = Vector2i(-1, -1), quality_id: String = "") -> Dictionary:
+	var best_uid: String = ""
+	var best_tier: int = -1
+	for it: Dictionary in _inventory.get_items():
+		if String(it.get("base_type_id", "")) != "seed":
+			continue
+		if String(it.get("variant_id", "")) != crop_id:
+			continue
+		if not quality_id.is_empty():
+			if String(it.get("quality_id", "")) == quality_id:
+				best_uid = String(it["uid"])
+				break
+		else:
+			var tier: int = int(it.get("quality_tier", 0))
+			if tier > best_tier:
+				best_tier = tier
+				best_uid = String(it["uid"])
+	if best_uid.is_empty():
+		_log("No matching %s seed in inventory." % crop_id.capitalize(), "blocked")
+		return {"ok": false, "reason": "no_seed", "turns_spent": 0, "sfx": "bump"}
+	return plant_seed(best_uid, target_pos)
+
+
+func harvest_crop_at(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot harvest crops.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var farm_lv: int = int(_progression.get_skill("farming").get("level", 1))
+	var hres: Dictionary = _farming.harvest_crop(_registry, _item_factory, target_pos, farm_lv, _rng)
+	if not bool(hres.get("ok", false)):
+		var reason: String = String(hres.get("reason", "cannot_harvest"))
+		if reason == "not_mature":
+			_log(
+				"Crop is not mature yet (Stage %d/%d — %s)." % [
+					int(hres.get("stage", 0)),
+					int(hres.get("max_stage", 3)),
+					String(hres.get("stage_name", "Growing")),
+				],
+				"info"
+			)
+		return {"ok": false, "reason": reason, "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = HARVEST_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var ing_item: Dictionary = hres.get("ingredient_item", {})
+	var seed_item: Dictionary = hres.get("seed_item", {})
+	if not ing_item.is_empty():
+		add_item_to_inventory(ing_item)
+	if not seed_item.is_empty():
+		add_item_to_inventory(seed_item)
+
+	var breed_note: String = ""
+	if bool(hres.get("seed_upgraded", false)):
+		breed_note = " [IMPROVED SEED! %s x%d (%.0f%% chance)]" % [
+			String(seed_item.get("display_name", "Seed")),
+			int(hres.get("seed_count", 1)),
+			float(hres.get("upgrade_chance", 0.0)) * 100.0,
+		]
+	else:
+		breed_note = " + %s x%d" % [
+			String(seed_item.get("display_name", "Seed")),
+			int(hres.get("seed_count", 1)),
+		]
+
+	_log(
+		"[Farming: Harvest] Harvested %s -> +%d %s%s (-%d Sta, %dt)." % [
+			String(hres.get("display_name", "Crop")),
+			int(hres.get("yield_count", 1)),
+			String(ing_item.get("display_name", "Crop")),
+			breed_note,
+			sta_cost,
+			HARVEST_TURNS,
+		],
+		"farming"
+	)
+
+	var xp_res: Dictionary = gain_skill_xp("farming", float(hres.get("harvest_xp", 24.0)), "Harvesting")
+	var adv: Dictionary = _advance_turns(HARVEST_TURNS, true)
+
+	hres["action"] = "harvest"
+	hres["stamina_spent"] = sta_cost
+	hres["turns_spent"] = HARVEST_TURNS
+	hres["xp_result"] = xp_res
+	hres["day_changed"] = bool(adv["day_changed"])
+	hres["collapsed"] = bool(adv["collapsed"])
+	hres["sfx"] = "day_transition" if bool(adv["day_changed"]) else "gather"
+	return hres
 
 
 func format_item_tooltip(item: Dictionary) -> String:
@@ -1256,16 +1446,26 @@ func gather_at(target_pos: Vector2i) -> Dictionary:
 
 
 func interact() -> Dictionary:
+	# 0. Standing on a mature crop
+	if _farming.is_crop_mature(_player_pos):
+		return harvest_crop_at(_player_pos)
+
 	# 1. Standing on wild mushroom
 	if String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", "")) == "wild_mushroom":
 		return forage_at(_player_pos)
+
+	# 1b. Adjacent mature crop
+	var dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for d: Vector2i in dirs:
+		var adj: Vector2i = _player_pos + d
+		if is_in_bounds(adj) and _farming.is_crop_mature(adj):
+			return harvest_crop_at(adj)
 
 	# 2. Adjacent Homestead Goat (if milkable today)
 	if is_near_homestead_goat() and can_milk_goat_today():
 		return milk_goat()
 
 	# 3. Adjacent wild mushroom, water, ore/rock, or tree
-	var dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 	for d: Vector2i in dirs:
 		var adj: Vector2i = _player_pos + d
 		if is_in_bounds(adj) and String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", "")) == "wild_mushroom":
@@ -1462,6 +1662,19 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 	elif not was_night and now_night:
 		_log("Night falls across the wilds (Turn %d/%d)." % [_turn_in_day, TURNS_PER_DAY], "time")
 
+	var crop_events: Array[Dictionary] = _farming.advance_turns(_registry, amount)
+	for cev: Dictionary in crop_events:
+		if bool(cev.get("became_mature", false)):
+			var cpos: Vector2i = cev.get("pos", Vector2i.ZERO)
+			_log(
+				"[Farming] Your %s at (%d, %d) is now Mature and ready to harvest!" % [
+					String(cev.get("display_name", "Crop")),
+					cpos.x,
+					cpos.y,
+				],
+				"farming"
+			)
+
 	var collapsed: bool = false
 	if apply_hunger_tick:
 		var total_starve_dmg: int = 0
@@ -1492,6 +1705,7 @@ func _trigger_collapse(source: String) -> Dictionary:
 	_total_turns += turns_to_morning
 	_day += 1
 	_turn_in_day = 0
+	_farming.advance_turns(_registry, turns_to_morning)
 
 	_vitals["hp"] = int(round(float(_vitals["max_hp"]) * 0.5))
 	_vitals["stamina"] = int(round(float(_vitals["max_stamina"]) * 0.5))

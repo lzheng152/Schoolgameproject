@@ -42,11 +42,17 @@
 - [x] Koken bij een `Cooking Station` (`5` beurten, `2` stamina) combineert `1–3` van de `7` ingrediënten, past Cooking-skill bonussen toe en geeft Cooking + gekoppelde Learning XP
 - [x] Het eten van gekookte maaltijden (`eat_item` / Inventaris `Eat [E]`) herstelt Honger, geeft gesommeerde attribuut-XP en herstelt `+10%` tot `+30%` attribuut- & vaardigheids-Potential, helder gelogd in de Action/Formula Log
 - [x] Crafting & Cooking modal (`C` / HUD-knop) ondersteunt toetsenbord- en muisselectie van recepten, materialen en 3-slot kookingrediënten met duidelijke preview-tooltips en retro WAV-SFX (`craft`, `cook`, `eat`)
-- [x] Headless `GameSession`- & scene-E2E-tests geslaagd (23 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.5.0`
+- [x] Headless `GameSession`- & scene-E2E-tests geslaagd (`tests/test_crafting_cooking.gd`); EN & NL documentatie bijgewerkt voor `v0.5.0`
 
-## Komende Mijlpalen (v0.6.0 – v1.0.0)
+## Mijlpaal v0.6.0: Landbouw & Verbeterde Zaadveredeling (Ticket #6)
 
-- [ ] Ticket #6: Landbouw & Basisbouw (`v0.6.0`)
+- [x] Alle 3 gewassen (`Wheat`, `Carrot`, `Berry Bush`) gedefinieerd in `data/crops.json` met groeifasen, opbrengsten en zaadveredelingsparameters
+- [x] Zaden planten op geldige vruchtbare bovenwereldtegels, visuele groeifasen over dagen/beurten in `WorldRenderer.gd` en rijpe gewassen oogsten (`E` / `InventoryModal` `Plant [P]`)
+- [x] Oogsten geeft Cooking-ingrediënten, Farming + gekoppelde Endurance XP en rolt verbeterde zaadkwaliteit op basis van Farming-vaardigheid
+- [x] Verbeterde zaden behouden hun kwaliteitsniveau in de inventaris en verhogen de oogstopbrengst en voedingswaarde
+- [x] Headless `GameSession`- en scene-E2E-tests geslaagd (`tests/test_farming.gd`); EN & NL documentatie bijgewerkt voor `v0.6.0`
+
+## Komende Mijlpalen (v0.7.0 – v1.0.0)
 - [ ] Ticket #7: Basisbouw, Opslagkist & Slapen (`v0.7.0`)
 - [ ] Ticket #8: Solo *Elin*-stijl Beurtgebaseerde Gevechten & Vijand-AI (`v0.8.0`)
 - [ ] Ticket #9: Ondergrondse Grot-Dungeon (`20×20`) & Overgangen (`v0.9.0`)

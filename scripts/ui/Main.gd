@@ -311,6 +311,8 @@ func _update_hud() -> void:
 				color_hex = "#f5c26b"
 			"cook":
 				color_hex = "#ffb38a"
+			"farming":
+				color_hex = "#c6f578"
 			"xp":
 				color_hex = "#7ce6e0"
 			"level_up":
