@@ -31,3 +31,18 @@
 - **Fractionele Honger-accumulator:** Door `_hunger_exact: float` op `0.25`/beurt bij te houden, verloopt de hongerafname over 240 beurten exact zonder afrondfouten, terwijl `int(ceil(_hunger_exact))` garandeert dat uithongering pas exact bij `0` Honger intreedt.
 - **Dynamisch Modal-eigenaarschap:** Het instellen van `owner = self` vóór `unique_name_in_owner = true` op dynamisch aangemaakte modalknoppen zorgt voor betrouwbare `%NodeName`-opzoeking in Godot 4.
 - **Visuele Verificatie:** `character_sheet.png` en `hud_progression_log.png` op `1280×720` gegenereerd en geïnspecteerd op leesbaarheid, kleurcodering van Potential en schone uitlijning zonder overlap.
+
+---
+
+## Mijlpaal v0.4.0: Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen (Ticket #4)
+
+### Doelen
+- Een schone, uitbreidbare datagedreven Modulaire Item Factory (`16` basistypes × `8` materialen × `4` kwaliteitsniveaus + `7` ingrediënten) en Inventaris-/Uitrustingssysteem (`Weapon`, `Armor`, `Accessory`) bouwen waarop Tickets #5–#8 direct kunnen voortbouwen.
+- Alle verzamelacties implementeren: Woodcutting (bomen hakken), Mining (rotsen & ertsaders met materiaalhardheid-gating, automatische beste gereedschapskeuze en duurzaamheidsverlies), Fishing (watertegels → Perception), wilde paddenstoelen plukken en dagelijks de Homestead Goat melken.
+- De Inventory & Equipment modal (`I`) opleveren met volledige toetsenbord- en muisbediening plus retro WAV-SFX voor verzamelen.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Serialiseerbare, Zelfstandige Modules (`ItemFactory.gd` & `InventoryManager.gd`):** Het scheiden van item-generatie en inventaris-/uitrustingsstatus in eigen `RefCounted`-modules met `to_dict()`/`from_dict()` biedt Craften (`v0.5`), Koken/Landbouw (`v0.6`), Kisten (`v0.7`), Gevechten (`v0.8`) en Opslaan/Laden (`v1.0`) een stabiele API.
+- **Datagedreven Materiaalhardheid-progressie:** Door `min_tool_hardness` in `data/materials.json` op te nemen ontgrendelt elke materiaalklasse netjes de volgende (`Wood` mijnt `Stone`, `Stone` mijnt `Copper`, `Copper` mijnt `Iron`, `Iron` mijnt `Silver`, `Steel/Silver` mijnt `Mithril`) zonder hardgecodeerde uitzonderingen.
+- **Contextgevoelige Interactie (`E`) vs. Wachten (`Space`):** Door `E` (`interact()`) te scheiden van `Space` (`wait_turn()`) kunnen spelers met één toets de geit melken, paddenstoelen plukken of aangrenzende bronnen verzamelen, terwijl puur wachten en bump-to-gather behouden blijven.
+- **Visuele Verificatie:** `inventory_equipment.png` en bijgewerkte `overworld_day.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe paddenstoelsprites, 3-koloms Inventaris-lay-out en live encumbrance-updates.

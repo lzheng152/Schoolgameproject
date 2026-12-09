@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/Main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/ui/WorldRenderer.gd" id="2_renderer"]
 [ext_resource type="Script" path="res://scripts/ui/CharacterSheetModal.gd" id="3_charsheet"]
+[ext_resource type="Script" path="res://scripts/ui/InventoryModal.gd" id="4_inventory"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -153,10 +154,20 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_constants/separation = 8
 
+[node name="InventoryButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "[I] Inventory"
+
 [node name="CharacterButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "[K] Character Sheet"
+
+[node name="InteractButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "[E] Interact / Gather"
 
 [node name="SleepButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
 unique_name_in_owner = true
@@ -218,3 +229,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("3_charsheet")
+
+[node name="InventoryModal" type="Control" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_inventory")

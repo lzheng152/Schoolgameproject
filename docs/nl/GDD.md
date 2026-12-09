@@ -55,3 +55,17 @@
   - **Vergevingsgezinde Soft Collapse (HP = 0):** De speler ontwaakt de volgende ochtend (`Dag + 1`, `Beurt 0`) bij de Starter Camp Mat met `50%` HP en `50%` Stamina zonder enige voortgang te verliezen.
 - **Character Sheet Modal (`K`):**
   - Opent/sluit via `K`, `Esc` of muisklik op `[K] Character Sheet` / `Close [K / Esc]`, en toont alle 6 attributen, 8 vaardigheden, XP-voortgangsbalken, kleurgecodeerde Potential %, draagcapaciteit-formule en actuele vitale status.
+
+## 5. Inventaris, Uitrusting, Modulaire Items & Verzamelen (v0.4.0)
+
+- **Modulaire Item Factory (`ItemFactory`):**
+  - Genereert dynamisch items uit **16 basis-itemtypes** (`axe`, `pickaxe`, `fishing_rod`, `sword`, `dagger`, `spear`, `armor`, `helm`, `ring`, `amulet`, `log`, `ore`, `ingot`, `ingredient`, `meal`, `seed`), **8 materialen** (`Wood` t/m `Mithril`) en **4 kwaliteitsniveaus** (`Normal`, `Fine`, `Superior`, `Masterwork`).
+  - Berekent Power, dobbelsteenschade (`XdY+Z`), DV, PV, Pen, Durability, Weight en Value dynamisch uit JSON-vermenigvuldigers.
+- **Inventaris & Uitrusting (`InventoryManager` & `InventoryModal`):**
+  - Ondersteunt stapelen van grondstoffen/verbruiksartikelen, unieke uitrustingsstukken, gewicht per item gekoppeld aan Draaggewicht & Encumbrance, items laten vallen, uitgebreide Inspector-tooltips en 3 expliciete uitrustingsvakken (`Weapon`, `Armor`, `Accessory`).
+  - Opent via `I` of de `[I] Inventory`-knop met volledige toetsenbord- (`Omhoog`/`Omlaag`, `Enter` uitrusten, `X` laten vallen, `I`/`Esc` sluiten) en muisondersteuning.
+- **Grondstoffen Verzamelen:**
+  - **Bomen Hakken:** Botsen of `E` (`3` beurten, `4` stamina) — kiest automatisch de beste Bijl, verbruikt duurzaamheid, levert `Wood Log` en geeft `Woodcutting` + gekoppelde `Strength` XP.
+  - **Rotsen & Ertsaders Mijnen:** Botsen of `E` (`3` beurten, `5` stamina) — kiest automatisch het beste Pikhouweel, controleert materiaalhardheid (`tool_hardness >= min_tool_hardness`), verbruikt duurzaamheid, levert Stone/Copper/Iron/Silver/Mithril Ore en geeft `Mining` + gekoppelde `Strength` XP.
+  - **Vissen:** Botsen tegen water of `E` (`3` beurten, `3` stamina) — kiest automatisch de beste Vishengel, levert `River Fish` en geeft `Fishing` + gekoppelde `Perception` XP.
+  - **Plukken & Melken:** Pluk wilde `Wild Mushroom`-plekken (`1` beurt, `1` stamina, `Perception` XP); melk de `Homestead Goat` éénmaal per dag (`1` beurt, `1` stamina) voor `Fresh Milk`.

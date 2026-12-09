@@ -1,0 +1,81 @@
+{
+  "ingredients": [
+    {
+      "id": "wheat",
+      "display_name": "Wheat",
+      "nutrition": 10,
+      "attribute_id": "endurance",
+      "attribute_xp": 8.0,
+      "potential_restore": 6.0,
+      "weight": 0.3,
+      "value": 4,
+      "description": "Golden grain harvested from homestead crops."
+    },
+    {
+      "id": "meat",
+      "display_name": "Raw Meat",
+      "nutrition": 14,
+      "attribute_id": "strength",
+      "attribute_xp": 12.0,
+      "potential_restore": 8.0,
+      "weight": 0.6,
+      "value": 8,
+      "description": "Hearty meat rich in Strength-building nourishment."
+    },
+    {
+      "id": "fish",
+      "display_name": "River Fish",
+      "nutrition": 12,
+      "attribute_id": "dexterity",
+      "attribute_xp": 10.0,
+      "potential_restore": 8.0,
+      "weight": 0.5,
+      "value": 7,
+      "description": "Freshwater fish caught from the meadow pond."
+    },
+    {
+      "id": "mushroom",
+      "display_name": "Wild Mushroom",
+      "nutrition": 9,
+      "attribute_id": "learning",
+      "attribute_xp": 10.0,
+      "potential_restore": 7.0,
+      "weight": 0.25,
+      "value": 6,
+      "description": "Earthy wild mushroom foraged from the forest floor."
+    },
+    {
+      "id": "carrot",
+      "display_name": "Carrot",
+      "nutrition": 10,
+      "attribute_id": "perception",
+      "attribute_xp": 10.0,
+      "potential_restore": 7.0,
+      "weight": 0.3,
+      "value": 5,
+      "description": "Crisp root vegetable known to sharpen Perception."
+    },
+    {
+      "id": "berries",
+      "display_name": "Wild Berries",
+      "nutrition": 8,
+      "attribute_id": "magic",
+      "attribute_xp": 9.0,
+      "potential_restore": 7.0,
+      "weight": 0.2,
+      "value": 5,
+      "description": "Sweet woodland berries humming with faint arcane energy."
+    },
+    {
+      "id": "milk",
+      "display_name": "Fresh Milk",
+      "nutrition": 12,
+      "attribute_id": "endurance",
+      "attribute_xp": 10.0,
+      "potential_restore": 10.0,
+      "weight": 0.5,
+      "value": 7,
+      "description": "Rich daily milk from the Homestead Goat."
+    }
+  ]
+}

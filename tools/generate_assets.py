@@ -131,6 +131,23 @@ def gen_forest_floor() -> List[List[Color]]:
     return c
 
 
+def gen_wild_mushroom() -> List[List[Color]]:
+    c = gen_forest_floor()
+    # Two cozy spotted woodland mushrooms on forest floor
+    mushrooms = [(10, 17, 4), (21, 22, 3)]
+    for mx, my, r in mushrooms:
+        # Stem
+        fill_rect(c, mx - 1, my, 3, 5, (238, 228, 205, 255))
+        fill_rect(c, mx + 1, my, 1, 5, (205, 192, 168, 255))
+        # Red cap
+        fill_circle(c, mx + 0.5, my - 1.5, float(r), (206, 62, 54, 255))
+        # White spots
+        set_px(c, mx - 1, my - 2, (248, 244, 232, 255))
+        set_px(c, mx + 2, my - 1, (248, 244, 232, 255))
+        set_px(c, mx, my - 3, (248, 244, 232, 255))
+    return c
+
+
 def gen_tree() -> List[List[Color]]:
     c = gen_forest_floor()
     # Trunk
@@ -335,6 +352,7 @@ def generate_all() -> None:
         "grass.png": gen_grass(),
         "meadow_flower.png": gen_meadow_flower(),
         "forest_floor.png": gen_forest_floor(),
+        "wild_mushroom.png": gen_wild_mushroom(),
         "tree.png": gen_tree(),
         "water.png": gen_water(),
         "highland_ground.png": gen_highland_ground(),
@@ -363,6 +381,26 @@ def generate_all() -> None:
         "day_transition.wav": (
             synth_tone(0.12, 330.0, 330.0, "triangle", 0.20)
             + synth_tone(0.18, 440.0, 554.37, "triangle", 0.22)
+        ),
+        "chop.wav": (
+            synth_tone(0.06, 190.0, 95.0, "square", 0.24)
+            + synth_tone(0.05, 150.0, 80.0, "triangle", 0.18)
+        ),
+        "mine.wav": (
+            synth_tone(0.05, 680.0, 420.0, "square", 0.22)
+            + synth_tone(0.08, 520.0, 260.0, "triangle", 0.20)
+        ),
+        "fish.wav": (
+            synth_tone(0.08, 340.0, 560.0, "sine", 0.20)
+            + synth_tone(0.10, 560.0, 420.0, "sine", 0.16)
+        ),
+        "gather.wav": (
+            synth_tone(0.06, 440.0, 620.0, "triangle", 0.20)
+            + synth_tone(0.07, 620.0, 740.0, "triangle", 0.18)
+        ),
+        "equip.wav": (
+            synth_tone(0.045, 300.0, 460.0, "square", 0.18)
+            + synth_tone(0.06, 460.0, 620.0, "triangle", 0.18)
         ),
     }
     for name, samples in sfx.items():

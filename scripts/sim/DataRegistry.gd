@@ -9,6 +9,9 @@ const DATA_FILES: Dictionary = {
 	"attributes": "res://data/attributes.json",
 	"skills": "res://data/skills.json",
 	"materials": "res://data/materials.json",
+	"item_types": "res://data/item_types.json",
+	"qualities": "res://data/qualities.json",
+	"ingredients": "res://data/ingredients.json",
 }
 
 var _biomes: Dictionary = {}
@@ -16,6 +19,9 @@ var _tiles: Dictionary = {}
 var _attributes: Dictionary = {}
 var _skills: Dictionary = {}
 var _materials: Dictionary = {}
+var _item_types: Dictionary = {}
+var _qualities: Dictionary = {}
+var _ingredients: Dictionary = {}
 var _loaded: bool = false
 
 
@@ -25,12 +31,18 @@ func load_all() -> bool:
 	_attributes = _load_indexed_table(DATA_FILES["attributes"], "attributes")
 	_skills = _load_indexed_table(DATA_FILES["skills"], "skills")
 	_materials = _load_indexed_table(DATA_FILES["materials"], "materials")
+	_item_types = _load_indexed_table(DATA_FILES["item_types"], "item_types")
+	_qualities = _load_indexed_table(DATA_FILES["qualities"], "qualities")
+	_ingredients = _load_indexed_table(DATA_FILES["ingredients"], "ingredients")
 	_loaded = (
 		not _biomes.is_empty()
 		and not _tiles.is_empty()
 		and not _attributes.is_empty()
 		and not _skills.is_empty()
 		and not _materials.is_empty()
+		and not _item_types.is_empty()
+		and not _qualities.is_empty()
+		and not _ingredients.is_empty()
 	)
 	return _loaded
 
@@ -70,6 +82,34 @@ func get_skills() -> Dictionary:
 
 func get_materials() -> Dictionary:
 	return _materials.duplicate(true)
+
+
+func get_material(material_id: String) -> Dictionary:
+	return _materials.get(material_id, {}).duplicate(true)
+
+
+func get_item_types() -> Dictionary:
+	return _item_types.duplicate(true)
+
+
+func get_item_type(item_type_id: String) -> Dictionary:
+	return _item_types.get(item_type_id, {}).duplicate(true)
+
+
+func get_qualities() -> Dictionary:
+	return _qualities.duplicate(true)
+
+
+func get_quality(quality_id: String) -> Dictionary:
+	return _qualities.get(quality_id, {}).duplicate(true)
+
+
+func get_ingredients() -> Dictionary:
+	return _ingredients.duplicate(true)
+
+
+func get_ingredient(ingredient_id: String) -> Dictionary:
+	return _ingredients.get(ingredient_id, {}).duplicate(true)
 
 
 func _load_indexed_table(path: String, root_key: String) -> Dictionary:

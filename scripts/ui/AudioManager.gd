@@ -8,6 +8,11 @@ const SFX_PATHS: Dictionary = {
 	"bump": "res://assets/audio/bump.wav",
 	"ui_click": "res://assets/audio/ui_click.wav",
 	"day_transition": "res://assets/audio/day_transition.wav",
+	"chop": "res://assets/audio/chop.wav",
+	"mine": "res://assets/audio/mine.wav",
+	"fish": "res://assets/audio/fish.wav",
+	"gather": "res://assets/audio/gather.wav",
+	"equip": "res://assets/audio/equip.wav",
 }
 
 var _streams: Dictionary = {}

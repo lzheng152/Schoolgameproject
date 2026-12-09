@@ -25,15 +25,18 @@ static func generate(world_seed: int) -> Dictionary:
 			var biome: String = "rocky_highlands" if is_highland else "meadow_forest"
 			var elevation: int = 0
 			var tile_id: String = "grass"
+			var ore_material: String = ""
 
 			if biome == "meadow_forest":
 				elevation = 0
 				var roll: float = rng.randf()
 				if roll < 0.20:
 					tile_id = "tree"
-				elif roll < 0.34:
+				elif roll < 0.25:
+					tile_id = "wild_mushroom"
+				elif roll < 0.35:
 					tile_id = "forest_floor"
-				elif roll < 0.44:
+				elif roll < 0.45:
 					tile_id = "meadow_flower"
 				else:
 					tile_id = "grass"
@@ -43,18 +46,31 @@ static func generate(world_seed: int) -> Dictionary:
 				var roll_h: float = rng.randf()
 				if roll_h < 0.14:
 					tile_id = "rock_wall"
+					ore_material = "stone"
 				elif roll_h < 0.24:
 					tile_id = "ore_vein"
+					var ore_roll: float = rng.randf()
+					if elevation >= 2 and ore_roll < 0.08:
+						ore_material = "mithril"
+					elif elevation >= 2 and ore_roll < 0.28:
+						ore_material = "silver"
+					elif ore_roll < 0.62:
+						ore_material = "copper"
+					else:
+						ore_material = "iron"
 				elif elevation >= 2:
 					tile_id = "highland_ridge"
 				else:
 					tile_id = "highland_ground"
 
-			row.append({
+			var tile_entry: Dictionary = {
 				"tile_id": tile_id,
 				"biome": biome,
 				"elevation": elevation,
-			})
+			}
+			if not ore_material.is_empty():
+				tile_entry["ore_material"] = ore_material
+			row.append(tile_entry)
 		tiles.append(row)
 
 	# Carve freshwater pond in Lush Meadow/Forest (south-west quadrant)
