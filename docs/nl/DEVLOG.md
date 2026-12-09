@@ -49,6 +49,20 @@
 
 ---
 
+## Mijlpaal v0.6.0: Landbouw & Verbeterde Zaadveredeling (Ticket #6)
+
+### Doelen
+- Een volledige datagedreven landbouwcyclus opleveren voor `Wheat` (1 dag), `Carrot` (2 dagen) en `Berry Bush` (3 dagen) in `data/crops.json`.
+- Zaden planten op geldige vruchtbare grondtegels, visuele groeifasen over meerdere dagen, rijpe oogst voor Cooking-ingrediënten + Farming- & Endurance-XP en Farming-geschaalde zaadveredeling (`Normal` → `Fine` → `Superior` → `Masterwork`).
+- Garanderen dat verbeterde zaden hun kwaliteitsniveau behouden in de inventaris en meetbaar betere opbrengst en voedingswaarde opleveren.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Geïsoleerde `FarmingSystem.gd`-module:** Door akkerstatus, groeivoortgang en veredelingswiskunde onder te brengen in `FarmingSystem.gd` blijven wijzigingen in `GameSession.gd` minimaal en staan `to_dict()`/`from_dict()`-hooks klaar voor `v1.0` JSON-opslag.
+- **Kwaliteitsgestapelde Zaden:** Via `ItemFactory`'s `stack_key = "seed::quality:crop_id"` stapelen Normal-, Fine-, Superior- en Masterwork-zaden netjes gescheiden met behoud van `quality_tier`, `yield_bonus` en `nutrition_bonus`.
+- **Visuele Duidelijkheid:** 12 `32×32` geploegde akker- en groeifasetegels toegevoegd aan `tools/generate_assets.py` plus oogstranden en kwaliteitsmarkeringen in `WorldRenderer.gd`, geverifieerd met `farming_homestead.png`.
+
+---
+
 ## Mijlpaal v0.7.0: Basisbouw, Opslagkisten & Slapen in Bed (Ticket #7)
 
 ### Doelen

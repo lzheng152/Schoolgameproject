@@ -451,6 +451,8 @@ func _update_hud() -> void:
 				color_hex = "#d6b4fc"
 			"gather":
 				color_hex = "#a4f08c"
+			"farming":
+				color_hex = "#c6f578"
 			"xp":
 				color_hex = "#7ce6e0"
 			"level_up":

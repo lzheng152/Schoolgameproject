@@ -60,6 +60,13 @@ func _preload_textures() -> void:
 		var spath: String = String(ent.get("sprite", ""))
 		if not spath.is_empty():
 			_textures[spath] = _load_texture(spath)
+	var crops_dict: Dictionary = reg.get_crops()
+	for crop_id: String in crops_dict.keys():
+		var stage_texs: Array = crops_dict[crop_id].get("stage_textures", [])
+		for st_path_v: Variant in stage_texs:
+			var st_path: String = String(st_path_v)
+			if not st_path.is_empty():
+				_textures[st_path] = _load_texture(st_path)
 	var structs_dict: Dictionary = reg.get_structures()
 	for sid: String in structs_dict.keys():
 		var sdef: Dictionary = structs_dict[sid] as Dictionary
@@ -114,6 +121,29 @@ func _draw() -> void:
 			# Subtle grid & elevation edge cues
 			if elev >= 1:
 				draw_rect(Rect2(rect.position, Vector2(float(TILE_SIZE), 2.0)), Color(1.0, 1.0, 1.0, 0.14))
+
+	# Draw planted crops (growth stages + maturity & quality cues)
+	var crops_def: Dictionary = reg.get_crops()
+	for plot: Dictionary in _session.get_crops():
+		var cpos: Vector2i = plot.get("pos", Vector2i.ZERO)
+		var crect: Rect2 = Rect2(Vector2(float(cpos.x * TILE_SIZE), float(cpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+		var cid: String = String(plot.get("crop_id", ""))
+		var stage: int = int(plot.get("stage", 0))
+		var stage_texs: Array = crops_def.get(cid, {}).get("stage_textures", [])
+		var ctex: Texture2D = null
+		if not stage_texs.is_empty():
+			var st_idx: int = clampi(stage, 0, stage_texs.size() - 1)
+			ctex = _textures.get(String(stage_texs[st_idx]), null) as Texture2D
+		if ctex != null:
+			draw_texture_rect(ctex, crect, false)
+		else:
+			draw_rect(crect.grow(-3.0), Color(0.45, 0.32, 0.18, 1.0))
+		if bool(plot.get("mature", false)):
+			draw_rect(Rect2(crect.position + Vector2(2.0, 2.0), Vector2(float(TILE_SIZE - 4), float(TILE_SIZE - 4))), Color(1.0, 0.88, 0.35, 0.72), false, 1.5)
+		var qtier: int = int(plot.get("quality_tier", 0))
+		if qtier > 0:
+			var qcolor: Color = Color(0.45, 0.88, 1.0, 0.95) if qtier == 1 else (Color(0.85, 0.55, 1.0, 0.95) if qtier == 2 else Color(1.0, 0.84, 0.25, 0.98))
+			draw_rect(Rect2(crect.position + Vector2(float(TILE_SIZE - 7), 3.0), Vector2(4.0, 4.0)), qcolor)
 
 	# Draw placed floor structures
 	for fl: Dictionary in _session.get_structure_floors():
