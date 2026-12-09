@@ -1,14 +1,27 @@
 extends SceneTree
 
-## Visual verification screenshot harness for Echoes of the Wild.
+## Comprehensive visual verification screenshot harness for Echoes of the Wild (v1.0.0).
+## Captures all key game screens and modals for layout, scaling, and legibility audit.
 ## Run without --headless:
 ##   $env:SCREENSHOT_OUT_DIR = "<dir>"; Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/capture_screenshots.gd
 
 const GameSessionScript := preload("res://scripts/sim/GameSession.gd")
+const CAPTURE_SAVE_PATH: String = "user://capture_v1_preview_save.json"
 
 
 func _init() -> void:
 	call_deferred("_capture")
+
+
+func _find_walkable_adjacent(session: Object, pos: Vector2i) -> Vector2i:
+	var reg: Object = session.get_registry()
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var p: Vector2i = pos + d
+		if session.is_in_bounds(p):
+			var tid: String = String(session.get_tile(p).get("tile_id", ""))
+			if reg.is_tile_walkable(tid) and session.get_entity_at(p).is_empty():
+				return p
+	return pos
 
 
 func _capture() -> void:
@@ -17,16 +30,16 @@ func _capture() -> void:
 		out_dir = ProjectSettings.globalize_path("res://")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
-	# 1. Capture TitleScreen
+	# 1. Capture TitleScreen (v1.0.0)
 	var title_packed: PackedScene = load("res://scenes/TitleScreen.tscn") as PackedScene
 	var title: Node = title_packed.instantiate()
 	root.add_child(title)
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("title_screen.png"))
+	_save_viewport(out_dir.path_join("01_title_screen.png"))
 	title.queue_free()
 	await _wait_frames(2)
 
-	# 2. Capture Main Overworld (Day)
+	# 2. Boot Main Overworld (Day + Formula Log)
 	var session: Object = GameSessionScript.new()
 	session.start_new_game(12345)
 	var app_state: Node = root.get_node_or_null("AppState")
@@ -37,25 +50,23 @@ func _capture() -> void:
 	var main_scene: Node = main_packed.instantiate()
 	root.add_child(main_scene)
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("overworld_day.png"))
+	main_scene.call("set_save_file_path", CAPTURE_SAVE_PATH)
 
-	# 3. Demonstrate XP/Potential formula log, encumbrance status, and Character Sheet modal
 	session.gain_skill_xp("mining", 50.0, "Iron Vein")
 	session.gain_skill_xp("woodcutting", 30.0, "Oak Timber")
 	session.modify_skill_potential("cooking", 35.0, "Hearty Meal")
-	session.set_carry_weight(17.5)
 	main_scene.call("refresh_ui")
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("hud_progression_log.png"))
+	_save_viewport(out_dir.path_join("02_overworld_day_hud.png"))
 
-	# 4. Open Character Sheet modal (K)
+	# 3. Character Sheet Modal (K)
 	main_scene.call("toggle_character_sheet")
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("character_sheet.png"))
+	_save_viewport(out_dir.path_join("04_character_sheet.png"))
 	main_scene.call("toggle_character_sheet")
 	await _wait_frames(2)
 
-	# 4b. Equip gear, gather Fresh Milk, and capture Inventory/Equipment modal (I)
+	# 4. Inventory & Equipment Modal (I)
 	var fine_sword: Dictionary = session.create_item("sword", "iron", "fine")
 	var steel_cuirass: Dictionary = session.create_item("armor", "steel", "superior")
 	var silver_ring: Dictionary = session.create_item("ring", "silver", "masterwork")
@@ -70,14 +81,59 @@ func _capture() -> void:
 	main_scene.call("execute_interact")  # Milk Homestead Goat
 	main_scene.call("toggle_inventory")
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("inventory_equipment.png"))
+	_save_viewport(out_dir.path_join("05_inventory_equipment.png"))
 	main_scene.call("toggle_inventory")
 	await _wait_frames(2)
 
-	# 4c. Capture Crafting & Cooking modal (C)
+	# 5. Build Menu Modal (B)
+	session.add_item_to_inventory(session.create_item("log", "wood", "normal", 36))
+	session.add_item_to_inventory(session.create_item("ore", "stone", "normal", 20))
+	session.add_item_to_inventory(session.create_item("ingot", "iron", "normal", 10))
+	main_scene.call("toggle_build_menu")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("08_build_menu.png"))
+	main_scene.call("toggle_build_menu")
+	await _wait_frames(2)
+
+	# 6. Built Base + Growing Farm + Placement Preview
 	var ppos: Vector2i = session.get_player_pos()
-	session.set_station_at(Vector2i(ppos.x + 1, ppos.y), "anvil")
-	session.set_station_at(Vector2i(ppos.x - 1, ppos.y), "cooking_station")
+	for dy: int in range(-1, 3):
+		for dx: int in range(-1, 3):
+			session.place_structure("wood_floor", ppos + Vector2i(dx, dy))
+	session.place_structure("wood_wall", ppos + Vector2i(-1, -1))
+	session.place_structure("wood_wall", ppos + Vector2i(0, -1))
+	session.place_structure("wood_wall", ppos + Vector2i(2, -1))
+	session.place_structure("door", ppos + Vector2i(1, -1))
+	session.place_structure("storage_chest", ppos + Vector2i(1, 0))
+	session.place_structure("bed", ppos + Vector2i(-1, 1))
+	session.place_structure("workbench", ppos + Vector2i(0, 2))
+	session.place_structure("cooking_station", ppos + Vector2i(1, 2))
+	session.place_structure("anvil", ppos + Vector2i(2, 1))
+	# Plant crops just outside the cabin
+	session.plant_seed_by_crop("wheat", ppos + Vector2i(-2, 0))
+	session.plant_seed_by_crop("carrot", ppos + Vector2i(-2, 1))
+	session.plant_seed_by_crop("berry_bush", ppos + Vector2i(-2, 2))
+	main_scene.call("refresh_ui")
+	main_scene.call("start_build_placement", "furnace")
+	main_scene.call("set_build_cursor", ppos + Vector2i(2, 2))
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("09_base_and_farm.png"))
+	main_scene.call("cancel_build_placement")
+	await _wait_frames(2)
+
+	# 7. Storage Chest Modal
+	var chest_pos: Vector2i = ppos + Vector2i(1, 0)
+	for it: Dictionary in session.get_inventory_items():
+		if String(it.get("base_type_id", "")) in ["ore", "log"]:
+			session.deposit_to_chest(chest_pos, String(it["uid"]), int(it.get("count", 1)))
+	main_scene.call("open_chest_modal", chest_pos)
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("10_storage_chest.png"))
+	main_scene.call("_close_chest_modal")
+	await _wait_frames(2)
+
+	# 8. Crafting & Cooking Modals (C)
+	session.add_item_to_inventory(session.create_item("log", "wood", "normal", 2))
 	session.add_item_to_inventory(session.create_item("ingot", "iron", "normal", 3))
 	session.add_item_to_inventory(session.create_ingredient("meat", 2))
 	session.add_item_to_inventory(session.create_ingredient("carrot", 2))
@@ -87,28 +143,48 @@ func _capture() -> void:
 	craft_modal.call("select_recipe_by_id", "anvil_sword")
 	craft_modal.call("select_material", "iron")
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("crafting_modal.png"))
+	_save_viewport(out_dir.path_join("06_crafting_modal.png"))
 	craft_modal.call("set_active_tab", "cook")
 	craft_modal.call("add_cooking_ingredient", "meat")
 	craft_modal.call("add_cooking_ingredient", "carrot")
 	craft_modal.call("add_cooking_ingredient", "mushroom")
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("cooking_modal.png"))
+	_save_viewport(out_dir.path_join("07_cooking_modal.png"))
 	main_scene.call("toggle_crafting")
 	await _wait_frames(2)
 
-	# 5. Advance into Night (Turn 175) and move a couple steps to show action log + night tint
-	session.set_carry_weight(0.0)
-	main_scene.call("execute_move", Vector2i(1, 0))
-	main_scene.call("execute_move", Vector2i(0, 1))
-	for _i: int in range(173):
+	# 9. Overworld Night Tint (Turn 175)
+	for _i: int in range(175):
 		main_scene.call("execute_wait")
 	await _wait_frames(4)
-	_save_viewport(out_dir.path_join("overworld_night.png"))
+	_save_viewport(out_dir.path_join("03_overworld_night.png"))
 
+	# 10. Pause Menu (Esc) + Quick-Save Status
+	main_scene.call("open_pause_menu")
+	await _wait_frames(2)
+	main_scene.call("execute_quick_save")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("12_pause_menu.png"))
+	main_scene.call("close_pause_menu")
+	await _wait_frames(2)
+
+	# 11. Underground Dungeon + Solo Elin Combat + Hover Tooltip + Auto-Combat
+	session.set_player_pos_for_test(session.get_dungeon_entrance_pos())
+	main_scene.call("execute_interact")
+	await _wait_frames(3)
+	var dpos: Vector2i = session.get_player_pos()
+	var adj: Vector2i = _find_walkable_adjacent(session, dpos)
+	var enemy: Dictionary = session.spawn_enemy_for_test("goblin_raider", adj)
+	main_scene.call("execute_toggle_auto_combat", String(enemy["uid"]))
+	main_scene.call("execute_auto_combat_step")
+	main_scene.call("hover_tile", adj)
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("11_dungeon_combat.png"))
+
+	GameSessionScript.delete_save_file(CAPTURE_SAVE_PATH)
 	main_scene.queue_free()
 	await _wait_frames(2)
-	print("Screenshots captured to: %s" % out_dir)
+	print("All 12 v1.0.0 screenshots captured to: %s" % out_dir)
 	quit(0)
 
 

@@ -53,7 +53,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.84, 0.74, 1)
 theme_override_font_sizes/font_size = 15
-text = "2D Sandbox Survival Roguelike RPG  •  v0.9.0"
+text = "2D Sandbox Survival Roguelike RPG  •  v1.0.0"
 horizontal_alignment = 1
 
 [node name="Separator1" type="HSeparator" parent="CenterContainer/MenuPanel/Margin/VBox"]

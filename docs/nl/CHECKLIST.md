@@ -76,5 +76,9 @@
 - [x] Quick-Save (`F5`), Quick-Load (`F9`), `Esc` Pauzemenu (`Resume`, `Save Game`, `Load Game`, `Controls`, `Return to Title Screen` met toetsenbord + muis) en Titelscherm `Continue`-knop werken vlekkeloos met visuele feedback en `save.wav`-SFX
 - [x] Headless round-trip en echte scene-E2E-tests geslaagd (`tests/test_save_load.gd`; 44 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.9.0`
 
-## Komende Mijlpalen (v1.0.0)
-- [ ] Ticket #10: Eindsamenvoeging, Volledige E2E-doorloop, Visuele Audit & v1.0.0 Afwerking
+## Mijlpaal v1.0.0: Volledige E2E-doorloop, Visuele Audit & Eindoplevering (Ticket #10)
+
+- [x] Volledige verbonden headless echte scene-E2E-doorloop (`tests/test_full_playthrough_e2e.gd`) geverifieerd van `TitleScreen` door elk spelsysteem, F5 Quick-Save, F9 Quick-Load en `TitleScreen` Continue zonder fouten
+- [x] Geünificeerde 12-schermen screenshot-vastlegging (`tests/capture_screenshots.gd`) visueel gecontroleerd op alle schermen en modals; overlap van QuickBar/ActionLog, modal z-order van Auto-Combat en BuildBanner-marges opgelost (nul overlappende of afgesneden UI)
+- [x] Complete headless geautomatiseerde testsuite slaagt 100% (`45 geslaagd, 0 gefaald` over 10 suites)
+- [x] Versie bijgewerkt naar `v1.0.0` en alle tweetalige Engelse & Nederlandse schooldocumentatie (`GDD`, `TDD`, `DEVLOG`, `CHECKLIST`, `CHANGELOG`) volledig bijgewerkt en lokaal gecommit

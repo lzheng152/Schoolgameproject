@@ -88,7 +88,7 @@ func _ready() -> void:
 	_pause_menu_modal.connect("load_requested", func() -> void: execute_quick_load())
 	_pause_menu_modal.connect("return_to_title_requested", return_to_title_screen)
 	_setup_combat_hud_controls()
-	_hints_label.text = "WASD: Move/Attack | E: Interact | F/G: Auto | I: Inv | C: Craft | B: Build | K: Char | R: Sleep | F5/F9: Save/Load | Esc: Pause"
+	_hints_label.text = "WASD: Move/Attack | E: Interact | F/G: Auto | I/C/B/K: Menus | R: Sleep | F5/F9: Save/Load | Esc: Pause"
 	_sync_all_views()
 
 
@@ -128,6 +128,8 @@ func _setup_combat_hud_controls() -> void:
 		c_margin.add_child(c_hbox)
 		combat_panel.add_child(c_margin)
 		hud_layer.add_child(combat_panel)
+		if _character_sheet_modal != null and _character_sheet_modal.get_parent() == hud_layer:
+			hud_layer.move_child(combat_panel, _character_sheet_modal.get_index())
 
 		_hover_tooltip_panel = PanelContainer.new()
 		_hover_tooltip_panel.name = "HoverTooltipPanel"
@@ -150,6 +152,8 @@ func _setup_combat_hud_controls() -> void:
 		margin.add_child(_hover_tooltip_label)
 		_hover_tooltip_panel.add_child(margin)
 		hud_layer.add_child(_hover_tooltip_panel)
+		if _character_sheet_modal != null and _character_sheet_modal.get_parent() == hud_layer:
+			hud_layer.move_child(_hover_tooltip_panel, _character_sheet_modal.get_index())
 
 		_toast_panel = PanelContainer.new()
 		_toast_panel.name = "SaveToastPanel"
@@ -441,7 +445,7 @@ func _sync_build_preview() -> void:
 	var def: Dictionary = _session.get_registry().get_structure_def(_build_structure_id)
 	var sname: String = String(def.get("display_name", _build_structure_id))
 	var status_txt: String = "VALID" if is_valid else String(check.get("reason", "invalid")).replace("_", " ").to_upper()
-	_build_banner_label.text = "Build %s at (%d, %d) [%s]  —  WASD/Mouse: Aim | Enter/Click: Place | Esc: Cancel" % [
+	_build_banner_label.text = "Build %s (%d,%d) [%s] — WASD/Mouse: Aim | Enter/Click: Place | Esc: Cancel" % [
 		sname,
 		_build_cursor_pos.x,
 		_build_cursor_pos.y,
@@ -458,11 +462,10 @@ func _on_inventory_session_changed(sfx_name: String) -> void:
 
 func toggle_crafting() -> void:
 	_play_sfx("ui_click")
-	if _character_sheet_modal.visible:
-		_character_sheet_modal.visible = false
-	if _inventory_modal.visible:
-		_inventory_modal.visible = false
-	_crafting_modal.visible = not _crafting_modal.visible
+	cancel_build_placement()
+	var next_vis: bool = not _crafting_modal.visible
+	_close_all_modals()
+	_crafting_modal.visible = next_vis
 	if _crafting_modal.visible:
 		_crafting_modal.call("refresh_from_session", _session)
 
