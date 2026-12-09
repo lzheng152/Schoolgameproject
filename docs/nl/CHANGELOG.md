@@ -2,6 +2,17 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v0.4.0] — Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen
+### Toegevoegd
+- Externe JSON-tabellen voor `16` basis-itemtypes (`data/item_types.json`), `4` kwaliteitsniveaus (`data/qualities.json`), `7` ingrediënten (`data/ingredients.json`), `min_tool_hardness` hardheidscontrole (`data/materials.json`) en `wild_mushroom`-tegels (`data/tiles.json`), geladen via `DataRegistry.gd`.
+- `ItemFactory.gd`: modulaire item-generator die dynamisch Power, Dice (`XdY+Z`), DV/PV/Pen, Durability, Weight, Value en geformatteerde tooltips berekent op basis van `Basis-itemtype + Materiaal + Kwaliteit + Crafting Skill`.
+- `InventoryManager.gd`: beheert stapelbare en unieke items, draaggewicht per item gekoppeld aan encumbrance, items laten vallen, expliciete `Weapon`, `Armor` en `Accessory` uitrustingsvakken, geaggregeerde gevechtsbonussen, automatische keuze van het beste gereedschap (`find_best_tool`) en duurzaamheidsverlies/breken (`damage_tool`).
+- Grondstoffen verzamelen in `GameSession.gd` (botsen of `E` interactie): bomen hakken (`3t`, `4 Sta`, Woodcutting + Strength XP), rotsen/ertsaders mijnen (`3t`, `5 Sta`, Mining + Strength XP, materiaalhardheid-gating, beste pikhouweel), vissen bij water (`3t`, `3 Sta`, Fishing + Perception XP), wilde bospaddenstoelen plukken (`1t`, `1 Sta`, Perception XP) en de Homestead Goat éénmaal per dag melken voor `Fresh Milk`.
+- `InventoryModal.gd` (`I`-toets en `[I] Inventory`-knop op de HUD) met volledige toetsenbord- en muisondersteuning voor Uitrustingsvakken, Rugzaklijst, Item Inspector-tooltips, Uitrusten/Afdoen en Laten vallen, plus `[E] Interact / Gather`-knop op de HUD.
+- Nieuwe `32×32` `wild_mushroom.png`-tegel en 5 retro WAV-SFX (`chop.wav`, `mine.wav`, `fish.wav`, `gather.wav`, `equip.wav`) in `tools/generate_assets.py` en `AudioManager.gd`.
+- Gedragstestsuite `tests/test_inventory_gathering.gd`, uitgebreide `tests/test_scenes_e2e.gd` (17 geslaagd, 0 gefaald) en bijgewerkte `inventory_equipment.png` screenshot-capture.
+- Tweetalige (EN/NL) schooldocumentatie bijgewerkt voor `v0.4.0`.
+
 ## [v0.3.0] — Karakterprogressie, Vitale Overlevingswaarden & Character Sheet
 ### Toegevoegd
 - `CharacterProgression.gd` simulatiemodule met alle 6 attributen en 8 vaardigheden startend op Level 1 met `100%` Potential (begrensd `20%–300%`), `base_xp * (potential / 100.0)` XP-winst, `round(50 * level^1.35)`-drempels, `-15%` Potential-daling bij level-up (min `20%`) en `50%` gekoppelde XP naar het hoofdattribuut.

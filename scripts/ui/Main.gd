@@ -27,9 +27,12 @@ var _session: Object = null
 @onready var _coords_label: Label = %CoordsLabel
 @onready var _hints_label: Label = %HintsLabel
 @onready var _action_log_text: RichTextLabel = %ActionLogText
+@onready var _inventory_button: Button = %InventoryButton
 @onready var _character_button: Button = %CharacterButton
+@onready var _interact_button: Button = %InteractButton
 @onready var _sleep_button: Button = %SleepButton
 @onready var _character_sheet_modal: Control = %CharacterSheetModal
+@onready var _inventory_modal: Control = %InventoryModal
 
 
 func _ready() -> void:
@@ -43,10 +46,14 @@ func _ready() -> void:
 			app_state.set("active_session", _session)
 
 	_world_renderer.call("bind_session", _session)
+	_inventory_button.pressed.connect(toggle_inventory)
 	_character_button.pressed.connect(toggle_character_sheet)
+	_interact_button.pressed.connect(func() -> void: execute_interact())
 	_sleep_button.pressed.connect(func() -> void: execute_sleep())
 	_character_sheet_modal.connect("close_requested", _close_character_sheet)
-	_hints_label.text = "WASD / Arrows: Move (1t)  |  Space / E: Wait (1t)  |  K: Character  |  R: Sleep (100t)  |  Esc: Menu"
+	_inventory_modal.connect("close_requested", _close_inventory)
+	_inventory_modal.connect("session_changed", _on_inventory_session_changed)
+	_hints_label.text = "WASD/Arrows: Move & Gather  |  E: Interact  |  Space: Wait  |  I: Inventory  |  K: Character  |  R: Sleep"
 	_sync_all_views()
 
 
@@ -60,6 +67,8 @@ func refresh_ui() -> void:
 
 func toggle_character_sheet() -> void:
 	_play_sfx("ui_click")
+	if _inventory_modal.visible:
+		_inventory_modal.visible = false
 	_character_sheet_modal.visible = not _character_sheet_modal.visible
 	if _character_sheet_modal.visible:
 		_character_sheet_modal.call("refresh_from_session", _session)
@@ -71,20 +80,50 @@ func _close_character_sheet() -> void:
 		_character_sheet_modal.visible = false
 
 
+func toggle_inventory() -> void:
+	_play_sfx("ui_click")
+	if _character_sheet_modal.visible:
+		_character_sheet_modal.visible = false
+	_inventory_modal.visible = not _inventory_modal.visible
+	if _inventory_modal.visible:
+		_inventory_modal.call("refresh_from_session", _session)
+
+
+func _close_inventory() -> void:
+	if _inventory_modal.visible:
+		_play_sfx("ui_click")
+		_inventory_modal.visible = false
+
+
+func _on_inventory_session_changed(sfx_name: String) -> void:
+	_play_sfx(sfx_name)
+	_sync_all_views()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _session == null:
+		return
+	if event.is_action_pressed("toggle_inventory"):
+		toggle_inventory()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("toggle_character_sheet"):
 		toggle_character_sheet()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if _character_sheet_modal.visible:
+		if _inventory_modal.visible:
+			_close_inventory()
+		elif _character_sheet_modal.visible:
 			_close_character_sheet()
 		else:
 			_play_sfx("ui_click")
 			get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 		get_viewport().set_input_as_handled()
+		return
+	if _inventory_modal.visible:
+		if bool(_inventory_modal.call("handle_modal_key_event", event)):
+			get_viewport().set_input_as_handled()
 		return
 	if _character_sheet_modal.visible:
 		return
@@ -100,6 +139,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_right"):
 		execute_move(Vector2i(1, 0))
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact_world"):
+		execute_interact()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("wait_turn"):
 		execute_wait()
 		get_viewport().set_input_as_handled()
@@ -110,6 +152,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func execute_move(dir: Vector2i) -> Dictionary:
 	var result: Dictionary = _session.move_player(dir)
+	_play_sfx(String(result.get("sfx", "")))
+	_sync_all_views()
+	return result
+
+
+func execute_interact() -> Dictionary:
+	var result: Dictionary = _session.interact()
 	_play_sfx(String(result.get("sfx", "")))
 	_sync_all_views()
 	return result
@@ -136,6 +185,8 @@ func _sync_all_views() -> void:
 	_update_hud()
 	if _character_sheet_modal != null and _character_sheet_modal.visible:
 		_character_sheet_modal.call("refresh_from_session", _session)
+	if _inventory_modal != null and _inventory_modal.visible:
+		_inventory_modal.call("refresh_from_session", _session)
 
 
 func _update_night_tint() -> void:
@@ -211,6 +262,8 @@ func _update_hud() -> void:
 				color_hex = "#f29a8a"
 			"interact":
 				color_hex = "#d6b4fc"
+			"gather":
+				color_hex = "#a4f08c"
 			"xp":
 				color_hex = "#7ce6e0"
 			"level_up":

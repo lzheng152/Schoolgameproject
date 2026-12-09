@@ -7,6 +7,8 @@ extends RefCounted
 const DataRegistryScript := preload("res://scripts/sim/DataRegistry.gd")
 const OverworldGeneratorScript := preload("res://scripts/sim/OverworldGenerator.gd")
 const CharacterProgressionScript := preload("res://scripts/sim/CharacterProgression.gd")
+const ItemFactoryScript := preload("res://scripts/sim/ItemFactory.gd")
+const InventoryManagerScript := preload("res://scripts/sim/InventoryManager.gd")
 
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
@@ -22,8 +24,29 @@ const SLEEP_TURNS: int = 100
 const SLEEP_HP_RESTORE: int = 30
 const SLEEP_HUNGER_COST: float = 15.0
 
+const CHOP_TURNS: int = 3
+const CHOP_STAMINA_COST: int = 4
+const CHOP_BASE_XP: float = 15.0
+
+const MINE_TURNS: int = 3
+const MINE_STAMINA_COST: int = 5
+const MINE_BASE_XP: float = 15.0
+
+const FISH_TURNS: int = 3
+const FISH_STAMINA_COST: int = 3
+const FISH_BASE_XP: float = 16.0
+
+const FORAGE_TURNS: int = 1
+const FORAGE_STAMINA_COST: int = 1
+const FORAGE_BASE_XP: float = 10.0
+
+const MILK_TURNS: int = 1
+const MILK_STAMINA_COST: int = 1
+
 var _registry: DataRegistryScript = DataRegistryScript.new()
 var _progression: CharacterProgressionScript = CharacterProgressionScript.new()
+var _item_factory: ItemFactoryScript = ItemFactoryScript.new()
+var _inventory: InventoryManagerScript = InventoryManagerScript.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _world_seed: int = 0
 
@@ -43,6 +66,7 @@ var _total_turns: int = 0
 var _vitals: Dictionary = {}
 var _hunger_exact: float = 100.0
 var _collapse_count: int = 0
+var _goat_last_milked_day: int = 0
 var _action_log: Array[Dictionary] = []
 
 
@@ -76,9 +100,16 @@ func start_new_game(world_seed: int = 0) -> void:
 	_total_turns = 0
 
 	_progression.initialize_from_registry(_registry)
+	_item_factory.reset_uid_counter(1)
+	_inventory.clear()
+	_inventory.add_item(_item_factory.create_item(_registry, "axe", "wood", "normal"))
+	_inventory.add_item(_item_factory.create_item(_registry, "pickaxe", "wood", "normal"))
+	_inventory.add_item(_item_factory.create_item(_registry, "fishing_rod", "wood", "normal"))
+
 	var base_str: int = _progression.get_attribute_level("strength")
 	_hunger_exact = 100.0
 	_collapse_count = 0
+	_goat_last_milked_day = 0
 	_vitals = {
 		"hp": 100,
 		"max_hp": 100,
@@ -86,7 +117,7 @@ func start_new_game(world_seed: int = 0) -> void:
 		"max_stamina": 100,
 		"hunger": 100,
 		"max_hunger": 100,
-		"carry_weight": 0.0,
+		"carry_weight": _inventory.get_total_weight(),
 		"max_carry_weight": float(15 + base_str * 2),
 	}
 
@@ -444,6 +475,472 @@ func _sync_carry_capacity() -> void:
 	_vitals["max_carry_weight"] = float(15 + str_lv * 2)
 
 
+func _sync_carry_weight() -> void:
+	_vitals["carry_weight"] = _inventory.get_total_weight()
+
+
+func create_item(
+	base_type_id: String,
+	material_id: String = "wood",
+	quality_id: String = "normal",
+	count: int = 1,
+	crafting_skill_level: int = 1,
+	overrides: Dictionary = {}
+) -> Dictionary:
+	return _item_factory.create_item(_registry, base_type_id, material_id, quality_id, count, crafting_skill_level, overrides)
+
+
+func create_ingredient(ingredient_id: String, count: int = 1, quality_id: String = "normal") -> Dictionary:
+	return _item_factory.create_ingredient(_registry, ingredient_id, count, quality_id)
+
+
+func format_item_tooltip(item: Dictionary) -> String:
+	return ItemFactoryScript.format_tooltip(item)
+
+
+func add_item_to_inventory(item: Dictionary) -> Dictionary:
+	var res: Dictionary = _inventory.add_item(item)
+	if bool(res.get("ok", false)):
+		_sync_carry_weight()
+	return res
+
+
+func drop_item(uid: String, count: int = 1) -> Dictionary:
+	var res: Dictionary = _inventory.remove_item(uid, count)
+	if not bool(res.get("ok", false)):
+		return res
+	_sync_carry_weight()
+	var rem: Dictionary = res.get("removed", {})
+	var rem_cnt: int = int(rem.get("count", 1))
+	var rem_name: String = String(rem.get("display_name", "item"))
+	_log("Dropped %s%s." % [rem_name, " x%d" % rem_cnt if rem_cnt > 1 else ""], "action")
+	res["sfx"] = "ui_click"
+	return res
+
+
+func get_inventory_items() -> Array[Dictionary]:
+	return _inventory.get_items()
+
+
+func get_inventory_item(uid: String) -> Dictionary:
+	return _inventory.get_item_by_uid(uid)
+
+
+func get_item_count(base_type_id: String, material_id: String = "", variant_id: String = "") -> int:
+	return _inventory.get_item_count(base_type_id, material_id, variant_id)
+
+
+func has_item(base_type_id: String, material_id: String = "", count: int = 1, variant_id: String = "") -> bool:
+	return _inventory.has_item(base_type_id, material_id, count, variant_id)
+
+
+func equip_item(uid: String) -> Dictionary:
+	var res: Dictionary = _inventory.equip_item(uid)
+	if not bool(res.get("ok", false)):
+		return res
+	_sync_carry_weight()
+	var eq: Dictionary = res.get("equipped", {})
+	var slot: String = String(res.get("slot", ""))
+	_log("Equipped %s in %s slot." % [String(eq.get("display_name", "item")), slot.capitalize()], "action")
+	res["sfx"] = "equip"
+	return res
+
+
+func unequip_slot(slot: String) -> Dictionary:
+	var res: Dictionary = _inventory.unequip_slot(slot)
+	if not bool(res.get("ok", false)):
+		return res
+	_sync_carry_weight()
+	var prev: Dictionary = res.get("unequipped", {})
+	_log("Unequipped %s from %s slot." % [String(prev.get("display_name", "item")), slot.capitalize()], "action")
+	res["sfx"] = "ui_click"
+	return res
+
+
+func get_equipment() -> Dictionary:
+	return _inventory.get_equipment()
+
+
+func get_equipment_bonuses() -> Dictionary:
+	return _inventory.get_equipment_bonuses()
+
+
+func set_player_pos_for_test(pos: Vector2i) -> void:
+	if is_in_bounds(pos):
+		_player_pos = pos
+
+
+func set_tile_ore_material_for_test(pos: Vector2i, material_id: String) -> void:
+	if is_in_bounds(pos):
+		(_tiles[pos.y][pos.x] as Dictionary)["ore_material"] = material_id
+
+
+func _is_adjacent_or_same(pos: Vector2i) -> bool:
+	var dx: int = absi(_player_pos.x - pos.x)
+	var dy: int = absi(_player_pos.y - pos.y)
+	return maxi(dx, dy) <= 1
+
+
+func get_homestead_goat_pos() -> Vector2i:
+	for ent: Dictionary in _entities:
+		if String(ent.get("id", "")) == "homestead_goat":
+			return ent.get("pos", Vector2i(-1, -1))
+	return Vector2i(-1, -1)
+
+
+func is_near_homestead_goat() -> bool:
+	var gpos: Vector2i = get_homestead_goat_pos()
+	if gpos.x < 0:
+		return false
+	return _is_adjacent_or_same(gpos)
+
+
+func can_milk_goat_today() -> bool:
+	return _goat_last_milked_day < _day
+
+
+func chop_tree(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
+	if String(tile.get("tile_id", "")) != "tree":
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot chop tree.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var tool: Dictionary = _inventory.find_best_tool("axe")
+	if tool.is_empty():
+		_log("Cannot chop Timber Tree: no usable Axe in inventory.", "blocked")
+		return {"ok": false, "reason": "no_tool", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = CHOP_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var tool_uid: String = String(tool["uid"])
+	var dur_res: Dictionary = _inventory.damage_tool(tool_uid, 1)
+	var tool_broken: bool = bool(dur_res.get("broken", false))
+
+	tile["tile_id"] = "forest_floor"
+	var log_item: Dictionary = create_item("log", "wood", "normal", 1)
+	add_item_to_inventory(log_item)
+
+	var dur_str: String = "BROKEN!" if tool_broken else "%d/%d" % [int(dur_res.get("durability", 0)), int(dur_res.get("max_durability", 0))]
+	_log(
+		"[Gather: Chop] Used %s (Dur %s) -> +1 Wood Log (-%d Sta, %dt)." % [
+			String(tool["display_name"]),
+			dur_str,
+			sta_cost,
+			CHOP_TURNS,
+		],
+		"gather"
+	)
+	if tool_broken:
+		_log("Your %s broke from durability exhaustion!" % String(tool["display_name"]), "warning")
+
+	var xp_res: Dictionary = gain_skill_xp("woodcutting", CHOP_BASE_XP, "Woodcutting")
+	var adv: Dictionary = _advance_turns(CHOP_TURNS, true)
+
+	return {
+		"ok": true,
+		"action": "chop",
+		"pos": target_pos,
+		"tool_uid": tool_uid,
+		"tool_name": String(tool["display_name"]),
+		"tool_broken": tool_broken,
+		"item_gained": log_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": CHOP_TURNS,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "chop",
+	}
+
+
+func mine_tile(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
+	var tile_id: String = String(tile.get("tile_id", ""))
+	if tile_id != "rock_wall" and tile_id != "ore_vein":
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot mine.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var tool: Dictionary = _inventory.find_best_tool("pickaxe")
+	if tool.is_empty():
+		_log("Cannot mine: no usable Pickaxe in inventory.", "blocked")
+		return {"ok": false, "reason": "no_tool", "turns_spent": 0, "sfx": "bump"}
+
+	var ore_mat_id: String = String(tile.get("ore_material", "stone" if tile_id == "rock_wall" else "copper"))
+	var mat_def: Dictionary = _registry.get_material(ore_mat_id)
+	if mat_def.is_empty():
+		ore_mat_id = "stone"
+		mat_def = _registry.get_material("stone")
+
+	var req_hardness: int = int(mat_def.get("min_tool_hardness", 1))
+	var tool_hardness: int = int(tool.get("hardness", 1))
+	var mat_name: String = String(mat_def.get("display_name", ore_mat_id.capitalize()))
+
+	if tool_hardness < req_hardness:
+		_log(
+			"Hardness check failed: %s (Hardness %d) cannot mine %s Vein (requires Hardness >= %d)." % [
+				String(tool["display_name"]),
+				tool_hardness,
+				mat_name,
+				req_hardness,
+			],
+			"blocked"
+		)
+		return {
+			"ok": false,
+			"reason": "hardness_too_low",
+			"tool_hardness": tool_hardness,
+			"required_hardness": req_hardness,
+			"ore_material": ore_mat_id,
+			"turns_spent": 0,
+			"sfx": "bump",
+		}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = MINE_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var tool_uid: String = String(tool["uid"])
+	var dur_res: Dictionary = _inventory.damage_tool(tool_uid, 1)
+	var tool_broken: bool = bool(dur_res.get("broken", false))
+
+	tile["tile_id"] = "highland_ground"
+	tile.erase("ore_material")
+	var ore_item: Dictionary = create_item("ore", ore_mat_id, "normal", 1)
+	add_item_to_inventory(ore_item)
+
+	var dur_str: String = "BROKEN!" if tool_broken else "%d/%d" % [int(dur_res.get("durability", 0)), int(dur_res.get("max_durability", 0))]
+	_log(
+		"[Gather: Mine] %s (Hardness %d >= %d, Dur %s) -> +1 %s (-%d Sta, %dt)." % [
+			String(tool["display_name"]),
+			tool_hardness,
+			req_hardness,
+			dur_str,
+			String(ore_item["display_name"]),
+			sta_cost,
+			MINE_TURNS,
+		],
+		"gather"
+	)
+	if tool_broken:
+		_log("Your %s broke from durability exhaustion!" % String(tool["display_name"]), "warning")
+
+	var base_xp: float = MINE_BASE_XP + float(int(mat_def.get("hardness", 1))) * 2.0
+	var xp_res: Dictionary = gain_skill_xp("mining", base_xp, "Mining")
+	var adv: Dictionary = _advance_turns(MINE_TURNS, true)
+
+	return {
+		"ok": true,
+		"action": "mine",
+		"pos": target_pos,
+		"ore_material": ore_mat_id,
+		"tool_uid": tool_uid,
+		"tool_name": String(tool["display_name"]),
+		"tool_broken": tool_broken,
+		"item_gained": ore_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": MINE_TURNS,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "mine",
+	}
+
+
+func fish_at(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
+	if String(tile.get("tile_id", "")) != "water":
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot fish.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var tool: Dictionary = _inventory.find_best_tool("fishing_rod")
+	if tool.is_empty():
+		_log("Cannot fish: no usable Fishing Rod in inventory.", "blocked")
+		return {"ok": false, "reason": "no_tool", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = FISH_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var tool_uid: String = String(tool["uid"])
+	var dur_res: Dictionary = _inventory.damage_tool(tool_uid, 1)
+	var tool_broken: bool = bool(dur_res.get("broken", false))
+
+	var fish_item: Dictionary = create_ingredient("fish", 1)
+	add_item_to_inventory(fish_item)
+
+	var dur_str: String = "BROKEN!" if tool_broken else "%d/%d" % [int(dur_res.get("durability", 0)), int(dur_res.get("max_durability", 0))]
+	_log(
+		"[Gather: Fish] Cast %s (Dur %s) -> Caught +1 River Fish (-%d Sta, %dt)." % [
+			String(tool["display_name"]),
+			dur_str,
+			sta_cost,
+			FISH_TURNS,
+		],
+		"gather"
+	)
+	if tool_broken:
+		_log("Your %s snapped from durability exhaustion!" % String(tool["display_name"]), "warning")
+
+	var xp_res: Dictionary = gain_skill_xp("fishing", FISH_BASE_XP, "Fishing")
+	var adv: Dictionary = _advance_turns(FISH_TURNS, true)
+
+	return {
+		"ok": true,
+		"action": "fish",
+		"pos": target_pos,
+		"tool_uid": tool_uid,
+		"tool_name": String(tool["display_name"]),
+		"tool_broken": tool_broken,
+		"item_gained": fish_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": FISH_TURNS,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "fish",
+	}
+
+
+func forage_at(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
+	if String(tile.get("tile_id", "")) != "wild_mushroom":
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot forage.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = FORAGE_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	tile["tile_id"] = "forest_floor"
+	var mush_item: Dictionary = create_ingredient("mushroom", 1)
+	add_item_to_inventory(mush_item)
+
+	_log("[Gather: Forage] Picked +1 Wild Mushroom (-%d Sta, %dt)." % [sta_cost, FORAGE_TURNS], "gather")
+	var xp_res: Dictionary = gain_attribute_xp("perception", FORAGE_BASE_XP, "Foraging")
+	var adv: Dictionary = _advance_turns(FORAGE_TURNS, true)
+
+	return {
+		"ok": true,
+		"action": "forage",
+		"pos": target_pos,
+		"item_gained": mush_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": FORAGE_TURNS,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "gather",
+	}
+
+
+func milk_goat() -> Dictionary:
+	if not is_near_homestead_goat():
+		_log("Move beside the Homestead Goat to milk it.", "blocked")
+		return {"ok": false, "reason": "not_near_goat", "turns_spent": 0, "sfx": "bump"}
+	if not can_milk_goat_today():
+		_log("The Homestead Goat has already been milked today. Return on Day %d." % (_day + 1), "info")
+		return {"ok": false, "reason": "already_milked_today", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot milk the goat.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = MILK_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	_goat_last_milked_day = _day
+	var milk_item: Dictionary = create_ingredient("milk", 1)
+	add_item_to_inventory(milk_item)
+
+	_log("[Gather: Milk] Milked the Homestead Goat -> +1 Fresh Milk! (Next available Day %d)" % (_day + 1), "gather")
+	var adv: Dictionary = _advance_turns(MILK_TURNS, true)
+
+	return {
+		"ok": true,
+		"action": "milk",
+		"item_gained": milk_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": MILK_TURNS,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "gather",
+	}
+
+
+func gather_at(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var ent: Dictionary = get_entity_at(target_pos)
+	if not ent.is_empty() and String(ent.get("id", "")) == "homestead_goat":
+		return milk_goat()
+	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
+	var tile_id: String = String(tile.get("tile_id", ""))
+	match tile_id:
+		"tree":
+			return chop_tree(target_pos)
+		"rock_wall", "ore_vein":
+			return mine_tile(target_pos)
+		"water":
+			return fish_at(target_pos)
+		"wild_mushroom":
+			return forage_at(target_pos)
+		_:
+			return {"ok": false, "reason": "nothing_to_gather", "turns_spent": 0, "sfx": "bump"}
+
+
+func interact() -> Dictionary:
+	# 1. Standing on wild mushroom
+	if String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", "")) == "wild_mushroom":
+		return forage_at(_player_pos)
+
+	# 2. Adjacent Homestead Goat (if milkable today)
+	if is_near_homestead_goat() and can_milk_goat_today():
+		return milk_goat()
+
+	# 3. Adjacent wild mushroom, water, ore/rock, or tree
+	var dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for d: Vector2i in dirs:
+		var adj: Vector2i = _player_pos + d
+		if is_in_bounds(adj) and String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", "")) == "wild_mushroom":
+			return forage_at(adj)
+	for d: Vector2i in dirs:
+		var adj: Vector2i = _player_pos + d
+		if is_in_bounds(adj) and String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", "")) == "water":
+			return fish_at(adj)
+	for d: Vector2i in dirs:
+		var adj: Vector2i = _player_pos + d
+		if not is_in_bounds(adj):
+			continue
+		var tid: String = String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", ""))
+		if tid in ["ore_vein", "rock_wall", "tree"]:
+			return gather_at(adj)
+
+	# 4. Already-milked goat message if standing beside it
+	if is_near_homestead_goat():
+		return milk_goat()
+
+	# 5. Default fallback: wait 1 turn
+	return wait_turn()
+
+
 func _log_level_ups(level_ups: Array) -> void:
 	for lu: Variant in level_ups:
 		if lu is Dictionary:
@@ -523,12 +1020,21 @@ func move_player(dir: Vector2i) -> Dictionary:
 	var blocking_entity: Dictionary = get_entity_at(target)
 	if not blocking_entity.is_empty() and bool(blocking_entity.get("blocking", false)):
 		var ename: String = String(blocking_entity.get("display_name", "something"))
-		_log("You gently bump into the %s." % ename, "interact")
+		if String(blocking_entity.get("id", "")) == "homestead_goat":
+			_log("You gently bump into the %s. Press E to milk it." % ename, "interact")
+		else:
+			_log("You gently bump into the %s." % ename, "interact")
 		return {"ok": false, "reason": "entity_blocked", "entity_id": blocking_entity.get("id", ""), "turns_spent": 0, "sfx": "bump"}
 
 	var target_tile: Dictionary = _tiles[target.y][target.x]
 	var tile_id: String = String(target_tile["tile_id"])
 	if not _registry.is_tile_walkable(tile_id):
+		if tile_id == "tree":
+			return chop_tree(target)
+		if tile_id == "rock_wall" or tile_id == "ore_vein":
+			return mine_tile(target)
+		if tile_id == "water":
+			return fish_at(target)
 		var tile_def: Dictionary = _registry.get_tile_def(tile_id)
 		var tname: String = String(tile_def.get("display_name", tile_id))
 		_log("Blocked by %s." % tname, "blocked")

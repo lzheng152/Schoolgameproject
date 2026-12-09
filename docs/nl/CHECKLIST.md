@@ -26,9 +26,17 @@
 - [x] Character Sheet modal (`K` / HUD-knop) toont alle 6 attributen, 8 vaardigheden, XP-voortgang en Potential %, en Action Log toont live XP/Potential-formules
 - [x] Headless `GameSession`- en scene-E2E-tests geslaagd (11 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.3.0`
 
-## Komende Mijlpalen (v0.4.0 – v1.0.0)
+## Mijlpaal v0.4.0: Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen (Ticket #4)
 
-- [ ] Ticket #4: Grondstoffen Verzamelen, Inventaris & Uitrusting (`v0.4.0`)
+- [x] Modulaire item factory (`ItemFactory.gd`) genereert dynamisch items uit 16 basis-itemtypes, 8 materialen (`Wood`–`Mithril`) en 4 kwaliteitsniveaus (`Normal`–`Masterwork`) in JSON met Power, Dice (`XdY+Z`), DV/PV/Pen, Durability, Weight en Value
+- [x] Inventaris (`InventoryManager.gd`) ondersteunt stapelen van verbruiksartikelen/grondstoffen, gewicht per item gekoppeld aan encumbrance, items laten vallen, inspectie-tooltips en expliciete `Weapon`, `Armor` en `Accessory` uitrustingsvakken
+- [x] Bomen hakken (`3` beurten, `4` stamina) en rotsen/ertsaders mijnen (`3` beurten, `5` stamina) kiezen automatisch het beste geldige gereedschap, handhaven materiaalhardheid-gating, verbruiken duurzaamheid (met breken) en geven Woodcutting/Mining + Strength XP
+- [x] Vissen bij aangrenzend water geeft River Fish en Fishing + Perception XP; wilde bospaddenstoelen kunnen worden geplukt; de Homestead Goat kan éénmaal per dag worden gemolken voor Fresh Milk
+- [x] Inventory/Equipment modal (`I` / HUD-knop) werkt met zowel toetsenbord als muis; verzamelen speelt retro WAV-SFX af en logt formule-/verzameldetails
+- [x] Headless `GameSession`- en scene-E2E-tests geslaagd (17 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.4.0`
+
+## Komende Mijlpalen (v0.5.0 – v1.0.0)
+
 - [ ] Ticket #5: Modulair Materiaal-Craften & Werkstations (`v0.5.0`)
 - [ ] Ticket #6: Koken & Landbouwsystemen (`v0.6.0`)
 - [ ] Ticket #7: Basisbouw, Opslagkist & Slapen (`v0.7.0`)

@@ -1,0 +1,52 @@
+{
+  "qualities": [
+    {
+      "id": "normal",
+      "display_name": "Normal",
+      "tier": 0,
+      "power_mult": 1.0,
+      "durability_mult": 1.0,
+      "value_mult": 1.0,
+      "dv_bonus": 0,
+      "pv_bonus": 0,
+      "pen_bonus": 0,
+      "dice_bonus": 0
+    },
+    {
+      "id": "fine",
+      "display_name": "Fine",
+      "tier": 1,
+      "power_mult": 1.15,
+      "durability_mult": 1.15,
+      "value_mult": 1.35,
+      "dv_bonus": 1,
+      "pv_bonus": 1,
+      "pen_bonus": 1,
+      "dice_bonus": 1
+    },
+    {
+      "id": "superior",
+      "display_name": "Superior",
+      "tier": 2,
+      "power_mult": 1.35,
+      "durability_mult": 1.35,
+      "value_mult": 1.85,
+      "dv_bonus": 2,
+      "pv_bonus": 2,
+      "pen_bonus": 2,
+      "dice_bonus": 2
+    },
+    {
+      "id": "masterwork",
+      "display_name": "Masterwork",
+      "tier": 3,
+      "power_mult": 1.6,
+      "durability_mult": 1.6,
+      "value_mult": 2.6,
+      "dv_bonus": 3,
+      "pv_bonus": 3,
+      "pen_bonus": 3,
+      "dice_bonus": 3
+    }
+  ]
+}

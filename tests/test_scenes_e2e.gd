@@ -230,3 +230,107 @@ func test_03_character_sheet_modal_hud_vitals_and_sleep(tree: SceneTree) -> Stri
 	main_scene.queue_free()
 	await tree.process_frame
 	return "OK"
+
+
+func test_04_inventory_modal_keyboard_mouse_and_gathering(tree: SceneTree) -> String:
+	var app_state: Node = tree.root.get_node_or_null("AppState")
+	if app_state == null:
+		return "Autoload AppState must be present"
+
+	var session: Object = GameSessionScript.new()
+	session.start_new_game(12345)
+	session.add_item_to_inventory(session.create_item("sword", "iron", "fine"))
+	session.add_item_to_inventory(session.create_item("armor", "bronze", "normal"))
+	session.add_item_to_inventory(session.create_item("ring", "silver", "superior"))
+	app_state.set("active_session", session)
+
+	var packed: Resource = load("res://scenes/Main.tscn")
+	if packed == null or not (packed is PackedScene):
+		return "Failed to load res://scenes/Main.tscn"
+
+	var main_scene: Node = (packed as PackedScene).instantiate()
+	tree.root.add_child(main_scene)
+	await tree.process_frame
+
+	var inv_modal: Control = main_scene.get_node_or_null("%InventoryModal") as Control
+	var inv_btn: Button = main_scene.get_node_or_null("%InventoryButton") as Button
+	var interact_btn: Button = main_scene.get_node_or_null("%InteractButton") as Button
+	var log_box: RichTextLabel = main_scene.get_node_or_null("%ActionLogText") as RichTextLabel
+
+	if inv_modal == null or inv_btn == null or interact_btn == null or log_box == null:
+		main_scene.queue_free()
+		return "Missing InventoryModal, InventoryButton, or InteractButton in Main scene"
+
+	if inv_modal.visible:
+		main_scene.queue_free()
+		return "InventoryModal should start hidden"
+
+	# Open via mouse button
+	inv_btn.emit_signal("pressed")
+	await tree.process_frame
+	if not inv_modal.visible:
+		main_scene.queue_free()
+		return "InventoryModal should open when InventoryButton is pressed"
+
+	var summary: String = String(inv_modal.call("get_summary_text"))
+	if not summary.contains("Fine Iron Sword") or not summary.contains("Bronze Cuirass") or not summary.contains("Superior Silver Ring"):
+		main_scene.queue_free()
+		return "InventoryModal missing expected items: %s" % summary
+
+	# Select Fine Iron Sword and equip via EquipButton (mouse)
+	var items: Array[Dictionary] = session.get_inventory_items()
+	var sword_idx: int = -1
+	for i: int in range(items.size()):
+		if String(items[i].get("display_name", "")) == "Fine Iron Sword":
+			sword_idx = i
+			break
+	if sword_idx < 0:
+		main_scene.queue_free()
+		return "Could not locate Fine Iron Sword in inventory"
+
+	inv_modal.call("select_item_index", sword_idx)
+	var inspector: Label = inv_modal.get_node_or_null("%InspectorText") as Label
+	if inspector == null or not inspector.text.contains("Dice:"):
+		main_scene.queue_free()
+		return "InspectorText did not show modular stats for Fine Iron Sword"
+
+	var equip_btn: Button = inv_modal.get_node_or_null("%EquipButton") as Button
+	equip_btn.emit_signal("pressed")
+	await tree.process_frame
+	if String((session.get_equipment()["weapon"] as Dictionary).get("display_name", "")) != "Fine Iron Sword":
+		main_scene.queue_free()
+		return "EquipButton did not equip Fine Iron Sword into Weapon slot"
+
+	# Close via CloseInventoryButton
+	var close_btn: Button = inv_modal.get_node_or_null("%CloseInventoryButton") as Button
+	close_btn.emit_signal("pressed")
+	await tree.process_frame
+	if inv_modal.visible:
+		main_scene.queue_free()
+		return "CloseInventoryButton did not close InventoryModal"
+
+	# Toggle via keyboard helper (I)
+	main_scene.call("toggle_inventory")
+	await tree.process_frame
+	if not inv_modal.visible:
+		main_scene.queue_free()
+		return "toggle_inventory did not open InventoryModal"
+	main_scene.call("toggle_inventory")
+	await tree.process_frame
+	if inv_modal.visible:
+		main_scene.queue_free()
+		return "toggle_inventory did not close InventoryModal"
+
+	# Move beside Homestead Goat (player starts at (8,12), goat is at (9,11)) -> already adjacent!
+	interact_btn.emit_signal("pressed")
+	await tree.process_frame
+	if int(session.get_item_count("ingredient", "", "milk")) != 1:
+		main_scene.queue_free()
+		return "InteractButton beside Homestead Goat should milk it for Fresh Milk"
+	if not log_box.text.contains("Fresh Milk"):
+		main_scene.queue_free()
+		return "ActionLogText should log Fresh Milk gather feedback"
+
+	main_scene.queue_free()
+	await tree.process_frame
+	return "OK"

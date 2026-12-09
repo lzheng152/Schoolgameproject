@@ -55,3 +55,17 @@
   - **Forgiving Soft Collapse (HP = 0):** Player awakens at the Starter Camp Mat the next morning (`Day + 1`, `Turn 0`) at `50%` HP and `50%` Stamina without deleting any progression or world state.
 - **Character Sheet Modal (`K`):**
   - Opens/closes via `K`, `Esc`, or mouse click on `[K] Character Sheet` / `Close [K / Esc]`, displaying all 6 attributes, 8 skills, XP progress bars, color-coded Potential %, carry capacity formula, and live vitals summary.
+
+## 5. Inventory, Equipment, Modular Items & Gathering (v0.4.0)
+
+- **Modular Item Factory (`ItemFactory`):**
+  - Dynamically generates items from **16 base item types** (`axe`, `pickaxe`, `fishing_rod`, `sword`, `dagger`, `spear`, `armor`, `helm`, `ring`, `amulet`, `log`, `ore`, `ingot`, `ingredient`, `meal`, `seed`), **8 materials** (`Wood` through `Mithril`), and **4 quality tiers** (`Normal`, `Fine`, `Superior`, `Masterwork`).
+  - Computes Power, tabletop weapon dice (`XdY+Z`), DV, PV, Pen, Durability, Weight, and Value dynamically from JSON multipliers.
+- **Inventory & Equipment (`InventoryManager` & `InventoryModal`):**
+  - Supports stacking resources/consumables, unique gear instances, per-item weight feeding into Carry Weight & Encumbrance, item dropping, rich Inspector tooltips, and 3 explicit equipment slots (`Weapon`, `Armor`, `Accessory`).
+  - Opened via `I` or `[I] Inventory` HUD button with full keyboard (`Up`/`Down`, `Enter` to equip, `X` to drop, `I`/`Esc` to close) and mouse support.
+- **Resource Gathering:**
+  - **Chopping Trees:** Bump or `E` (`3` turns, `4` stamina) — auto-selects best Axe, consumes durability, yields `Wood Log`, awards `Woodcutting` + linked `Strength` XP.
+  - **Mining Boulders & Ore Veins:** Bump or `E` (`3` turns, `5` stamina) — auto-selects best Pickaxe, enforces material hardness gating (`tool_hardness >= min_tool_hardness`), consumes durability, yields Stone/Copper/Iron/Silver/Mithril Ore, awards `Mining` + linked `Strength` XP.
+  - **Fishing:** Bump water or `E` (`3` turns, `3` stamina) — auto-selects best Fishing Rod, yields `River Fish`, awards `Fishing` + linked `Perception` XP.
+  - **Foraging & Milking:** Forage `Wild Mushroom` patches (`1` turn, `1` stamina, `Perception` XP); milk the starter `Homestead Goat` once per day (`1` turn, `1` stamina) for `Fresh Milk`.

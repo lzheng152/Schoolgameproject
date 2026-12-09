@@ -19,6 +19,12 @@
       "texture": "res://assets/tiles/forest_floor.png"
     },
     {
+      "id": "wild_mushroom",
+      "display_name": "Wild Mushroom Patch",
+      "walkable": true,
+      "texture": "res://assets/tiles/wild_mushroom.png"
+    },
+    {
       "id": "tree",
       "display_name": "Timber Tree",
       "walkable": false,

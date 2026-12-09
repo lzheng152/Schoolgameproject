@@ -31,3 +31,18 @@
 - **Fractional Hunger Accumulator:** Tracking `_hunger_exact: float` at `0.25`/turn ensures 240-turn day/night cycles drain hunger smoothly without rounding errors, while `int(ceil(_hunger_exact))` guarantees starvation triggers strictly at `0` Hunger.
 - **Dynamic Modal Node Ownership:** Setting `owner = self` before `unique_name_in_owner = true` on procedurally constructed modal buttons ensures clean `%NodeName` lookup in Godot 4.
 - **Visual Verification:** Captured `character_sheet.png` and `hud_progression_log.png` at `1280×720` to confirm zero overlap, clear Potential color-coding, and readable live formula breakdowns.
+
+---
+
+## Milestone v0.4.0: Inventory, Equipment Slots, Modular Item Factory & Resource Gathering (Ticket #4)
+
+### Goals
+- Build a clean, extensible data-driven Modular Item Factory (`16` base types × `8` materials × `4` quality tiers + `7` ingredients) and Inventory/Equipment system (`Weapon`, `Armor`, `Accessory`) that Tickets #5–#8 can build on directly.
+- Implement all gathering loops: Woodcutting (chopping trees), Mining (boulders & ore veins with material hardness gating, auto-best-tool selection, and durability exhaustion), Fishing (water tiles → Perception), Wild Mushroom foraging, and daily Homestead Goat milking.
+- Deliver the Inventory & Equipment modal (`I`) with full keyboard and mouse interaction plus gathering retro WAV SFX.
+
+### Key Engineering Decisions & Lessons
+- **Serializable, Self-Contained Modules (`ItemFactory.gd` & `InventoryManager.gd`):** Separating item generation and inventory/equipment state into dedicated `RefCounted` modules with `to_dict()`/`from_dict()` support gives Crafting (`v0.5`), Cooking/Farming (`v0.6`), Chests (`v0.7`), Combat (`v0.8`), and Persistence (`v1.0`) a clean, stable API.
+- **Data-Driven Material Hardness Progression:** Adding `min_tool_hardness` to `data/materials.json` ensures every material tier unlocks the next cleanly (`Wood` mines `Stone`, `Stone` mines `Copper`, `Copper` mines `Iron`, `Iron` mines `Silver`, `Steel/Silver` mines `Mithril`) without hardcoded switch statements.
+- **Context-Sensitive Interact (`E`) vs. Wait (`Space`):** Separating `E` (`interact()`) from `Space` (`wait_turn()`) lets players seamlessly milk the Homestead Goat, forage mushrooms, or gather adjacent nodes with one key while preserving pure turn-waiting and bump-to-gather ergonomics.
+- **Visual Verification:** Captured `inventory_equipment.png` and updated `overworld_day.png` at `1280×720` confirming crisp wild mushroom sprites, 3-column Inventory/Equipment modal layout, and live encumbrance updates.

@@ -26,9 +26,17 @@
 - [x] Character Sheet modal (`K` / HUD button) displays all 6 attributes, 8 skills, XP progress, and Potential %, and Action Log prints live XP/Potential formulas
 - [x] Headless `GameSession` and real-scene E2E tests pass (11 passed, 0 failed); EN & NL docs updated for `v0.3.0`
 
-## Upcoming Milestones (v0.4.0 – v1.0.0)
+## Milestone v0.4.0: Inventory, Equipment Slots, Modular Item Factory & Resource Gathering (Ticket #4)
 
-- [ ] Ticket #4: Resource Gathering, Inventory & Equipment (`v0.4.0`)
+- [x] Modular item factory (`ItemFactory.gd`) dynamically generates items from 16 base item types, 8 materials (`Wood`–`Mithril`), and 4 quality tiers (`Normal`–`Masterwork`) in JSON, computing Power, Dice (`XdY+Z`), DV/PV/Pen, Durability, Weight, and Value
+- [x] Inventory (`InventoryManager.gd`) supports stacking consumables/resources, per-item carry weight feeding into encumbrance, dropping items, inspection tooltips, and explicit `Weapon`, `Armor`, and `Accessory` equipment slots
+- [x] Chopping trees (`3` turns, `4` stamina) and mining rock/ore veins (`3` turns, `5` stamina) auto-select the best valid tool, enforce material hardness gating, consume durability (with breakage), and award Woodcutting/Mining + Strength XP
+- [x] Fishing at adjacent water tiles awards River Fish and Fishing + Perception XP; wild forest mushrooms can be foraged; starter Homestead Goat can be milked once per day for Fresh Milk
+- [x] Inventory/Equipment modal (`I` / HUD button) supports both keyboard and mouse; gathering plays retro WAV SFX and logs formula/gather feedback
+- [x] Headless `GameSession` and real-scene E2E tests pass (17 passed, 0 failed); EN & NL docs updated for `v0.4.0`
+
+## Upcoming Milestones (v0.5.0 – v1.0.0)
+
 - [ ] Ticket #5: Modular Material Crafting & Stations (`v0.5.0`)
 - [ ] Ticket #6: Cooking & Farming Systems (`v0.6.0`)
 - [ ] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)

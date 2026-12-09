@@ -55,6 +55,25 @@ func _capture() -> void:
 	main_scene.call("toggle_character_sheet")
 	await _wait_frames(2)
 
+	# 4b. Equip gear, gather Fresh Milk, and capture Inventory/Equipment modal (I)
+	var fine_sword: Dictionary = session.create_item("sword", "iron", "fine")
+	var steel_cuirass: Dictionary = session.create_item("armor", "steel", "superior")
+	var silver_ring: Dictionary = session.create_item("ring", "silver", "masterwork")
+	session.add_item_to_inventory(fine_sword)
+	session.add_item_to_inventory(steel_cuirass)
+	session.add_item_to_inventory(silver_ring)
+	session.add_item_to_inventory(session.create_item("log", "wood", "normal", 4))
+	session.add_item_to_inventory(session.create_item("ore", "copper", "normal", 3))
+	session.equip_item(String(fine_sword["uid"]))
+	session.equip_item(String(steel_cuirass["uid"]))
+	session.equip_item(String(silver_ring["uid"]))
+	main_scene.call("execute_interact")  # Milk Homestead Goat
+	main_scene.call("toggle_inventory")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("inventory_equipment.png"))
+	main_scene.call("toggle_inventory")
+	await _wait_frames(2)
+
 	# 5. Advance into Night (Turn 175) and move a couple steps to show action log + night tint
 	session.set_carry_weight(0.0)
 	main_scene.call("execute_move", Vector2i(1, 0))

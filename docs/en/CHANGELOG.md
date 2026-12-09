@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v0.4.0] — Inventory, Equipment Slots, Modular Item Factory & Resource Gathering
+### Added
+- External JSON tables for `16` base item types (`data/item_types.json`), `4` quality tiers (`data/qualities.json`), `7` ingredients (`data/ingredients.json`), material `min_tool_hardness` gating (`data/materials.json`), and `wild_mushroom` tiles (`data/tiles.json`), loaded via `DataRegistry.gd`.
+- `ItemFactory.gd`: modular item generator dynamically computing Power, Dice (`XdY+Z`), DV/PV/Pen, Durability, Weight, Value, and formatted tooltips from `Base Item Type + Material + Quality + Crafting Skill`.
+- `InventoryManager.gd`: manages stackable and unique items, per-item weight feeding directly into encumbrance, dropping, explicit `Weapon`, `Armor`, and `Accessory` equipment slots, aggregated combat bonuses, auto-best-tool lookup (`find_best_tool`), and tool durability consumption/breakage (`damage_tool`).
+- Resource gathering in `GameSession.gd` (bump or `E` interact): chopping trees (`3t`, `4 Sta`, Woodcutting + Strength XP), mining boulders/ore veins (`3t`, `5 Sta`, Mining + Strength XP, material hardness gating, auto-best-pickaxe), fishing at water tiles (`3t`, `3 Sta`, Fishing + Perception XP), foraging wild forest mushrooms (`1t`, `1 Sta`, Perception XP), and milking the starter Homestead Goat once per day for `Fresh Milk`.
+- `InventoryModal.gd` (`I` key and `[I] Inventory` HUD button) with full keyboard & mouse support for Equipment Slots, Backpack list, Item Inspector tooltips, Equip/Unequip, and Drop, plus `[E] Interact / Gather` HUD button.
+- New `32×32` `wild_mushroom.png` tile and 5 retro WAV SFX (`chop.wav`, `mine.wav`, `fish.wav`, `gather.wav`, `equip.wav`) in `tools/generate_assets.py` and `AudioManager.gd`.
+- Behavioral test suite `tests/test_inventory_gathering.gd`, expanded `tests/test_scenes_e2e.gd` (17 passed, 0 failed), and updated `inventory_equipment.png` screenshot capture.
+- Updated bilingual (EN/NL) school documentation for `v0.4.0`.
+
 ## [v0.3.0] — Character Progression, Survival Vitals & Character Sheet
 ### Added
 - `CharacterProgression.gd` simulation module implementing all 6 attributes and 8 skills starting at Level 1 with `100%` Potential (clamped `20%–300%`), `base_xp * (potential / 100.0)` XP gain, `round(50 * level^1.35)` level thresholds, `-15%` Potential decay on level-up (floor `20%`), and `50%` linked XP to each skill's parent attribute.
