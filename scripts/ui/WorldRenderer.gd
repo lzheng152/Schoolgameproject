@@ -7,6 +7,10 @@ const PLAYER_SPRITE_PATH: String = "res://assets/sprites/player.png"
 
 var _session: Object = null
 var _textures: Dictionary = {}
+var _build_preview_active: bool = false
+var _build_preview_structure_id: String = ""
+var _build_preview_pos: Vector2i = Vector2i.ZERO
+var _build_preview_valid: bool = false
 
 
 func _ready() -> void:
@@ -30,6 +34,18 @@ func get_player_world_position() -> Vector2:
 	return Vector2(float(p.x * TILE_SIZE + TILE_SIZE / 2), float(p.y * TILE_SIZE + TILE_SIZE / 2))
 
 
+func set_build_preview(active: bool, structure_id: String = "", target_pos: Vector2i = Vector2i.ZERO, is_valid: bool = false) -> void:
+	_build_preview_active = active
+	_build_preview_structure_id = structure_id
+	_build_preview_pos = target_pos
+	_build_preview_valid = is_valid
+	queue_redraw()
+
+
+func world_to_tile(world_pos: Vector2) -> Vector2i:
+	return Vector2i(int(floor(world_pos.x / float(TILE_SIZE))), int(floor(world_pos.y / float(TILE_SIZE))))
+
+
 func _preload_textures() -> void:
 	if _session == null:
 		return
@@ -44,6 +60,15 @@ func _preload_textures() -> void:
 		var spath: String = String(ent.get("sprite", ""))
 		if not spath.is_empty():
 			_textures[spath] = _load_texture(spath)
+	var structs_dict: Dictionary = reg.get_structures()
+	for sid: String in structs_dict.keys():
+		var sdef: Dictionary = structs_dict[sid] as Dictionary
+		var tpath: String = String(sdef.get("texture", ""))
+		if not tpath.is_empty():
+			_textures[tpath] = _load_texture(tpath)
+		var topen: String = String(sdef.get("texture_open", ""))
+		if not topen.is_empty():
+			_textures[topen] = _load_texture(topen)
 
 
 func _load_texture(res_path: String) -> Texture2D:
@@ -90,6 +115,28 @@ func _draw() -> void:
 			if elev >= 1:
 				draw_rect(Rect2(rect.position, Vector2(float(TILE_SIZE), 2.0)), Color(1.0, 1.0, 1.0, 0.14))
 
+	# Draw placed floor structures
+	for fl: Dictionary in _session.get_structure_floors():
+		var fpos: Vector2i = fl.get("pos", Vector2i.ZERO)
+		var frect: Rect2 = Rect2(Vector2(float(fpos.x * TILE_SIZE), float(fpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+		var ftex: Texture2D = _textures.get(String(fl.get("texture", "")), null) as Texture2D
+		if ftex != null:
+			draw_texture_rect(ftex, frect, false)
+		else:
+			draw_rect(frect, Color(0.55, 0.38, 0.22, 1.0))
+
+	# Draw placed object structures (walls, doors, chests, beds, stations)
+	for obj: Dictionary in _session.get_structure_objects():
+		var opos: Vector2i = obj.get("pos", Vector2i.ZERO)
+		var orect: Rect2 = Rect2(Vector2(float(opos.x * TILE_SIZE), float(opos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+		var use_open: bool = String(obj.get("interactive", "")) == "toggle_door" and bool(obj.get("is_open", false))
+		var tpath: String = String(obj.get("texture_open", "")) if use_open else String(obj.get("texture", ""))
+		var otex: Texture2D = _textures.get(tpath, null) as Texture2D
+		if otex != null:
+			draw_texture_rect(otex, orect, false)
+		else:
+			draw_rect(orect.grow(-3.0), Color(0.65, 0.45, 0.25, 1.0))
+
 	# Draw entities (e.g., Homestead Goat)
 	for ent: Dictionary in _session.get_entities():
 		var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
@@ -109,3 +156,17 @@ func _draw() -> void:
 		draw_texture_rect(ptex, prect, false)
 	else:
 		draw_rect(prect.grow(-4.0), Color(0.25, 0.65, 0.95, 1.0))
+
+	# Draw build placement preview overlay
+	if _build_preview_active and not _build_preview_structure_id.is_empty():
+		var bdef: Dictionary = reg.get_structure_def(_build_preview_structure_id)
+		var bpos: Vector2i = _build_preview_pos
+		var brect: Rect2 = Rect2(Vector2(float(bpos.x * TILE_SIZE), float(bpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+		var btex: Texture2D = _textures.get(String(bdef.get("texture", "")), null) as Texture2D
+		var ghost_tint: Color = Color(0.45, 1.0, 0.58, 0.72) if _build_preview_valid else Color(1.0, 0.35, 0.35, 0.72)
+		if btex != null:
+			draw_texture_rect(btex, brect, false, ghost_tint)
+		var fill_col: Color = Color(0.20, 0.90, 0.42, 0.22) if _build_preview_valid else Color(0.95, 0.22, 0.22, 0.28)
+		var border_col: Color = Color(0.32, 0.98, 0.52, 0.95) if _build_preview_valid else Color(0.98, 0.34, 0.30, 0.95)
+		draw_rect(brect, fill_col, true)
+		draw_rect(brect, border_col, false, 2.0)

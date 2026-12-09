@@ -12,6 +12,7 @@ const DATA_FILES: Dictionary = {
 	"item_types": "res://data/item_types.json",
 	"qualities": "res://data/qualities.json",
 	"ingredients": "res://data/ingredients.json",
+	"structures": "res://data/structures.json",
 }
 
 var _biomes: Dictionary = {}
@@ -22,6 +23,7 @@ var _materials: Dictionary = {}
 var _item_types: Dictionary = {}
 var _qualities: Dictionary = {}
 var _ingredients: Dictionary = {}
+var _structures: Dictionary = {}
 var _loaded: bool = false
 
 
@@ -34,6 +36,7 @@ func load_all() -> bool:
 	_item_types = _load_indexed_table(DATA_FILES["item_types"], "item_types")
 	_qualities = _load_indexed_table(DATA_FILES["qualities"], "qualities")
 	_ingredients = _load_indexed_table(DATA_FILES["ingredients"], "ingredients")
+	_structures = _load_indexed_table(DATA_FILES["structures"], "structures")
 	_loaded = (
 		not _biomes.is_empty()
 		and not _tiles.is_empty()
@@ -43,6 +46,7 @@ func load_all() -> bool:
 		and not _item_types.is_empty()
 		and not _qualities.is_empty()
 		and not _ingredients.is_empty()
+		and not _structures.is_empty()
 	)
 	return _loaded
 
@@ -110,6 +114,14 @@ func get_ingredients() -> Dictionary:
 
 func get_ingredient(ingredient_id: String) -> Dictionary:
 	return _ingredients.get(ingredient_id, {}).duplicate(true)
+
+
+func get_structures() -> Dictionary:
+	return _structures.duplicate(true)
+
+
+func get_structure_def(structure_id: String) -> Dictionary:
+	return _structures.get(structure_id, {}).duplicate(true)
 
 
 func _load_indexed_table(path: String, root_key: String) -> Dictionary:

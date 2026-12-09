@@ -9,6 +9,7 @@ const OverworldGeneratorScript := preload("res://scripts/sim/OverworldGenerator.
 const CharacterProgressionScript := preload("res://scripts/sim/CharacterProgression.gd")
 const ItemFactoryScript := preload("res://scripts/sim/ItemFactory.gd")
 const InventoryManagerScript := preload("res://scripts/sim/InventoryManager.gd")
+const BuildingSystemScript := preload("res://scripts/sim/BuildingSystem.gd")
 
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
@@ -47,6 +48,7 @@ var _registry: DataRegistryScript = DataRegistryScript.new()
 var _progression: CharacterProgressionScript = CharacterProgressionScript.new()
 var _item_factory: ItemFactoryScript = ItemFactoryScript.new()
 var _inventory: InventoryManagerScript = InventoryManagerScript.new()
+var _building: BuildingSystemScript = BuildingSystemScript.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _world_seed: int = 0
 
@@ -102,6 +104,7 @@ func start_new_game(world_seed: int = 0) -> void:
 	_progression.initialize_from_registry(_registry)
 	_item_factory.reset_uid_counter(1)
 	_inventory.clear()
+	_building.clear()
 	_inventory.add_item(_item_factory.create_item(_registry, "axe", "wood", "normal"))
 	_inventory.add_item(_item_factory.create_item(_registry, "pickaxe", "wood", "normal"))
 	_inventory.add_item(_item_factory.create_item(_registry, "fishing_rod", "wood", "normal"))
@@ -320,8 +323,10 @@ func perform_physical_action(action_name: String, base_stamina_cost: int, turns:
 
 
 func sleep_at_camp() -> Dictionary:
-	if not is_near_camp_mat():
-		_log("You must be on or beside your Starter Camp Mat to sleep.", "blocked")
+	var near_bed: bool = is_near_bed()
+	var near_mat: bool = is_near_camp_mat()
+	if not near_bed and not near_mat:
+		_log("You must be on or beside your Starter Camp Mat or a placed Bed to sleep.", "blocked")
 		return {"ok": false, "reason": "not_at_camp", "turns_spent": 0, "sfx": "bump"}
 
 	var hp_before: int = int(_vitals["hp"])
@@ -330,15 +335,18 @@ func sleep_at_camp() -> Dictionary:
 
 	var adv: Dictionary = _advance_turns(SLEEP_TURNS, false)
 	_vitals["stamina"] = int(_vitals["max_stamina"])
-	_vitals["hp"] = mini(int(_vitals["max_hp"]), hp_before + SLEEP_HP_RESTORE)
+	var hp_heal_amt: int = SLEEP_HP_RESTORE + (10 if near_bed else 0)
+	_vitals["hp"] = mini(int(_vitals["max_hp"]), hp_before + hp_heal_amt)
 	consume_hunger(SLEEP_HUNGER_COST)
 
 	var hp_gained: int = int(_vitals["hp"]) - hp_before
 	var sta_gained: int = int(_vitals["stamina"]) - sta_before
 	var hunger_lost: int = hunger_before - int(_vitals["hunger"])
+	var sleep_spot: String = "Bed" if near_bed else "Starter Camp Mat"
 
 	_log(
-		"You sleep on your Starter Camp Mat (%d turns). Stamina +%d (%d/%d), HP +%d (%d/%d), Hunger -%d." % [
+		"You sleep on your %s (%d turns). Stamina +%d (%d/%d), HP +%d (%d/%d), Hunger -%d." % [
+			sleep_spot,
 			SLEEP_TURNS,
 			sta_gained,
 			int(_vitals["stamina"]),
@@ -354,6 +362,7 @@ func sleep_at_camp() -> Dictionary:
 	return {
 		"ok": true,
 		"action": "sleep",
+		"sleep_spot": sleep_spot,
 		"turns_spent": SLEEP_TURNS,
 		"day_changed": bool(adv["day_changed"]),
 		"hp_restored": hp_gained,
@@ -907,6 +916,11 @@ func gather_at(target_pos: Vector2i) -> Dictionary:
 
 
 func interact() -> Dictionary:
+	# 0. Interactive placed structure (Storage Chest, Door, Bed)
+	var adj_struct: Dictionary = _building.find_adjacent_interactive(_player_pos)
+	if not adj_struct.is_empty():
+		return interact_structure(adj_struct["pos"] as Vector2i)
+
 	# 1. Standing on wild mushroom
 	if String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", "")) == "wild_mushroom":
 		return forage_at(_player_pos)
@@ -1025,6 +1039,20 @@ func move_player(dir: Vector2i) -> Dictionary:
 		else:
 			_log("You gently bump into the %s." % ename, "interact")
 		return {"ok": false, "reason": "entity_blocked", "entity_id": blocking_entity.get("id", ""), "turns_spent": 0, "sfx": "bump"}
+
+	if _building.is_tile_blocked(target):
+		var bstruct: Dictionary = _building.get_object_at(target)
+		var sid: String = String(bstruct.get("id", ""))
+		var sname: String = String(bstruct.get("display_name", "Structure"))
+		var inter: String = String(bstruct.get("interactive", "none"))
+		if inter == "open_chest":
+			_log("Opened %s." % sname, "interact")
+			return {"ok": false, "reason": "structure_blocked", "action": "open_chest", "pos": target, "structure_id": sid, "turns_spent": 0, "sfx": "chest"}
+		if inter == "toggle_door":
+			_log("The %s is closed. Press E to open it." % sname, "blocked")
+		else:
+			_log("Blocked by %s." % sname, "blocked")
+		return {"ok": false, "reason": "structure_blocked", "structure_id": sid, "turns_spent": 0, "sfx": "bump"}
 
 	var target_tile: Dictionary = _tiles[target.y][target.x]
 	var tile_id: String = String(target_tile["tile_id"])
@@ -1168,6 +1196,229 @@ func _trigger_collapse(source: String) -> Dictionary:
 		"hp": int(_vitals["hp"]),
 		"stamina": int(_vitals["stamina"]),
 	}
+
+
+# ---------------------------------------------------------------------------
+# Base Building, Storage Chests & Bed Sleeping (v0.7.0)
+# ---------------------------------------------------------------------------
+
+func get_structures() -> Array[Dictionary]:
+	return _building.get_structures()
+
+
+func get_structure_floors() -> Array[Dictionary]:
+	return _building.get_floors()
+
+
+func get_structure_objects() -> Array[Dictionary]:
+	return _building.get_objects()
+
+
+func get_structure_at(pos: Vector2i) -> Dictionary:
+	return _building.get_structure_at(pos)
+
+
+func has_structure_at(pos: Vector2i) -> bool:
+	return _building.has_structure_at(pos)
+
+
+func has_nearby_station(station_id: String, radius: int = BuildingSystemScript.DEFAULT_STATION_RADIUS) -> bool:
+	return _building.has_nearby_station(_player_pos, station_id, radius)
+
+
+func get_nearby_stations(radius: int = BuildingSystemScript.DEFAULT_STATION_RADIUS) -> Array[String]:
+	return _building.get_nearby_stations(_player_pos, radius)
+
+
+func is_near_bed(radius: int = 1) -> bool:
+	return _building.is_near_bed(_player_pos, radius)
+
+
+func is_near_sleep_spot() -> bool:
+	return is_near_camp_mat() or is_near_bed()
+
+
+func can_place_structure(structure_id: String, target_pos: Vector2i) -> Dictionary:
+	var in_b: bool = is_in_bounds(target_pos)
+	var tile_id: String = ""
+	var tile_walkable: bool = false
+	if in_b:
+		var t: Dictionary = _tiles[target_pos.y][target_pos.x]
+		tile_id = String(t.get("tile_id", ""))
+		tile_walkable = _registry.is_tile_walkable(tile_id)
+	var ent: Dictionary = get_entity_at(target_pos)
+	var has_blocking_ent: bool = not ent.is_empty() and bool(ent.get("blocking", false))
+	return _building.can_place(
+		_registry,
+		_inventory,
+		structure_id,
+		target_pos,
+		in_b,
+		tile_walkable,
+		tile_id,
+		_player_pos,
+		has_blocking_ent
+	)
+
+
+func place_structure(structure_id: String, target_pos: Vector2i) -> Dictionary:
+	var check: Dictionary = can_place_structure(structure_id, target_pos)
+	if not bool(check.get("ok", false)):
+		var reason: String = String(check.get("reason", "invalid"))
+		if reason == "insufficient_materials":
+			_log("Cannot build: missing required materials.", "blocked")
+		elif reason == "out_of_range":
+			_log("Cannot build there: target tile is too far away.", "blocked")
+		else:
+			_log("Cannot build on (%d, %d): %s." % [target_pos.x, target_pos.y, reason.replace("_", " ")], "blocked")
+		check["turns_spent"] = 0
+		check["sfx"] = "bump"
+		return check
+
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot build.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var def: Dictionary = check["def"] as Dictionary
+	var costs: Variant = def.get("costs", [])
+	if costs is Array:
+		for c: Variant in (costs as Array):
+			if c is Dictionary:
+				var cd: Dictionary = c as Dictionary
+				_inventory.remove_matching_items(
+					String(cd.get("base_type_id", "")),
+					String(cd.get("material_id", "")),
+					int(cd.get("count", 1))
+				)
+	_sync_carry_weight()
+
+	var placed: Dictionary = _building.place_structure(_registry, structure_id, target_pos)
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = int(def.get("stamina_cost", 2)) + int(enc["extra_stamina_cost"])
+	var turns: int = maxi(1, int(def.get("turns", 2)))
+	consume_stamina(sta_cost)
+	var xp_res: Dictionary = gain_skill_xp("crafting", 10.0, "Build %s" % String(placed["display_name"]))
+	var adv: Dictionary = _advance_turns(turns, true)
+
+	_log(
+		"[Build] Constructed %s at (%d, %d) (-%d Sta, %dt)." % [
+			String(placed["display_name"]),
+			target_pos.x,
+			target_pos.y,
+			sta_cost,
+			turns,
+		],
+		"world"
+	)
+
+	return {
+		"ok": true,
+		"action": "build",
+		"structure": placed,
+		"pos": target_pos,
+		"stamina_spent": sta_cost,
+		"turns_spent": turns,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "build",
+	}
+
+
+func toggle_door(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var res: Dictionary = _building.toggle_door(target_pos)
+	if not bool(res.get("ok", false)):
+		res["turns_spent"] = 0
+		res["sfx"] = "bump"
+		return res
+	var is_open: bool = bool(res["is_open"])
+	var adv: Dictionary = _advance_turns(1, true)
+	_log("%s the %s at (%d, %d)." % ["Opened" if is_open else "Closed", String(res["display_name"]), target_pos.x, target_pos.y], "interact")
+	res["action"] = "toggle_door"
+	res["turns_spent"] = 1
+	res["day_changed"] = bool(adv["day_changed"])
+	res["collapsed"] = bool(adv["collapsed"])
+	res["sfx"] = "door"
+	return res
+
+
+func interact_structure(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var obj: Dictionary = _building.get_object_at(target_pos)
+	if obj.is_empty():
+		return {"ok": false, "reason": "no_structure", "turns_spent": 0, "sfx": "bump"}
+	var inter: String = String(obj.get("interactive", "none"))
+	match inter:
+		"toggle_door":
+			return toggle_door(target_pos)
+		"open_chest":
+			_log("Opened %s at (%d, %d)." % [String(obj.get("display_name", "Storage Chest")), target_pos.x, target_pos.y], "interact")
+			return {"ok": true, "action": "open_chest", "pos": target_pos, "turns_spent": 0, "sfx": "chest"}
+		"sleep":
+			return sleep_at_camp()
+		_:
+			return {"ok": false, "reason": "not_interactive", "turns_spent": 0, "sfx": "bump"}
+
+
+func get_chest_items(chest_pos: Vector2i) -> Array[Dictionary]:
+	return _building.get_chest_items(chest_pos)
+
+
+func deposit_to_chest(chest_pos: Vector2i, uid: String, count: int = 1) -> Dictionary:
+	if not _is_adjacent_or_same(chest_pos):
+		return {"ok": false, "reason": "out_of_range", "sfx": "bump"}
+	var res: Dictionary = _building.deposit_to_chest(chest_pos, _inventory, uid, count)
+	if not bool(res.get("ok", false)):
+		res["sfx"] = "bump"
+		return res
+	_sync_carry_weight()
+	var item: Dictionary = res["item"] as Dictionary
+	var cnt: int = int(item.get("count", 1))
+	_log(
+		"[Chest] Deposited %s%s. (Carry: %.1f/%.1f kg)" % [
+			String(item.get("display_name", "Item")),
+			" x%d" % cnt if cnt > 1 else "",
+			float(_vitals["carry_weight"]),
+			float(_vitals["max_carry_weight"]),
+		],
+		"interact"
+	)
+	res["sfx"] = "chest"
+	return res
+
+
+func withdraw_from_chest(chest_pos: Vector2i, uid: String, count: int = 1) -> Dictionary:
+	if not _is_adjacent_or_same(chest_pos):
+		return {"ok": false, "reason": "out_of_range", "sfx": "bump"}
+	var res: Dictionary = _building.withdraw_from_chest(chest_pos, _inventory, uid, count)
+	if not bool(res.get("ok", false)):
+		res["sfx"] = "bump"
+		return res
+	_sync_carry_weight()
+	var item: Dictionary = res["item"] as Dictionary
+	var cnt: int = int(item.get("count", 1))
+	_log(
+		"[Chest] Withdrew %s%s. (Carry: %.1f/%.1f kg)" % [
+			String(item.get("display_name", "Item")),
+			" x%d" % cnt if cnt > 1 else "",
+			float(_vitals["carry_weight"]),
+			float(_vitals["max_carry_weight"]),
+		],
+		"interact"
+	)
+	res["sfx"] = "chest"
+	return res
+
+
+func get_building_state() -> Dictionary:
+	return _building.to_dict()
+
+
+func restore_building_state(data: Dictionary) -> void:
+	_building.from_dict(data)
 
 
 func _log(message: String, category: String = "info") -> void:

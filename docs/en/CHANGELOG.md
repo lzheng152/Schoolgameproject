@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v0.7.0] — Base Building, Storage Chests & Bed Sleeping
+### Added
+- External JSON structure catalog (`data/structures.json`) defining all `10` buildables (`Wood Floor`, `Wood Wall`, `Door`, `Storage Chest`, `Bed`, `Cooking Station`, `Workbench`, `Sawmill`, `Furnace`, `Anvil`) with material costs, layer (`floor` vs. `object`), walkability, interactive behavior, and station IDs, loaded via `DataRegistry.gd`.
+- `BuildingSystem.gd`: manages two-layer homestead structures (floors beneath walls/doors/stations), tile eligibility and range validation, door open/close passability toggling, station proximity queries (`has_nearby_station`, `get_nearby_stations`), Bed proximity checks, per-chest `InventoryManager` storage, and JSON serialization (`to_dict`/`from_dict`).
+- `GameSession.gd` building facade: `can_place_structure`, `place_structure`, `toggle_door`, `interact_structure`, `deposit_to_chest`, `withdraw_from_chest`, `get_chest_items`, station proximity helpers, and Bed 100-turn sleep recovery integrated with `interact()` and `sleep_at_camp()`.
+- `BuildModal.gd` (`B` key / `[B] Build` HUD button) and live keyboard/mouse placement preview mode in `Main.gd` & `WorldRenderer.gd` (green/red ghost highlight + top HUD status banner).
+- `ChestModal.gd`: two-column Backpack ↔ Storage Chest deposit/withdraw modal with live Carry Weight and Encumbrance recalculation.
+- `11` new `32×32` pixel-art structure tiles (`wood_floor`, `wood_wall`, `door_closed`, `door_open`, `storage_chest`, `bed`, `cooking_station`, `workbench`, `sawmill`, `furnace`, `anvil`) and `3` retro WAV SFX (`build.wav`, `door.wav`, `chest.wav`) in `tools/generate_assets.py` and `AudioManager.gd`.
+- Behavioral test suite `tests/test_base_building.gd` (covering all 10 buildables, placement rules, wall/door collision, station proximity, chest transfer & carry weight, bed sleep, serialization, and real-scene Build/Chest modal E2E) and visual capture script `tests/capture_base_building_screenshots.gd`.
+- Updated bilingual (EN/NL) school documentation for `v0.7.0`.
+
 ## [v0.4.0] — Inventory, Equipment Slots, Modular Item Factory & Resource Gathering
 ### Added
 - External JSON tables for `16` base item types (`data/item_types.json`), `4` quality tiers (`data/qualities.json`), `7` ingredients (`data/ingredients.json`), material `min_tool_hardness` gating (`data/materials.json`), and `wild_mushroom` tiles (`data/tiles.json`), loaded via `DataRegistry.gd`.

@@ -35,11 +35,19 @@
 - [x] Inventory/Equipment modal (`I` / HUD button) supports both keyboard and mouse; gathering plays retro WAV SFX and logs formula/gather feedback
 - [x] Headless `GameSession` and real-scene E2E tests pass (17 passed, 0 failed); EN & NL docs updated for `v0.4.0`
 
+## Milestone v0.7.0: Base Building, Storage Chests & Bed Sleeping (Ticket #7)
+
+- [x] All 10 buildables (`Wood Floor`, `Wood Wall`, `Door`, `Storage Chest`, `Bed`, `Cooking Station`, `Workbench`, `Sawmill`, `Furnace`, `Anvil`) defined in `data/structures.json` with material costs, walkability, and interactive behavior
+- [x] Build Menu (`B` / `[B] Build` button) supports keyboard and mouse placement previews, validating tile eligibility and material costs with build SFX
+- [x] Wood Walls block movement; Doors toggle passability (`door` SFX); placed crafting/cooking stations satisfy station proximity checks; Beds trigger 100-turn sleep recovery
+- [x] Interacting with a placed Storage Chest opens `ChestModal` allowing item deposit and withdrawal with live Carry Weight & Encumbrance recalculation
+- [x] Headless `GameSession` and real-scene UI tests (`tests/test_base_building.gd`) pass; EN & NL docs updated for `v0.7.0`
+
 ## Upcoming Milestones (v0.5.0 – v1.0.0)
 
 - [ ] Ticket #5: Modular Material Crafting & Stations (`v0.5.0`)
 - [ ] Ticket #6: Cooking & Farming Systems (`v0.6.0`)
-- [ ] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)
+- [x] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)
 - [ ] Ticket #8: Solo *Elin*-Style Turn-Based Combat & Enemy AI (`v0.8.0`)
 - [ ] Ticket #9: Underground Cavern Dungeon (`20×20`) & Transitions (`v0.9.0`)
 - [ ] Ticket #10: Single-Slot JSON Save/Load, Full E2E & Polish (`v1.0.0`)

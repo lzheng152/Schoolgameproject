@@ -305,6 +305,176 @@ def gen_homestead_goat() -> List[List[Color]]:
 
 
 # ---------------------------------------------------------------------------
+# 32x32 Buildable Structure Generators (v0.7.0)
+# ---------------------------------------------------------------------------
+
+def gen_wood_floor() -> List[List[Color]]:
+    c = make_canvas((156, 114, 72, 255))
+    add_dither(c, [(144, 102, 62, 255), (166, 124, 80, 255)], salt=71, chance_pct=28)
+    for y in (0, 8, 16, 24):
+        fill_rect(c, 0, y, 32, 1, (108, 74, 44, 255))
+    for y, x_off in ((0, 10), (8, 22), (16, 6), (24, 18)):
+        fill_rect(c, x_off, y + 1, 1, 7, (112, 78, 48, 255))
+        set_px(c, x_off - 2, y + 4, (82, 56, 36, 255))
+        set_px(c, x_off + 2, y + 4, (82, 56, 36, 255))
+    return c
+
+
+def gen_wood_wall() -> List[List[Color]]:
+    c = make_canvas((86, 56, 34, 255))
+    # Top timber beam
+    fill_rect(c, 1, 1, 30, 8, (138, 94, 56, 255))
+    fill_rect(c, 2, 2, 28, 2, (166, 118, 74, 255))
+    # Vertical planks
+    for x in range(2, 30, 7):
+        fill_rect(c, x, 10, 6, 20, (120, 80, 46, 255))
+        fill_rect(c, x + 1, 11, 2, 18, (136, 94, 56, 255))
+    # Cross brace
+    fill_rect(c, 1, 17, 30, 4, (98, 64, 38, 255))
+    fill_rect(c, 2, 18, 28, 1, (148, 104, 64, 255))
+    # Border outline
+    fill_rect(c, 0, 0, 32, 1, (54, 34, 20, 255))
+    fill_rect(c, 0, 31, 32, 1, (54, 34, 20, 255))
+    fill_rect(c, 0, 0, 1, 32, (54, 34, 20, 255))
+    fill_rect(c, 31, 0, 1, 32, (54, 34, 20, 255))
+    return c
+
+
+def gen_door_closed() -> List[List[Color]]:
+    c = gen_wood_floor()
+    # Frame
+    fill_rect(c, 3, 2, 26, 28, (76, 48, 28, 255))
+    # Door panel
+    fill_rect(c, 6, 4, 20, 24, (146, 98, 56, 255))
+    fill_rect(c, 8, 6, 16, 9, (128, 84, 46, 255))
+    fill_rect(c, 8, 17, 16, 9, (128, 84, 46, 255))
+    # Iron hinges & brass handle
+    fill_rect(c, 6, 7, 3, 3, (74, 78, 86, 255))
+    fill_rect(c, 6, 21, 3, 3, (74, 78, 86, 255))
+    fill_rect(c, 22, 15, 3, 3, (232, 194, 74, 255))
+    return c
+
+
+def gen_door_open() -> List[List[Color]]:
+    c = gen_wood_floor()
+    # Side jambs
+    fill_rect(c, 3, 2, 4, 28, (76, 48, 28, 255))
+    fill_rect(c, 25, 2, 4, 28, (76, 48, 28, 255))
+    # Swung-open door leaf on left
+    fill_rect(c, 6, 2, 5, 24, (146, 98, 56, 255))
+    fill_rect(c, 7, 3, 3, 22, (166, 118, 72, 255))
+    set_px(c, 9, 14, (232, 194, 74, 255))
+    return c
+
+
+def gen_storage_chest() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Shadow
+    fill_rect(c, 4, 25, 24, 4, (24, 20, 18, 120))
+    # Chest body
+    fill_rect(c, 4, 7, 24, 20, (68, 42, 22, 255))
+    fill_rect(c, 5, 8, 22, 7, (158, 106, 56, 255))
+    fill_rect(c, 6, 9, 20, 3, (178, 124, 68, 255))
+    fill_rect(c, 5, 16, 22, 10, (132, 86, 44, 255))
+    # Iron bands
+    fill_rect(c, 8, 8, 2, 18, (88, 94, 104, 255))
+    fill_rect(c, 22, 8, 2, 18, (88, 94, 104, 255))
+    # Brass lock clasp
+    fill_rect(c, 14, 13, 4, 6, (236, 196, 72, 255))
+    fill_rect(c, 15, 16, 2, 2, (92, 68, 24, 255))
+    return c
+
+
+def gen_bed() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Wooden frame
+    fill_rect(c, 4, 3, 24, 26, (94, 60, 34, 255))
+    fill_rect(c, 5, 4, 22, 4, (132, 88, 52, 255))
+    # Pillow
+    fill_rect(c, 7, 8, 18, 6, (238, 234, 222, 255))
+    fill_rect(c, 8, 9, 16, 3, (250, 248, 240, 255))
+    # Quilt blanket
+    fill_rect(c, 6, 14, 20, 13, (168, 56, 62, 255))
+    fill_rect(c, 7, 15, 18, 3, (196, 78, 82, 255))
+    fill_rect(c, 6, 20, 20, 2, (224, 186, 98, 255))
+    return c
+
+
+def gen_cooking_station() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Stone hearth ring
+    fill_circle(c, 16, 18, 12, (92, 96, 104, 255))
+    fill_circle(c, 16, 18, 9, (52, 44, 42, 255))
+    # Embers & flame
+    fill_circle(c, 16, 19, 6, (216, 86, 36, 255))
+    fill_circle(c, 16, 18, 3.5, (248, 196, 62, 255))
+    # Iron pot / grill bars
+    fill_rect(c, 8, 10, 16, 3, (56, 60, 68, 255))
+    fill_rect(c, 11, 6, 10, 7, (68, 74, 84, 255))
+    fill_rect(c, 12, 7, 8, 2, (112, 120, 132, 255))
+    return c
+
+
+def gen_workbench() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Legs
+    fill_rect(c, 4, 18, 4, 11, (92, 60, 34, 255))
+    fill_rect(c, 24, 18, 4, 11, (92, 60, 34, 255))
+    # Tabletop
+    fill_rect(c, 2, 7, 28, 13, (78, 48, 26, 255))
+    fill_rect(c, 3, 8, 26, 10, (164, 116, 68, 255))
+    fill_rect(c, 4, 9, 24, 2, (186, 136, 84, 255))
+    # Blueprint & hammer on top
+    fill_rect(c, 6, 11, 9, 6, (226, 222, 198, 255))
+    fill_rect(c, 7, 13, 7, 1, (76, 112, 168, 255))
+    fill_rect(c, 19, 10, 7, 3, (120, 128, 138, 255))
+    fill_rect(c, 21, 13, 2, 5, (114, 74, 40, 255))
+    return c
+
+
+def gen_sawmill() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Wooden frame
+    fill_rect(c, 3, 12, 26, 16, (92, 60, 34, 255))
+    fill_rect(c, 4, 13, 24, 12, (144, 100, 58, 255))
+    # Circular saw blade
+    fill_circle(c, 16, 13, 8, (188, 196, 208, 255))
+    fill_circle(c, 16, 13, 5, (142, 150, 162, 255))
+    fill_circle(c, 16, 13, 2, (74, 78, 86, 255))
+    # Cut plank beside blade
+    fill_rect(c, 5, 21, 22, 4, (194, 148, 92, 255))
+    return c
+
+
+def gen_furnace() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Stone body
+    fill_rect(c, 4, 4, 24, 24, (74, 78, 86, 255))
+    fill_rect(c, 5, 5, 22, 22, (112, 118, 128, 255))
+    add_dither(c, [(96, 102, 112, 255), (126, 132, 142, 255)], salt=79, chance_pct=25)
+    # Chimney top
+    fill_rect(c, 9, 2, 14, 5, (64, 68, 76, 255))
+    fill_rect(c, 11, 3, 10, 3, (36, 34, 38, 255))
+    # Glowing firebox
+    fill_rect(c, 10, 15, 12, 11, (48, 32, 28, 255))
+    fill_rect(c, 11, 17, 10, 8, (228, 96, 36, 255))
+    fill_rect(c, 13, 19, 6, 5, (252, 208, 76, 255))
+    return c
+
+
+def gen_anvil() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Timber base
+    fill_rect(c, 7, 21, 18, 8, (112, 74, 42, 255))
+    # Iron anvil body
+    fill_rect(c, 3, 9, 26, 6, (82, 88, 98, 255))
+    fill_rect(c, 4, 10, 22, 3, (132, 140, 154, 255))
+    fill_rect(c, 10, 15, 12, 6, (68, 74, 84, 255))
+    fill_rect(c, 7, 20, 18, 3, (56, 60, 68, 255))
+    return c
+
+
+# ---------------------------------------------------------------------------
 # Retro WAV SFX Generators
 # ---------------------------------------------------------------------------
 
@@ -362,6 +532,17 @@ def generate_all() -> None:
         "homestead_dirt.png": gen_homestead_dirt(),
         "camp_mat.png": gen_camp_mat(),
         "dungeon_entrance.png": gen_dungeon_entrance(),
+        "wood_floor.png": gen_wood_floor(),
+        "wood_wall.png": gen_wood_wall(),
+        "door_closed.png": gen_door_closed(),
+        "door_open.png": gen_door_open(),
+        "storage_chest.png": gen_storage_chest(),
+        "bed.png": gen_bed(),
+        "cooking_station.png": gen_cooking_station(),
+        "workbench.png": gen_workbench(),
+        "sawmill.png": gen_sawmill(),
+        "furnace.png": gen_furnace(),
+        "anvil.png": gen_anvil(),
     }
     for name, pixels in tiles.items():
         write_png(TILES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
@@ -401,6 +582,18 @@ def generate_all() -> None:
         "equip.wav": (
             synth_tone(0.045, 300.0, 460.0, "square", 0.18)
             + synth_tone(0.06, 460.0, 620.0, "triangle", 0.18)
+        ),
+        "build.wav": (
+            synth_tone(0.055, 240.0, 180.0, "square", 0.24)
+            + synth_tone(0.065, 340.0, 480.0, "triangle", 0.22)
+        ),
+        "door.wav": (
+            synth_tone(0.07, 180.0, 260.0, "triangle", 0.20)
+            + synth_tone(0.05, 260.0, 210.0, "sine", 0.16)
+        ),
+        "chest.wav": (
+            synth_tone(0.05, 320.0, 420.0, "triangle", 0.20)
+            + synth_tone(0.06, 420.0, 520.0, "sine", 0.18)
         ),
     }
     for name, samples in sfx.items():

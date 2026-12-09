@@ -9,6 +9,9 @@ const DAY_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
 const NIGHT_MODULATE: Color = Color(0.38, 0.44, 0.68, 1.0)
 
 var _session: Object = null
+var _build_placement_active: bool = false
+var _build_structure_id: String = ""
+var _build_cursor_pos: Vector2i = Vector2i.ZERO
 
 @onready var _world_renderer: Node2D = %WorldRenderer
 @onready var _camera: Camera2D = %PlayerCamera
@@ -29,10 +32,15 @@ var _session: Object = null
 @onready var _action_log_text: RichTextLabel = %ActionLogText
 @onready var _inventory_button: Button = %InventoryButton
 @onready var _character_button: Button = %CharacterButton
+@onready var _build_button: Button = %BuildButton
 @onready var _interact_button: Button = %InteractButton
 @onready var _sleep_button: Button = %SleepButton
 @onready var _character_sheet_modal: Control = %CharacterSheetModal
 @onready var _inventory_modal: Control = %InventoryModal
+@onready var _build_modal: Control = %BuildModal
+@onready var _chest_modal: Control = %ChestModal
+@onready var _build_banner: PanelContainer = %BuildBanner
+@onready var _build_banner_label: Label = %BuildBannerLabel
 
 
 func _ready() -> void:
@@ -48,12 +56,17 @@ func _ready() -> void:
 	_world_renderer.call("bind_session", _session)
 	_inventory_button.pressed.connect(toggle_inventory)
 	_character_button.pressed.connect(toggle_character_sheet)
+	_build_button.pressed.connect(toggle_build_menu)
 	_interact_button.pressed.connect(func() -> void: execute_interact())
 	_sleep_button.pressed.connect(func() -> void: execute_sleep())
 	_character_sheet_modal.connect("close_requested", _close_character_sheet)
 	_inventory_modal.connect("close_requested", _close_inventory)
 	_inventory_modal.connect("session_changed", _on_inventory_session_changed)
-	_hints_label.text = "WASD/Arrows: Move & Gather  |  E: Interact  |  Space: Wait  |  I: Inventory  |  K: Character  |  R: Sleep"
+	_build_modal.connect("close_requested", _close_build_menu)
+	_build_modal.connect("placement_mode_requested", start_build_placement)
+	_chest_modal.connect("close_requested", _close_chest_modal)
+	_chest_modal.connect("session_changed", _on_inventory_session_changed)
+	_hints_label.text = "WASD/Arrows: Move & Gather  |  E: Interact  |  Space: Wait  |  I: Inv  |  K: Char  |  B: Build  |  R: Sleep"
 	_sync_all_views()
 
 
@@ -65,11 +78,19 @@ func refresh_ui() -> void:
 	_sync_all_views()
 
 
+func _close_all_modals() -> void:
+	_character_sheet_modal.visible = false
+	_inventory_modal.visible = false
+	_build_modal.visible = false
+	_chest_modal.visible = false
+
+
 func toggle_character_sheet() -> void:
 	_play_sfx("ui_click")
-	if _inventory_modal.visible:
-		_inventory_modal.visible = false
-	_character_sheet_modal.visible = not _character_sheet_modal.visible
+	cancel_build_placement()
+	var next_vis: bool = not _character_sheet_modal.visible
+	_close_all_modals()
+	_character_sheet_modal.visible = next_vis
 	if _character_sheet_modal.visible:
 		_character_sheet_modal.call("refresh_from_session", _session)
 
@@ -82,9 +103,10 @@ func _close_character_sheet() -> void:
 
 func toggle_inventory() -> void:
 	_play_sfx("ui_click")
-	if _character_sheet_modal.visible:
-		_character_sheet_modal.visible = false
-	_inventory_modal.visible = not _inventory_modal.visible
+	cancel_build_placement()
+	var next_vis: bool = not _inventory_modal.visible
+	_close_all_modals()
+	_inventory_modal.visible = next_vis
 	if _inventory_modal.visible:
 		_inventory_modal.call("refresh_from_session", _session)
 
@@ -95,6 +117,105 @@ func _close_inventory() -> void:
 		_inventory_modal.visible = false
 
 
+func toggle_build_menu() -> void:
+	_play_sfx("ui_click")
+	cancel_build_placement()
+	var next_vis: bool = not _build_modal.visible
+	_close_all_modals()
+	_build_modal.visible = next_vis
+	if _build_modal.visible:
+		_build_modal.call("refresh_from_session", _session)
+
+
+func _close_build_menu() -> void:
+	if _build_modal.visible:
+		_play_sfx("ui_click")
+		_build_modal.visible = false
+
+
+func open_chest_modal(chest_pos: Vector2i) -> void:
+	cancel_build_placement()
+	_close_all_modals()
+	_chest_modal.call("open_chest", _session, chest_pos)
+	_chest_modal.visible = true
+
+
+func _close_chest_modal() -> void:
+	if _chest_modal.visible:
+		_play_sfx("ui_click")
+		_chest_modal.visible = false
+
+
+func start_build_placement(structure_id: String) -> void:
+	if _session == null or structure_id.is_empty():
+		return
+	_close_all_modals()
+	_build_placement_active = true
+	_build_structure_id = structure_id
+	_build_cursor_pos = _session.get_player_pos() + Vector2i(1, 0)
+	_play_sfx("ui_click")
+	_sync_build_preview()
+
+
+func cancel_build_placement() -> void:
+	if not _build_placement_active:
+		return
+	_build_placement_active = false
+	_build_structure_id = ""
+	_build_banner.visible = false
+	_world_renderer.call("set_build_preview", false)
+
+
+func is_build_placement_active() -> bool:
+	return _build_placement_active
+
+
+func get_build_cursor_pos() -> Vector2i:
+	return _build_cursor_pos
+
+
+func set_build_cursor(pos: Vector2i) -> void:
+	if not _build_placement_active or _session == null:
+		return
+	var map_sz: Vector2i = _session.get_map_size()
+	_build_cursor_pos = Vector2i(clampi(pos.x, 0, map_sz.x - 1), clampi(pos.y, 0, map_sz.y - 1))
+	_sync_build_preview()
+
+
+func move_build_cursor(delta: Vector2i) -> void:
+	set_build_cursor(_build_cursor_pos + delta)
+
+
+func confirm_build_placement() -> Dictionary:
+	if not _build_placement_active or _session == null:
+		return {"ok": false, "reason": "not_in_build_mode"}
+	var result: Dictionary = _session.place_structure(_build_structure_id, _build_cursor_pos)
+	_play_sfx(String(result.get("sfx", "")))
+	_sync_all_views()
+	_sync_build_preview()
+	return result
+
+
+func _sync_build_preview() -> void:
+	if not _build_placement_active or _session == null:
+		_build_banner.visible = false
+		_world_renderer.call("set_build_preview", false)
+		return
+	var check: Dictionary = _session.can_place_structure(_build_structure_id, _build_cursor_pos)
+	var is_valid: bool = bool(check.get("ok", false))
+	var def: Dictionary = _session.get_registry().get_structure_def(_build_structure_id)
+	var sname: String = String(def.get("display_name", _build_structure_id))
+	var status_txt: String = "VALID" if is_valid else String(check.get("reason", "invalid")).replace("_", " ").to_upper()
+	_build_banner_label.text = "Build %s at (%d, %d) [%s]  —  WASD/Mouse: Aim | Enter/Click: Place | Esc: Cancel" % [
+		sname,
+		_build_cursor_pos.x,
+		_build_cursor_pos.y,
+		status_txt,
+	]
+	_build_banner.visible = true
+	_world_renderer.call("set_build_preview", true, _build_structure_id, _build_cursor_pos, is_valid)
+
+
 func _on_inventory_session_changed(sfx_name: String) -> void:
 	_play_sfx(sfx_name)
 	_sync_all_views()
@@ -102,6 +223,10 @@ func _on_inventory_session_changed(sfx_name: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _session == null:
+		return
+	if event.is_action_pressed("toggle_build_menu"):
+		toggle_build_menu()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("toggle_inventory"):
 		toggle_inventory()
@@ -112,7 +237,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if _inventory_modal.visible:
+		if _build_placement_active:
+			_play_sfx("ui_click")
+			cancel_build_placement()
+		elif _chest_modal.visible:
+			_close_chest_modal()
+		elif _build_modal.visible:
+			_close_build_menu()
+		elif _inventory_modal.visible:
 			_close_inventory()
 		elif _character_sheet_modal.visible:
 			_close_character_sheet()
@@ -121,11 +253,58 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 		get_viewport().set_input_as_handled()
 		return
+	if _chest_modal.visible:
+		if bool(_chest_modal.call("handle_modal_key_event", event)):
+			get_viewport().set_input_as_handled()
+		return
+	if _build_modal.visible:
+		if bool(_build_modal.call("handle_modal_key_event", event)):
+			get_viewport().set_input_as_handled()
+		return
 	if _inventory_modal.visible:
 		if bool(_inventory_modal.call("handle_modal_key_event", event)):
 			get_viewport().set_input_as_handled()
 		return
 	if _character_sheet_modal.visible:
+		return
+	if _build_placement_active:
+		if event is InputEventMouseMotion:
+			var world_pos: Vector2 = _world_renderer.get_global_mouse_position()
+			set_build_cursor(_world_renderer.call("world_to_tile", world_pos))
+			return
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				var world_pos: Vector2 = _world_renderer.get_global_mouse_position()
+				set_build_cursor(_world_renderer.call("world_to_tile", world_pos))
+				confirm_build_placement()
+				get_viewport().set_input_as_handled()
+				return
+			if mb.button_index == MOUSE_BUTTON_RIGHT:
+				_play_sfx("ui_click")
+				cancel_build_placement()
+				get_viewport().set_input_as_handled()
+				return
+		if event.is_action_pressed("move_up"):
+			move_build_cursor(Vector2i(0, -1))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_down"):
+			move_build_cursor(Vector2i(0, 1))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_left"):
+			move_build_cursor(Vector2i(-1, 0))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_right"):
+			move_build_cursor(Vector2i(1, 0))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("wait_turn"):
+			confirm_build_placement()
+			get_viewport().set_input_as_handled()
+			return
 		return
 	if event.is_action_pressed("move_up"):
 		execute_move(Vector2i(0, -1))
@@ -153,6 +332,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func execute_move(dir: Vector2i) -> Dictionary:
 	var result: Dictionary = _session.move_player(dir)
 	_play_sfx(String(result.get("sfx", "")))
+	if String(result.get("action", "")) == "open_chest":
+		open_chest_modal(result["pos"] as Vector2i)
 	_sync_all_views()
 	return result
 
@@ -160,6 +341,8 @@ func execute_move(dir: Vector2i) -> Dictionary:
 func execute_interact() -> Dictionary:
 	var result: Dictionary = _session.interact()
 	_play_sfx(String(result.get("sfx", "")))
+	if String(result.get("action", "")) == "open_chest":
+		open_chest_modal(result["pos"] as Vector2i)
 	_sync_all_views()
 	return result
 
@@ -187,6 +370,10 @@ func _sync_all_views() -> void:
 		_character_sheet_modal.call("refresh_from_session", _session)
 	if _inventory_modal != null and _inventory_modal.visible:
 		_inventory_modal.call("refresh_from_session", _session)
+	if _build_modal != null and _build_modal.visible:
+		_build_modal.call("refresh_from_session", _session)
+	if _chest_modal != null and _chest_modal.visible:
+		_chest_modal.call("refresh_from_session", _session)
 
 
 func _update_night_tint() -> void:
@@ -230,7 +417,7 @@ func _update_hud() -> void:
 		_weight_label.text = "Carry Weight: %.1f / %.1f kg" % [wt, max_wt]
 		_weight_label.remove_theme_color_override("font_color")
 
-	_sleep_button.disabled = not bool(_session.is_near_camp_mat())
+	_sleep_button.disabled = not bool(_session.is_near_sleep_spot())
 
 	var t: Dictionary = _session.get_time_state()
 	_day_turn_label.text = "Day %d  •  Turn %d/%d  •  %s" % [

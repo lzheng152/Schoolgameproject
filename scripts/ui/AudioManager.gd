@@ -13,6 +13,9 @@ const SFX_PATHS: Dictionary = {
 	"fish": "res://assets/audio/fish.wav",
 	"gather": "res://assets/audio/gather.wav",
 	"equip": "res://assets/audio/equip.wav",
+	"build": "res://assets/audio/build.wav",
+	"door": "res://assets/audio/door.wav",
+	"chest": "res://assets/audio/chest.wav",
 }
 
 var _streams: Dictionary = {}

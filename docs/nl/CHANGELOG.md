@@ -2,6 +2,17 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v0.7.0] — Basisbouw, Opslagkisten & Slapen in Bed
+### Toegevoegd
+- Externe JSON-structuurcatalogus (`data/structures.json`) met alle `10` bouwwerken (`Wood Floor`, `Wood Wall`, `Door`, `Storage Chest`, `Bed`, `Cooking Station`, `Workbench`, `Sawmill`, `Furnace`, `Anvil`) inclusief materiaalkosten, laag (`floor` vs. `object`), beloopbaarheid, interactief gedrag en station-ID's, geladen via `DataRegistry.gd`.
+- `BuildingSystem.gd`: beheert tweelaagse nederzettingsstructuren (vloeren onder muren/deuren/werkstations), tegel- en bereikvalidatie, open/dicht schakelen van deuren, nabijheidscontroles voor werkstations (`has_nearby_station`, `get_nearby_stations`), bed-nabijheid, opslag per kist via `InventoryManager` en JSON-serialisatie (`to_dict`/`from_dict`).
+- `GameSession.gd` bouwfacade: `can_place_structure`, `place_structure`, `toggle_door`, `interact_structure`, `deposit_to_chest`, `withdraw_from_chest`, `get_chest_items`, werkstation-nabijheid en 100-beurten slaapherstel in een geplaatst Bed geïntegreerd met `interact()` en `sleep_at_camp()`.
+- `BuildModal.gd` (`B`-toets / `[B] Build`-knop op de HUD) en live toetsenbord-/muis-plaatsingspreview in `Main.gd` & `WorldRenderer.gd` (groene/rode ghost-highlight + bovenste HUD-statusbalk).
+- `ChestModal.gd`: tweekoloms Rugzak ↔ Opslagkist modal voor storten en opnemen met directe herberekening van draaggewicht en encumbrance.
+- `11` nieuwe `32×32` pixel-art structuurtegels (`wood_floor`, `wood_wall`, `door_closed`, `door_open`, `storage_chest`, `bed`, `cooking_station`, `workbench`, `sawmill`, `furnace`, `anvil`) en `3` retro WAV-SFX (`build.wav`, `door.wav`, `chest.wav`) in `tools/generate_assets.py` en `AudioManager.gd`.
+- Gedragstestsuite `tests/test_base_building.gd` (alle 10 bouwwerken, plaatsingsregels, muur-/deurcollisie, werkstation-nabijheid, kist-overdracht & draaggewicht, bed-slapen, serialisatie en echte scene-UI E2E) en visuele capture-harness `tests/capture_base_building_screenshots.gd`.
+- Tweetalige (EN/NL) schooldocumentatie bijgewerkt voor `v0.7.0`.
+
 ## [v0.4.0] — Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen
 ### Toegevoegd
 - Externe JSON-tabellen voor `16` basis-itemtypes (`data/item_types.json`), `4` kwaliteitsniveaus (`data/qualities.json`), `7` ingrediënten (`data/ingredients.json`), `min_tool_hardness` hardheidscontrole (`data/materials.json`) en `wild_mushroom`-tegels (`data/tiles.json`), geladen via `DataRegistry.gd`.

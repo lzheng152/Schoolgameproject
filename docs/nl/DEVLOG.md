@@ -46,3 +46,16 @@
 - **Datagedreven Materiaalhardheid-progressie:** Door `min_tool_hardness` in `data/materials.json` op te nemen ontgrendelt elke materiaalklasse netjes de volgende (`Wood` mijnt `Stone`, `Stone` mijnt `Copper`, `Copper` mijnt `Iron`, `Iron` mijnt `Silver`, `Steel/Silver` mijnt `Mithril`) zonder hardgecodeerde uitzonderingen.
 - **Contextgevoelige Interactie (`E`) vs. Wachten (`Space`):** Door `E` (`interact()`) te scheiden van `Space` (`wait_turn()`) kunnen spelers met één toets de geit melken, paddenstoelen plukken of aangrenzende bronnen verzamelen, terwijl puur wachten en bump-to-gather behouden blijven.
 - **Visuele Verificatie:** `inventory_equipment.png` en bijgewerkte `overworld_day.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe paddenstoelsprites, 3-koloms Inventaris-lay-out en live encumbrance-updates.
+
+---
+
+## Mijlpaal v0.7.0: Basisbouw, Opslagkisten & Slapen in Bed (Ticket #7)
+
+### Doelen
+- End-to-end nederzettingsbouw opleveren met alle 10 datagedreven bouwwerken in `data/structures.json`, toetsenbord- en muis-plaatsingspreviews (`B`), interactieve structuren (Deuren, Opslagkisten, Bedden) en werkstation-nabijheidscontroles voor Craften & Koken.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Tweelaags Structuurmodel (`BuildingSystem.gd`):** Door geplaatste structuren te scheiden in `_floors` (`Wood Floor`) en `_objects` (`Wood Wall`, `Door`, `Storage Chest`, `Bed` en 5 werkstations) kunnen spelers houten vloeren onder muren, deuren, meubels en stations leggen met zuivere collisie en serialisatie (`to_dict`/`from_dict`).
+- **`InventoryManager`-instantie per Kist:** Het hergebruiken van `InventoryManager` in elke geplaatste Opslagkist garandeert identiek stapelen, gewichtsberekening en JSON-serialisatie bij overdrachten tussen Rugzak en Kist.
+- **Geünificeerde Slaapplek-detectie:** Door `GameSession.sleep_at_camp()` te laten controleren op `is_near_sleep_spot()` (Starter Camp Mat of elk geplaatst Bed) blijven de `R`-sneltoets, HUD `[R] Sleep`-knop en `E`-interactie met een Bed volledig consistent met 100-beurten slaapherstel.
+- **Visuele Verificatie:** `build_menu.png`, `built_base_preview.png` en `chest_modal.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe 32×32 structuursprites, groene plaatsingspreview en directe herberekening van draaggewicht in de Kist-modal.
