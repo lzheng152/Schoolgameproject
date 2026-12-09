@@ -1,0 +1,12 @@
+{
+  "skills": [
+    { "id": "mining", "display_name": "Mining", "parent_attribute": "strength" },
+    { "id": "woodcutting", "display_name": "Woodcutting", "parent_attribute": "strength" },
+    { "id": "crafting", "display_name": "Crafting", "parent_attribute": "dexterity" },
+    { "id": "cooking", "display_name": "Cooking", "parent_attribute": "learning" },
+    { "id": "farming", "display_name": "Farming", "parent_attribute": "endurance" },
+    { "id": "swordsmanship", "display_name": "Swordsmanship", "parent_attribute": "strength" },
+    { "id": "evasion", "display_name": "Evasion", "parent_attribute": "dexterity" },
+    { "id": "fishing", "display_name": "Fishing", "parent_attribute": "perception" }
+  ]
+}

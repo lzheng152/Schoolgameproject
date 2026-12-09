@@ -1,0 +1,93 @@
+class_name DataRegistry
+extends RefCounted
+
+## Central read-only JSON data registry for Echoes of the Wild.
+
+const DATA_FILES: Dictionary = {
+	"biomes": "res://data/biomes.json",
+	"tiles": "res://data/tiles.json",
+	"attributes": "res://data/attributes.json",
+	"skills": "res://data/skills.json",
+	"materials": "res://data/materials.json",
+}
+
+var _biomes: Dictionary = {}
+var _tiles: Dictionary = {}
+var _attributes: Dictionary = {}
+var _skills: Dictionary = {}
+var _materials: Dictionary = {}
+var _loaded: bool = false
+
+
+func load_all() -> bool:
+	_biomes = _load_indexed_table(DATA_FILES["biomes"], "biomes")
+	_tiles = _load_indexed_table(DATA_FILES["tiles"], "tiles")
+	_attributes = _load_indexed_table(DATA_FILES["attributes"], "attributes")
+	_skills = _load_indexed_table(DATA_FILES["skills"], "skills")
+	_materials = _load_indexed_table(DATA_FILES["materials"], "materials")
+	_loaded = (
+		not _biomes.is_empty()
+		and not _tiles.is_empty()
+		and not _attributes.is_empty()
+		and not _skills.is_empty()
+		and not _materials.is_empty()
+	)
+	return _loaded
+
+
+func is_loaded() -> bool:
+	return _loaded
+
+
+func get_biomes() -> Dictionary:
+	return _biomes.duplicate(true)
+
+
+func get_biome(biome_id: String) -> Dictionary:
+	return _biomes.get(biome_id, {}).duplicate(true)
+
+
+func get_tiles() -> Dictionary:
+	return _tiles.duplicate(true)
+
+
+func get_tile_def(tile_id: String) -> Dictionary:
+	return _tiles.get(tile_id, {}).duplicate(true)
+
+
+func is_tile_walkable(tile_id: String) -> bool:
+	var def: Dictionary = _tiles.get(tile_id, {})
+	return bool(def.get("walkable", false))
+
+
+func get_attributes() -> Dictionary:
+	return _attributes.duplicate(true)
+
+
+func get_skills() -> Dictionary:
+	return _skills.duplicate(true)
+
+
+func get_materials() -> Dictionary:
+	return _materials.duplicate(true)
+
+
+func _load_indexed_table(path: String, root_key: String) -> Dictionary:
+	var result: Dictionary = {}
+	if not FileAccess.file_exists(path):
+		push_error("DataRegistry: Missing JSON file '%s'" % path)
+		return result
+	var raw_text: String = FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		push_error("DataRegistry: Invalid JSON object in '%s'" % path)
+		return result
+	var entries: Variant = (parsed as Dictionary).get(root_key, [])
+	if not (entries is Array):
+		push_error("DataRegistry: Missing array '%s' in '%s'" % [root_key, path])
+		return result
+	for entry: Variant in entries:
+		if entry is Dictionary and (entry as Dictionary).has("id"):
+			var entry_dict: Dictionary = entry as Dictionary
+			result[String(entry_dict["id"])] = entry_dict
+	return result

@@ -1,0 +1,42 @@
+extends Node
+
+## Retro WAV SFX manager that safely no-ops in headless mode.
+
+const SFX_PATHS: Dictionary = {
+	"step": "res://assets/audio/step.wav",
+	"wait": "res://assets/audio/wait.wav",
+	"bump": "res://assets/audio/bump.wav",
+	"ui_click": "res://assets/audio/ui_click.wav",
+	"day_transition": "res://assets/audio/day_transition.wav",
+}
+
+var _streams: Dictionary = {}
+var _player: AudioStreamPlayer = null
+var _is_headless: bool = false
+
+
+func _ready() -> void:
+	_is_headless = DisplayServer.get_name() == "headless"
+	if _is_headless:
+		return
+	_player = AudioStreamPlayer.new()
+	_player.name = "SfxPlayer"
+	add_child(_player)
+	for key: String in SFX_PATHS.keys():
+		var path: String = SFX_PATHS[key]
+		if ResourceLoader.exists(path):
+			_streams[key] = load(path)
+
+
+func is_headless_mode() -> bool:
+	return _is_headless
+
+
+func play_sfx(sfx_name: String) -> bool:
+	if _is_headless:
+		return false
+	if _player == null or not _streams.has(sfx_name):
+		return false
+	_player.stream = _streams[sfx_name]
+	_player.play()
+	return true

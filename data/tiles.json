@@ -1,0 +1,76 @@
+{
+  "tiles": [
+    {
+      "id": "grass",
+      "display_name": "Meadow Grass",
+      "walkable": true,
+      "texture": "res://assets/tiles/grass.png"
+    },
+    {
+      "id": "meadow_flower",
+      "display_name": "Wildflower Meadow",
+      "walkable": true,
+      "texture": "res://assets/tiles/meadow_flower.png"
+    },
+    {
+      "id": "forest_floor",
+      "display_name": "Forest Floor",
+      "walkable": true,
+      "texture": "res://assets/tiles/forest_floor.png"
+    },
+    {
+      "id": "tree",
+      "display_name": "Timber Tree",
+      "walkable": false,
+      "texture": "res://assets/tiles/tree.png"
+    },
+    {
+      "id": "water",
+      "display_name": "Pond Water",
+      "walkable": false,
+      "texture": "res://assets/tiles/water.png"
+    },
+    {
+      "id": "highland_ground",
+      "display_name": "Highland Stone",
+      "walkable": true,
+      "texture": "res://assets/tiles/highland_ground.png"
+    },
+    {
+      "id": "highland_ridge",
+      "display_name": "Highland Ridge",
+      "walkable": true,
+      "texture": "res://assets/tiles/highland_ridge.png"
+    },
+    {
+      "id": "rock_wall",
+      "display_name": "Boulder Outcrop",
+      "walkable": false,
+      "texture": "res://assets/tiles/rock_wall.png"
+    },
+    {
+      "id": "ore_vein",
+      "display_name": "Ore Vein",
+      "walkable": false,
+      "texture": "res://assets/tiles/ore_vein.png"
+    },
+    {
+      "id": "homestead_dirt",
+      "display_name": "Homestead Clearing",
+      "walkable": true,
+      "texture": "res://assets/tiles/homestead_dirt.png"
+    },
+    {
+      "id": "camp_mat",
+      "display_name": "Starter Camp Mat",
+      "walkable": true,
+      "texture": "res://assets/tiles/camp_mat.png"
+    },
+    {
+      "id": "dungeon_entrance",
+      "display_name": "Cavern Dungeon Entrance",
+      "walkable": true,
+      "texture": "res://assets/tiles/dungeon_entrance.png"
+    }
+  ]
+}

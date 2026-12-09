@@ -1,0 +1,9 @@
+# Godot 4+ local cache & editor artifacts
+.godot/
+*.translation
+export_presets.cfg
+*.tmp
+
+# Python cache
+__pycache__/
+*.pyc
