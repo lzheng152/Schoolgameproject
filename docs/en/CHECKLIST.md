@@ -35,15 +35,24 @@
 - [x] Inventory/Equipment modal (`I` / HUD button) supports both keyboard and mouse; gathering plays retro WAV SFX and logs formula/gather feedback
 - [x] Headless `GameSession` and real-scene E2E tests pass (17 passed, 0 failed); EN & NL docs updated for `v0.4.0`
 
-## Upcoming Milestones (v0.5.0 – v1.0.0)
+## Milestone v0.5.0: Material Crafting, 5 Stations & 3-Ingredient Nutrition Cooking (Ticket #5)
 
-- [ ] Ticket #5: Modular Material Crafting & Stations (`v0.5.0`)
-- [x] Ticket #6: Farming & Improved Seed Breeding (`v0.6.0`)
-  - [x] All 3 crops (`Wheat`, `Carrot`, `Berry Bush`) defined in `data/crops.json` with growth stages, yields, and seed breeding parameters
-  - [x] Planting on valid overworld soil tiles, visual growth stage progression across days/turns in `WorldRenderer.gd`, and mature crop harvesting (`E` / `InventoryModal` `Plant [P]`)
-  - [x] Harvesting grants Cooking ingredients, awards Farming + linked Endurance XP, and rolls Farming-skill-scaled improved seed quality
-  - [x] Improved seeds persist quality tier in inventory and boost harvest yield and ingredient nutrition when grown
-  - [x] Headless `GameSession` and real-scene E2E tests pass (`tests/test_farming.gd`, 23 passed, 0 failed); EN & NL docs updated for `v0.6.0`
+- [x] All 15 recipes across the 8 materials are data-driven in `data/recipes.json`; basic recipes hand-craft anywhere (`5` turns, `3` stamina) while station recipes enforce adjacency to the required placed station (`Workbench`, `Sawmill`, `Furnace`, `Anvil`)
+- [x] Crafted tools/weapons/armor dynamically compute material stats and roll quality tier (`Normal`, `Fine`, `Superior`, `Masterwork`) based on Crafting skill, awarding Crafting + linked Dexterity XP
+- [x] Cooking at a `Cooking Station` (`5` turns, `2` stamina) combines `1–3` of the `7` ingredients, applies Cooking-skill bonuses, and awards Cooking + linked Learning XP
+- [x] Eating cooked meals (`eat_item` / Inventory `Eat [E]`) restores Hunger, grants summed ingredient attribute XP, and restores `+10%` to `+30%` attribute & linked-skill Potential, logged clearly in the Action/Formula Log
+- [x] Crafting & Cooking modal (`C` / HUD button) supports keyboard and mouse selection of recipes, materials, and 3-slot cooking ingredients with clear preview tooltips and retro WAV SFX (`craft`, `cook`, `eat`)
+- [x] Headless `GameSession` & real-scene E2E tests pass (`tests/test_crafting_cooking.gd`); EN & NL docs updated for `v0.5.0`
+
+## Milestone v0.6.0: Farming & Improved Seed Breeding (Ticket #6)
+
+- [x] All 3 crops (`Wheat`, `Carrot`, `Berry Bush`) defined in `data/crops.json` with growth stages, yields, and seed breeding parameters
+- [x] Planting on valid overworld soil tiles, visual growth stage progression across days/turns in `WorldRenderer.gd`, and mature crop harvesting (`E` / `InventoryModal` `Plant [P]`)
+- [x] Harvesting grants Cooking ingredients, awards Farming + linked Endurance XP, and rolls Farming-skill-scaled improved seed quality
+- [x] Improved seeds persist quality tier in inventory and boost harvest yield and ingredient nutrition when grown
+- [x] Headless `GameSession` and real-scene E2E tests pass (`tests/test_farming.gd`); EN & NL docs updated for `v0.6.0`
+
+## Upcoming Milestones (v0.7.0 – v1.0.0)
 - [ ] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)
 - [ ] Ticket #8: Solo *Elin*-Style Turn-Based Combat & Enemy AI (`v0.8.0`)
 - [ ] Ticket #9: Underground Cavern Dungeon (`20×20`) & Transitions (`v0.9.0`)

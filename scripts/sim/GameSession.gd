@@ -9,6 +9,8 @@ const OverworldGeneratorScript := preload("res://scripts/sim/OverworldGenerator.
 const CharacterProgressionScript := preload("res://scripts/sim/CharacterProgression.gd")
 const ItemFactoryScript := preload("res://scripts/sim/ItemFactory.gd")
 const InventoryManagerScript := preload("res://scripts/sim/InventoryManager.gd")
+const CraftingSystemScript := preload("res://scripts/sim/CraftingSystem.gd")
+const CookingSystemScript := preload("res://scripts/sim/CookingSystem.gd")
 const FarmingSystemScript := preload("res://scripts/sim/FarmingSystem.gd")
 
 const TURNS_PER_DAY: int = 240
@@ -763,6 +765,353 @@ func set_player_pos_for_test(pos: Vector2i) -> void:
 func set_tile_ore_material_for_test(pos: Vector2i, material_id: String) -> void:
 	if is_in_bounds(pos):
 		(_tiles[pos.y][pos.x] as Dictionary)["ore_material"] = material_id
+
+
+func set_station_at(pos: Vector2i, station_id: String) -> void:
+	if is_in_bounds(pos):
+		var tile: Dictionary = _tiles[pos.y][pos.x]
+		if station_id.is_empty():
+			tile.erase("station_id")
+		else:
+			tile["station_id"] = station_id
+
+
+func get_nearby_stations() -> Array[String]:
+	var found: Dictionary = {"hand": true}
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var p: Vector2i = Vector2i(_player_pos.x + dx, _player_pos.y + dy)
+			if not is_in_bounds(p):
+				continue
+			var tile: Dictionary = _tiles[p.y][p.x]
+			for key: String in ["station_id", "building_id", "tile_id"]:
+				var val: String = String(tile.get(key, ""))
+				if val in CraftingSystemScript.STATION_ORDER:
+					found[val] = true
+			var ent: Dictionary = get_entity_at(p)
+			if not ent.is_empty():
+				for ekey: String in ["station_id", "building_id", "id"]:
+					var eval: String = String(ent.get(ekey, ""))
+					if eval in CraftingSystemScript.STATION_ORDER:
+						found[eval] = true
+	var out: Array[String] = []
+	for st: String in CraftingSystemScript.STATION_ORDER:
+		if found.has(st):
+			out.append(st)
+	return out
+
+
+func has_nearby_station(station_id: String) -> bool:
+	if station_id.is_empty() or station_id == "hand":
+		return true
+	return station_id in get_nearby_stations()
+
+
+func get_crafting_recipes() -> Array[Dictionary]:
+	var raw: Dictionary = _registry.get_recipes()
+	var list: Array[Dictionary] = []
+	for rec_id: String in raw.keys():
+		list.append(raw[rec_id] as Dictionary)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var sa: int = CraftingSystemScript.STATION_ORDER.find(String(a.get("station", "hand")))
+		var sb: int = CraftingSystemScript.STATION_ORDER.find(String(b.get("station", "hand")))
+		if sa != sb:
+			return sa < sb
+		return String(a.get("display_name", "")) < String(b.get("display_name", ""))
+	)
+	return list
+
+
+func preview_craft(recipe_id: String, material_id: String = "") -> Dictionary:
+	return CraftingSystemScript.build_preview(
+		_registry,
+		_item_factory,
+		_inventory,
+		get_nearby_stations(),
+		_progression.get_skill_level("crafting"),
+		recipe_id,
+		material_id
+	)
+
+
+func craft_recipe(recipe_id: String, material_id: String = "") -> Dictionary:
+	var nearby: Array[String] = get_nearby_stations()
+	var check: Dictionary = CraftingSystemScript.check_can_craft(_registry, _inventory, nearby, recipe_id, material_id)
+	if not bool(check.get("ok", false)):
+		var reason: String = String(check.get("reason", "cannot_craft"))
+		if reason == "missing_station":
+			var st_name: String = CraftingSystemScript.get_station_display_name(String(check.get("required_station", "")))
+			_log("Cannot craft: must stand adjacent to a %s." % st_name, "blocked")
+		elif reason == "missing_materials":
+			_log("Cannot craft: missing required materials.", "blocked")
+		return {
+			"ok": false,
+			"reason": reason,
+			"required_station": String(check.get("required_station", "")),
+			"turns_spent": 0,
+			"sfx": "bump",
+		}
+
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot craft.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var recipe: Dictionary = check["recipe"]
+	var chosen_mat: String = String(check["material_id"])
+	var turns: int = maxi(1, int(recipe.get("turns", CraftingSystemScript.DEFAULT_CRAFT_TURNS)))
+	var base_sta: int = maxi(0, int(recipe.get("stamina_cost", CraftingSystemScript.DEFAULT_CRAFT_STAMINA)))
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = base_sta + int(enc["extra_stamina_cost"])
+
+	# Consume inputs
+	for inp: Dictionary in check["inputs_status"]:
+		_inventory.remove_matching_items(
+			String(inp["base_type_id"]),
+			String(inp["material_id"]),
+			int(inp["need"]),
+			String(inp["variant_id"])
+		)
+
+	consume_stamina(sta_cost)
+
+	var craft_lv: int = _progression.get_skill_level("crafting")
+	var quality_id: String = "normal"
+	var quality_roll: Dictionary = {}
+	if bool(recipe.get("rolls_quality", false)):
+		quality_roll = CraftingSystemScript.roll_quality(_rng, craft_lv)
+		quality_id = String(quality_roll["quality_id"])
+
+	var out_type: String = String(recipe.get("output_type_id", ""))
+	var out_count: int = maxi(1, int(recipe.get("output_count", 1)))
+	var overrides: Dictionary = {}
+	if out_type == "ingot" and chosen_mat == "wood":
+		overrides["display_name"] = "Wood Plank"
+
+	var crafted_item: Dictionary = _item_factory.create_item(
+		_registry,
+		out_type,
+		chosen_mat,
+		quality_id,
+		out_count,
+		craft_lv,
+		overrides
+	)
+	add_item_to_inventory(crafted_item)
+
+	var count_suffix: String = " x%d" % out_count if out_count > 1 else ""
+	if not quality_roll.is_empty():
+		_log(
+			"[Craft] Crafted %s%s (Crafting Lv.%d, Roll %d%% -> %s | Pow %d, Dur %d) (-%d Sta, %dt)." % [
+				String(crafted_item.get("display_name", "Item")),
+				count_suffix,
+				craft_lv,
+				int(quality_roll["roll_pct"]),
+				String(crafted_item.get("quality_name", "Normal")),
+				int(crafted_item.get("power", 0)),
+				int(crafted_item.get("max_durability", 0)),
+				sta_cost,
+				turns,
+			],
+			"craft"
+		)
+	else:
+		_log(
+			"[Craft] Crafted %s%s (-%d Sta, %dt)." % [
+				String(crafted_item.get("display_name", "Item")),
+				count_suffix,
+				sta_cost,
+				turns,
+			],
+			"craft"
+		)
+
+	var base_xp: float = float(recipe.get("base_xp", CraftingSystemScript.DEFAULT_CRAFT_XP))
+	var xp_res: Dictionary = gain_skill_xp("crafting", base_xp, "Crafting")
+	var adv: Dictionary = _advance_turns(turns, true)
+
+	return {
+		"ok": true,
+		"action": "craft",
+		"recipe_id": recipe_id,
+		"material_id": chosen_mat,
+		"quality_id": quality_id,
+		"quality_roll": quality_roll,
+		"item": crafted_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": turns,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "craft",
+	}
+
+
+func preview_cook(ingredient_ids: Array) -> Dictionary:
+	var typed_ids: Array[String] = []
+	for entry: Variant in ingredient_ids:
+		typed_ids.append(String(entry))
+	return CookingSystemScript.build_preview(
+		_registry,
+		_inventory,
+		has_nearby_station("cooking_station"),
+		_progression.get_skill_level("cooking"),
+		typed_ids
+	)
+
+
+func cook_meal(ingredient_ids: Array) -> Dictionary:
+	var typed_ids: Array[String] = []
+	for entry: Variant in ingredient_ids:
+		typed_ids.append(String(entry))
+	if not has_nearby_station("cooking_station"):
+		_log("Cannot cook: must stand adjacent to a Cooking Station.", "blocked")
+		return {"ok": false, "reason": "missing_station", "turns_spent": 0, "sfx": "bump"}
+
+	var val: Dictionary = CookingSystemScript.validate_ingredients(_registry, _inventory, typed_ids)
+	if not bool(val.get("ok", false)):
+		var reason: String = String(val.get("reason", "invalid_ingredients"))
+		if reason == "invalid_ingredient_count":
+			_log("Cooking requires 1 to 3 ingredients.", "blocked")
+		else:
+			_log("Cannot cook: missing required ingredients.", "blocked")
+		return {"ok": false, "reason": reason, "turns_spent": 0, "sfx": "bump"}
+
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot cook.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = CookingSystemScript.COOK_STAMINA_COST + int(enc["extra_stamina_cost"])
+	var turns: int = CookingSystemScript.COOK_TURNS
+
+	var counts: Dictionary = val["counts"]
+	for ing_id: String in counts.keys():
+		_inventory.remove_matching_items("ingredient", "", int(counts[ing_id]), ing_id)
+
+	consume_stamina(sta_cost)
+
+	var cook_lv: int = _progression.get_skill_level("cooking")
+	var meal_item: Dictionary = CookingSystemScript.build_meal_item(_registry, _item_factory, typed_ids, cook_lv)
+	add_item_to_inventory(meal_item)
+
+	_log(
+		"[Cook] Prepared %s (Cooking Lv.%d | +%d Hunger, +%.0f%% Pot) (-%d Sta, %dt)." % [
+			String(meal_item.get("display_name", "Meal")),
+			cook_lv,
+			int(meal_item.get("nutrition", 0)),
+			float(meal_item.get("potential_restore", 0.0)),
+			sta_cost,
+			turns,
+		],
+		"cook"
+	)
+
+	var base_xp: float = CookingSystemScript.BASE_COOK_XP + float(typed_ids.size()) * CookingSystemScript.PER_INGREDIENT_COOK_XP
+	var xp_res: Dictionary = gain_skill_xp("cooking", base_xp, "Cooking")
+	var adv: Dictionary = _advance_turns(turns, true)
+
+	return {
+		"ok": true,
+		"action": "cook",
+		"meal": meal_item,
+		"ingredients_used": typed_ids,
+		"stamina_spent": sta_cost,
+		"turns_spent": turns,
+		"xp_result": xp_res,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "cook",
+	}
+
+
+func eat_item(uid: String) -> Dictionary:
+	var item: Dictionary = _inventory.get_item_by_uid(uid)
+	if item.is_empty():
+		return {"ok": false, "reason": "not_found", "turns_spent": 0, "sfx": "bump"}
+
+	var btype: String = String(item.get("base_type_id", ""))
+	if btype != "meal" and btype != "ingredient":
+		return {"ok": false, "reason": "not_edible", "turns_spent": 0, "sfx": "bump"}
+
+	var rem: Dictionary = _inventory.remove_item(uid, 1)
+	if not bool(rem.get("ok", false)):
+		return {"ok": false, "reason": "remove_failed", "turns_spent": 0, "sfx": "bump"}
+	_sync_carry_weight()
+
+	var item_name: String = String(item.get("display_name", "Food"))
+	var nutrition: int = maxi(1, int(item.get("nutrition", 5)))
+	var hunger_before: int = int(ceil(_hunger_exact))
+	restore_hunger(float(nutrition))
+	var hunger_gained: int = int(_vitals["hunger"]) - hunger_before
+
+	var xp_results: Array[Dictionary] = []
+	var pot_results: Array[Dictionary] = []
+	var affected_attrs: Array[String] = []
+
+	if btype == "meal":
+		var xp_map: Variant = item.get("attribute_xp_map", {})
+		var pot_restore: float = clampf(
+			float(item.get("potential_restore", CookingSystemScript.MIN_POTENTIAL_RESTORE)),
+			CookingSystemScript.MIN_POTENTIAL_RESTORE,
+			CookingSystemScript.MAX_POTENTIAL_RESTORE
+		)
+		if xp_map is Dictionary:
+			for attr_id: String in (xp_map as Dictionary).keys():
+				var xp_val: float = float((xp_map as Dictionary)[attr_id])
+				if xp_val > 0.0:
+					affected_attrs.append(attr_id)
+					xp_results.append(gain_attribute_xp(attr_id, xp_val, "Meal: %s" % item_name))
+					pot_results.append(modify_attribute_potential(attr_id, pot_restore, item_name))
+
+		# Restore Potential for linked skills of affected attributes
+		var all_skills: Dictionary = _registry.get_skills()
+		for skill_id: String in all_skills.keys():
+			var sdef: Dictionary = all_skills[skill_id]
+			if String(sdef.get("parent_attribute", "")) in affected_attrs:
+				pot_results.append(modify_skill_potential(skill_id, pot_restore, item_name))
+
+		var attr_names: PackedStringArray = PackedStringArray()
+		for a: String in affected_attrs:
+			attr_names.append(a.capitalize())
+		_log(
+			"[Eat] Ate %s: Hunger +%d (%d/%d), +%0.0f%% Pot (%s)." % [
+				item_name,
+				hunger_gained,
+				int(_vitals["hunger"]),
+				int(_vitals["max_hunger"]),
+				pot_restore,
+				", ".join(attr_names),
+			],
+			"cook"
+		)
+	else:
+		var attr_id: String = String(item.get("attribute_id", ""))
+		var attr_xp: float = float(item.get("attribute_xp", 0.0)) * 0.5
+		if not attr_id.is_empty() and attr_xp > 0.0:
+			affected_attrs.append(attr_id)
+			xp_results.append(gain_attribute_xp(attr_id, attr_xp, "Snack: %s" % item_name))
+		_log(
+			"[Eat] Ate raw %s: Hunger +%d (%d/%d)." % [
+				item_name,
+				hunger_gained,
+				int(_vitals["hunger"]),
+				int(_vitals["max_hunger"]),
+			],
+			"cook"
+		)
+
+	var adv: Dictionary = _advance_turns(1, false)
+	return {
+		"ok": true,
+		"action": "eat",
+		"item_name": item_name,
+		"hunger_restored": hunger_gained,
+		"xp_results": xp_results,
+		"potential_results": pot_results,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "eat",
+	}
 
 
 func _is_adjacent_or_same(pos: Vector2i) -> bool:

@@ -9,8 +9,18 @@ Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedoc
 - `GameSession.gd` landbouw-facade (`create_seed`, `plant_seed`, `plant_seed_by_crop`, `harvest_crop_at`, `get_crop_at`, `get_crops`, `get_seed_upgrade_chance`), startzaden bij een nieuw spel, automatische gewasgroei bij beurtvoortgang/collapse en contextgevoelig oogsten met `E` (`interact()`) voor ingrediënten + Farming- en gekoppelde Endurance-XP.
 - Verbeterde zaden behouden hun kwaliteitsniveau in de inventaris en leveren bij oogst `+tier` extra opbrengst en `+tier*3` extra voedingswaarde (plus `+tier*2%` Potential-herstel) op.
 - 12 nieuwe `32×32` pixel-art akker- en groeifasetegels (`crop_wheat_0..3.png`, `crop_carrot_0..3.png`, `crop_berry_bush_0..3.png`) in `tools/generate_assets.py`, getekend in `WorldRenderer.gd` met oogstranden en kwaliteitsmarkeringen, plus `Plant [P]`-knop in `InventoryModal.gd`.
-- Gedrags- en scene-E2E-testsuite `tests/test_farming.gd` (6 tests; volledige suite 23 geslaagd, 0 gefaald) en visuele verificatie-screenshot `farming_homestead.png`.
+- Gedrags- en scene-E2E-testsuite `tests/test_farming.gd` (6 tests) en visuele verificatie-screenshot `farming_homestead.png`.
 - Tweetalige (EN/NL) schooldocumentatie bijgewerkt voor `v0.6.0`.
+
+## [v0.5.0] — Materiaal-Craften, 5 Werkstations & 3-Ingrediënten Voedingskoken
+### Toegevoegd
+- Externe JSON-receptentabel (`data/recipes.json`) met alle `15` datagedreven recepten over alle `8` materialen (`Wood`–`Mithril`), hand-craften (`5t`, `3 Sta`) en de 4 craftstations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`), geladen via `DataRegistry.gd`.
+- `CraftingSystem.gd`: headless crafting-module voor station-nabijheidscontrole (`3×3`-omgeving), materiaal-invoerresolutie (inclusief Bronze- en Steel-legeringen), kwaliteitsworpen op basis van Crafting-skill (`Normal`, `Fine`, `Superior`, `Masterwork`) en live preview-tooltips.
+- `CookingSystem.gd`: 3-ingrediënten voedingskookmodule bij een `Cooking Station` (`5t`, `2 Sta`) die `1–3` van de `7` ingrediënten combineert met Cooking-skill bonussen, Cooking + gekoppelde Learning XP en `+10%` tot `+30%` Potential-herstel.
+- `GameSession.gd` uitgebreid met craften, koken, station-nabijheid (`get_nearby_stations`, `has_nearby_station`, `set_station_at`) en maaltijden eten (`eat_item`) voor Hongerherstel, gesommeerde attribuut-XP, attribuut- & vaardigheids-Potential-herstel en `[Craft]`/`[Cook]`/`[Eat]`-logformules.
+- `CraftingModal.gd` (`C`-toets & `[C] Craft / Cook`-knop) met Crafting- en 3-Slot Cooking-tabbladen, toetsenbord- en muisbediening, materiaalkeuze en live preview-tooltips; plus `Eat [E]`-knop in `InventoryModal.gd` en 3 nieuwe retro WAV-SFX (`craft.wav`, `cook.wav`, `eat.wav`).
+- Gedrags- & E2E-testsuite `tests/test_crafting_cooking.gd` (6 nieuwe tests; volledige suite 29 geslaagd, 0 gefaald) en visuele verificatie-screenshots (`crafting_modal.png`, `cooking_modal.png`).
+- Tweetalige (EN/NL) schooldocumentatie bijgewerkt voor `v0.5.0`.
 
 ## [v0.4.0] — Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen
 ### Toegevoegd

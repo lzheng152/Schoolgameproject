@@ -18,6 +18,7 @@ var _unequip_buttons: Dictionary = {}
 var _equip_summary_label: Label = null
 var _item_list: ItemList = null
 var _equip_button: Button = null
+var _eat_button: Button = null
 var _plant_button: Button = null
 var _drop_one_button: Button = null
 var _drop_all_button: Button = null
@@ -203,6 +204,15 @@ func _build_ui() -> void:
 	btn_row.add_child(_equip_button)
 	_equip_button.owner = self
 	_equip_button.unique_name_in_owner = true
+
+	_eat_button = Button.new()
+	_eat_button.name = "EatButton"
+	_eat_button.text = "Eat [E]"
+	_eat_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_eat_button.pressed.connect(func() -> void: eat_selected())
+	btn_row.add_child(_eat_button)
+	_eat_button.owner = self
+	_eat_button.unique_name_in_owner = true
 
 	_plant_button = Button.new()
 	_plant_button.name = "PlantButton"
@@ -390,6 +400,18 @@ func equip_selected() -> Dictionary:
 	return res
 
 
+func eat_selected() -> Dictionary:
+	if _session == null or _selected_index < 0 or _selected_index >= _items_cache.size():
+		return {"ok": false, "reason": "no_selection"}
+	var item: Dictionary = _items_cache[_selected_index]
+	var res: Dictionary = _session.eat_item(String(item.get("uid", "")))
+	if bool(res.get("ok", false)):
+		_selected_slot = ""
+		refresh_from_session(_session)
+		session_changed.emit(String(res.get("sfx", "eat")))
+	return res
+
+
 func plant_selected() -> Dictionary:
 	if _session == null or _selected_index < 0 or _selected_index >= _items_cache.size():
 		return {"ok": false, "reason": "no_selection"}
@@ -436,6 +458,9 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 		return true
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var kc: Key = (event as InputEventKey).physical_keycode
+		if kc == KEY_E:
+			eat_selected()
+			return true
 		if kc == KEY_P:
 			plant_selected()
 			return true
@@ -483,6 +508,7 @@ func _update_inspector_and_buttons() -> void:
 		var eq_item: Dictionary = _session.get_equipment().get(_selected_slot, {})
 		_inspector_label.text = String(_session.format_item_tooltip(eq_item)) if not eq_item.is_empty() else "%s slot is empty." % _selected_slot.capitalize()
 		_equip_button.disabled = true
+		_eat_button.disabled = true
 		_plant_button.disabled = true
 		_drop_one_button.disabled = true
 		_drop_all_button.disabled = true
@@ -492,14 +518,17 @@ func _update_inspector_and_buttons() -> void:
 		var it: Dictionary = _items_cache[_selected_index]
 		_inspector_label.text = String(_session.format_item_tooltip(it))
 		var can_equip: bool = not String(it.get("equip_slot", "")).is_empty()
+		var can_eat: bool = String(it.get("base_type_id", "")) in ["meal", "ingredient"]
 		var is_seed: bool = String(it.get("base_type_id", "")) == "seed"
 		_equip_button.disabled = not can_equip
+		_eat_button.disabled = not can_eat
 		_plant_button.disabled = not is_seed
 		_drop_one_button.disabled = false
 		_drop_all_button.disabled = int(it.get("count", 1)) <= 1
 	else:
 		_inspector_label.text = "Backpack is empty."
 		_equip_button.disabled = true
+		_eat_button.disabled = true
 		_plant_button.disabled = true
 		_drop_one_button.disabled = true
 		_drop_all_button.disabled = true
