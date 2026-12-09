@@ -302,4 +302,12 @@ func from_dict(data: Dictionary) -> void:
 				d.erase("pos_x")
 				d.erase("pos_y")
 				d["pos"] = pos
+				for int_key: String in [
+					"quality_tier", "stage", "max_stage", "growth_turns",
+					"turns_per_stage", "total_turns_required", "planted_day", "planted_turn",
+				]:
+					if d.has(int_key):
+						d[int_key] = int(d[int_key])
+				if d.has("mature"):
+					d["mature"] = bool(d["mature"])
 				_crops[pos] = d

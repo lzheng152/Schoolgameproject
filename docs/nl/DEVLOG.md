@@ -100,3 +100,16 @@
 - **Zuivere Gevechts- & AI-modules (`CombatSystem.gd`, `EnemyAI.gd`):** Door gevechtsformules en AI-beslissingen zuiver en RNG-geïnjecteerd te houden, is elke *Elin*-formule (80% DV-limiet, asymptotische+vlakke PV met Pen, post-hit max-die crits, hoogte-modifiers en companion-hooks) deterministisch en betrouwbaar getest.
 - **Persistente Multi-Map-opslag in `GameSession`:** Door `_maps["overworld"]` en `_maps["dungeon"]` volledig bij te houden blijven gemijnde aders, verslagen vijanden, verkende tegels en geopende schatkisten behouden over trapovergangen, en keert de speler bij collapse in de dungeon veilig terug naar het startkamp in de bovenwereld.
 - **Additieve HUD-bediening voor Parallelle Merge-hygiëne:** Het dynamisch aanmaken van de Auto-Combat-knoppen en Hover-tooltip in `Main.gd` voorkomt conflicten in `Main.tscn` terwijl zowel toetsenbord (`F`/`G`) als muis (rechtsklik op vijand, hover) direct werken.
+
+---
+
+## Mijlpaal v0.9.0: Volledige JSON Opslaan/Laden Persistentie & Pauzemenu (Ticket #9)
+
+### Doelen
+- Volledige single-slot JSON opslaan/laden-persistentie opleveren (`user://savegame.json` met instelbaar testpad) die elk simulatiesysteem over zowel de bovenwereld als de ondergrondse dungeon exact bewaart en herstelt.
+- Het `Esc` Pauzemenu (`PauseMenuModal.gd`) bouwen met Resume, Save Game (`F5`), Load Game (`F9`), Controls-overlay en Return to Title Screen, plus een werkende `Continue`-knop op `TitleScreen.tscn`.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Type-veilige JSON Round-Trip Normalisatie (`SaveSystem.gd`):** De JSON-parser van Godot leest alle getallen in als `float` en kent geen native `Vector2i`. Door `Vector2i <-> [x, y]`-conversie en integer-normalisatie te centraliseren in `SaveSystem`, `CharacterProgression`, `InventoryManager` en `FarmingSystem` blijft geladen spelstatus volledig identiek aan live status, terwijl `RandomNumberGenerator.state` als string wordt opgeslagen om 64-bits precisieverlies te voorkomen.
+- **Stille Foutafhandeling met `JSON.new()`:** Door een expliciete `JSON.new().parse()`-instantie te gebruiken in plaats van `JSON.parse_string()` falen corrupte save-bestanden netjes (`ok: false, reason: "invalid_json"`) zonder engine-foutregels op stderr.
+- **Geïsoleerde Save-paden voor Tests:** Door `set_save_file_path()` op `Main` en `TitleScreen` en een optionele `path`-parameter op `GameSession` aan te bieden, blijven geautomatiseerde E2E-tests volledig gescheiden van `user://savegame.json`.

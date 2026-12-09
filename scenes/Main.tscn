@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/Main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/ui/WorldRenderer.gd" id="2_renderer"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/ui/CraftingModal.gd" id="5_crafting"]
 [ext_resource type="Script" path="res://scripts/ui/BuildModal.gd" id="6_build"]
 [ext_resource type="Script" path="res://scripts/ui/ChestModal.gd" id="7_chest"]
+[ext_resource type="Script" path="res://scripts/ui/PauseMenuModal.gd" id="8_pause"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -312,3 +313,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("7_chest")
+
+[node name="PauseMenuModal" type="Control" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_pause")

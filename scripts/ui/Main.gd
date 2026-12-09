@@ -19,6 +19,10 @@ var _hovered_tile: Vector2i = Vector2i(-1, -1)
 var _build_placement_active: bool = false
 var _build_structure_id: String = ""
 var _build_cursor_pos: Vector2i = Vector2i.ZERO
+var _save_file_path: String = GameSessionScript.DEFAULT_SAVE_PATH
+var _toast_panel: PanelContainer = null
+var _toast_label: Label = null
+var _toast_timer: Timer = null
 
 @onready var _world_renderer: Node2D = %WorldRenderer
 @onready var _camera: Camera2D = %PlayerCamera
@@ -48,6 +52,7 @@ var _build_cursor_pos: Vector2i = Vector2i.ZERO
 @onready var _crafting_modal: Control = %CraftingModal
 @onready var _build_modal: Control = %BuildModal
 @onready var _chest_modal: Control = %ChestModal
+@onready var _pause_menu_modal: Control = %PauseMenuModal
 @onready var _build_banner: PanelContainer = %BuildBanner
 @onready var _build_banner_label: Label = %BuildBannerLabel
 
@@ -78,8 +83,12 @@ func _ready() -> void:
 	_build_modal.connect("placement_mode_requested", start_build_placement)
 	_chest_modal.connect("close_requested", _close_chest_modal)
 	_chest_modal.connect("session_changed", _on_inventory_session_changed)
+	_pause_menu_modal.connect("resume_requested", close_pause_menu)
+	_pause_menu_modal.connect("save_requested", func() -> void: execute_quick_save())
+	_pause_menu_modal.connect("load_requested", func() -> void: execute_quick_load())
+	_pause_menu_modal.connect("return_to_title_requested", return_to_title_screen)
 	_setup_combat_hud_controls()
-	_hints_label.text = "WASD: Move/Attack | E: Interact | F: Auto-Combat | G: Style | I: Inv | C: Craft | B: Build | K: Char | R: Sleep"
+	_hints_label.text = "WASD: Move/Attack | E: Interact | F/G: Auto | I: Inv | C: Craft | B: Build | K: Char | R: Sleep | F5/F9: Save/Load | Esc: Pause"
 	_sync_all_views()
 
 
@@ -142,6 +151,44 @@ func _setup_combat_hud_controls() -> void:
 		_hover_tooltip_panel.add_child(margin)
 		hud_layer.add_child(_hover_tooltip_panel)
 
+		_toast_panel = PanelContainer.new()
+		_toast_panel.name = "SaveToastPanel"
+		_toast_panel.visible = false
+		_toast_panel.anchor_left = 0.5
+		_toast_panel.anchor_right = 0.5
+		_toast_panel.offset_left = -220.0
+		_toast_panel.offset_top = 56.0
+		_toast_panel.offset_right = 220.0
+		_toast_panel.offset_bottom = 90.0
+		var t_style: StyleBoxFlat = StyleBoxFlat.new()
+		t_style.bg_color = Color(0.08, 0.16, 0.12, 0.94)
+		t_style.border_color = Color(0.45, 0.82, 0.58, 0.95)
+		t_style.set_border_width_all(2)
+		t_style.set_corner_radius_all(5)
+		_toast_panel.add_theme_stylebox_override("panel", t_style)
+		var t_margin: MarginContainer = MarginContainer.new()
+		t_margin.add_theme_constant_override("margin_left", 12)
+		t_margin.add_theme_constant_override("margin_right", 12)
+		t_margin.add_theme_constant_override("margin_top", 5)
+		t_margin.add_theme_constant_override("margin_bottom", 5)
+		_toast_label = Label.new()
+		_toast_label.name = "SaveToastLabel"
+		_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_toast_label.add_theme_font_size_override("font_size", 13)
+		_toast_label.add_theme_color_override("font_color", Color(0.84, 0.98, 0.86, 1.0))
+		t_margin.add_child(_toast_label)
+		_toast_panel.add_child(t_margin)
+		hud_layer.add_child(_toast_panel)
+
+	_toast_timer = Timer.new()
+	_toast_timer.wait_time = 2.4
+	_toast_timer.one_shot = true
+	_toast_timer.timeout.connect(func() -> void:
+		if _toast_panel != null:
+			_toast_panel.visible = false
+	)
+	add_child(_toast_timer)
+
 	_auto_combat_timer = Timer.new()
 	_auto_combat_timer.wait_time = 0.25
 	_auto_combat_timer.one_shot = false
@@ -163,6 +210,114 @@ func _close_all_modals() -> void:
 	_crafting_modal.visible = false
 	_build_modal.visible = false
 	_chest_modal.visible = false
+	if _pause_menu_modal != null:
+		_pause_menu_modal.visible = false
+
+
+func set_save_file_path(path: String) -> void:
+	_save_file_path = path if not path.is_empty() else GameSessionScript.DEFAULT_SAVE_PATH
+
+
+func get_save_file_path() -> String:
+	return _save_file_path
+
+
+func open_pause_menu(status_text: String = "") -> void:
+	_play_sfx("ui_click")
+	cancel_build_placement()
+	_close_all_modals()
+	if _auto_combat_timer != null:
+		_auto_combat_timer.stop()
+	_pause_menu_modal.visible = true
+	_pause_menu_modal.call("refresh_state", GameSessionScript.has_save_file(_save_file_path), status_text)
+
+
+func close_pause_menu() -> void:
+	if _pause_menu_modal != null and _pause_menu_modal.visible:
+		_play_sfx("ui_click")
+		_pause_menu_modal.call("close_controls")
+		_pause_menu_modal.visible = false
+		if _auto_combat_timer != null and _session != null and bool(_session.get_auto_combat_state().get("enabled", false)):
+			_auto_combat_timer.start()
+
+
+func toggle_pause_menu() -> void:
+	if _pause_menu_modal != null and _pause_menu_modal.visible:
+		close_pause_menu()
+	else:
+		open_pause_menu()
+
+
+func return_to_title_screen() -> void:
+	_play_sfx("ui_click")
+	if _auto_combat_timer != null:
+		_auto_combat_timer.stop()
+	get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+
+
+func execute_quick_save() -> Dictionary:
+	if _session == null:
+		return {"ok": false, "reason": "no_session"}
+	var res: Dictionary = _session.save_to_file(_save_file_path)
+	_play_sfx(String(res.get("sfx", "save")))
+	var ok: bool = bool(res.get("ok", false))
+	var msg: String = "Game Saved! (Day %d, Turn %d/%d)" % [
+		int(res.get("day", 1)),
+		int(res.get("turn_in_day", 0)),
+		GameSessionScript.TURNS_PER_DAY,
+	] if ok else "Save Failed: %s" % String(res.get("reason", "error"))
+	_show_toast(msg, not ok)
+	if _pause_menu_modal != null and _pause_menu_modal.visible:
+		_pause_menu_modal.call("refresh_state", GameSessionScript.has_save_file(_save_file_path), msg)
+	_sync_all_views()
+	return res
+
+
+func execute_quick_load() -> Dictionary:
+	if _session == null:
+		return {"ok": false, "reason": "no_session"}
+	var res: Dictionary = _session.load_from_file(_save_file_path)
+	_play_sfx(String(res.get("sfx", "save")))
+	var ok: bool = bool(res.get("ok", false))
+	if not ok:
+		var err_msg: String = "No save file found." if String(res.get("reason", "")) == "file_not_found" else "Load Failed: %s" % String(res.get("reason", "error"))
+		_show_toast(err_msg, true)
+		if _pause_menu_modal != null and _pause_menu_modal.visible:
+			_pause_menu_modal.call("set_status_message", err_msg, true)
+		return res
+
+	cancel_build_placement()
+	_close_all_modals()
+	if _auto_combat_timer != null:
+		if bool(_session.get_auto_combat_state().get("enabled", false)):
+			_auto_combat_timer.start()
+		else:
+			_auto_combat_timer.stop()
+	var app_state: Node = get_node_or_null("/root/AppState")
+	if app_state != null:
+		app_state.set("active_session", _session)
+	_world_renderer.call("bind_session", _session)
+	var msg: String = "Game Loaded! (Day %d, Turn %d/%d)" % [
+		int(res.get("day", 1)),
+		int(res.get("turn_in_day", 0)),
+		GameSessionScript.TURNS_PER_DAY,
+	]
+	_show_toast(msg, false)
+	_sync_all_views()
+	return res
+
+
+func _show_toast(msg: String, is_error: bool = false) -> void:
+	if _toast_panel == null or _toast_label == null:
+		return
+	_toast_label.text = msg
+	_toast_label.add_theme_color_override(
+		"font_color",
+		Color(1.0, 0.65, 0.58, 1.0) if is_error else Color(0.84, 0.98, 0.86, 1.0)
+	)
+	_toast_panel.visible = true
+	if _toast_timer != null:
+		_toast_timer.start()
 
 
 func toggle_character_sheet() -> void:
@@ -326,6 +481,42 @@ func _on_crafting_session_changed(sfx_name: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _session == null:
 		return
+	if event.is_action_pressed("quick_save") or (event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and ((event as InputEventKey).keycode == KEY_F5 or (event as InputEventKey).physical_keycode == KEY_F5)):
+		execute_quick_save()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("quick_load") or (event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and ((event as InputEventKey).keycode == KEY_F9 or (event as InputEventKey).physical_keycode == KEY_F9)):
+		execute_quick_load()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		if _pause_menu_modal != null and _pause_menu_modal.visible:
+			if bool(_pause_menu_modal.call("is_controls_open")):
+				_play_sfx("ui_click")
+				_pause_menu_modal.call("close_controls")
+			else:
+				close_pause_menu()
+		elif _build_placement_active:
+			_play_sfx("ui_click")
+			cancel_build_placement()
+		elif _chest_modal.visible:
+			_close_chest_modal()
+		elif _build_modal.visible:
+			_close_build_menu()
+		elif _crafting_modal.visible:
+			_close_crafting()
+		elif _inventory_modal.visible:
+			_close_inventory()
+		elif _character_sheet_modal.visible:
+			_close_character_sheet()
+		else:
+			open_pause_menu()
+		get_viewport().set_input_as_handled()
+		return
+	if _pause_menu_modal != null and _pause_menu_modal.visible:
+		if bool(_pause_menu_modal.call("handle_modal_key_event", event)):
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("toggle_build_menu"):
 		toggle_build_menu()
 		get_viewport().set_input_as_handled()
@@ -340,25 +531,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("toggle_character_sheet"):
 		toggle_character_sheet()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("ui_cancel"):
-		if _build_placement_active:
-			_play_sfx("ui_click")
-			cancel_build_placement()
-		elif _chest_modal.visible:
-			_close_chest_modal()
-		elif _build_modal.visible:
-			_close_build_menu()
-		elif _crafting_modal.visible:
-			_close_crafting()
-		elif _inventory_modal.visible:
-			_close_inventory()
-		elif _character_sheet_modal.visible:
-			_close_character_sheet()
-		else:
-			_play_sfx("ui_click")
-			get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 		get_viewport().set_input_as_handled()
 		return
 	if _chest_modal.visible:

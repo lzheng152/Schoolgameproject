@@ -25,6 +25,7 @@ const SFX_PATHS: Dictionary = {
 	"withstand": "res://assets/audio/withstand.wav",
 	"build": "res://assets/audio/build.wav",
 	"door": "res://assets/audio/door.wav",
+	"save": "res://assets/audio/save.wav",
 }
 
 var _streams: Dictionary = {}

@@ -848,6 +848,11 @@ def generate_all() -> None:
             synth_tone(0.07, 180.0, 260.0, "triangle", 0.20)
             + synth_tone(0.05, 260.0, 210.0, "sine", 0.16)
         ),
+        "save.wav": (
+            synth_tone(0.06, 523.25, 659.25, "triangle", 0.20)
+            + synth_tone(0.07, 659.25, 783.99, "triangle", 0.22)
+            + synth_tone(0.11, 783.99, 1046.50, "sine", 0.20)
+        ),
     }
     for name, samples in sfx.items():
         write_wav(AUDIO_DIR / name, samples)

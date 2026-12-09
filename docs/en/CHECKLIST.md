@@ -69,6 +69,12 @@
 - [x] Auto-Combat (`F` / right-click enemy / HUD) with selectable style, damage mitigation, and Stamina Withstand (`1 HP` survival)
 - [x] Clean `v2.0+` companion hooks, floating popups, combat SFX, loot drops, live Formula Log, and headless tests passing (`tests/test_dungeon_combat.gd`)
 
-## Upcoming Milestones (v0.9.0 – v1.0.0)
-- [ ] Ticket #9: Underground Cavern Dungeon (`20×20`) & Transitions (`v0.9.0`)
-- [ ] Ticket #10: Single-Slot JSON Save/Load, Full E2E & Polish (`v1.0.0`)
+## Milestone v0.9.0: Full JSON Save/Load Persistence & Pause Menu (Ticket #9)
+
+- [x] Single-slot JSON persistence (`SaveSystem.gd`, `user://savegame.json` + configurable test path) serializes and restores the entire `GameSession` across both overworld and dungeon maps
+- [x] Exact round-trip fidelity verified for world seed, RNG state, map tile edits & depleted nodes, placed buildables & door states, Storage Chest inventories, growing crops & quality-tiered seeds, Homestead Goat milk cooldown, player position/map/vitals/collapse/attributes/skills/potential/inventory/equipment, active enemies/AI/statuses, auto-combat state, and Action Log
+- [x] Quick-Save (`F5`), Quick-Load (`F9`), `Esc` Pause Menu (`Resume`, `Save Game`, `Load Game`, `Controls`, `Return to Title Screen` with keyboard + mouse), and Title Screen `Continue` button operate cleanly with visual feedback and `save.wav` SFX
+- [x] Headless round-trip and real-scene E2E tests pass (`tests/test_save_load.gd`; 44 passed, 0 failed); EN & NL docs updated for `v0.9.0`
+
+## Upcoming Milestones (v1.0.0)
+- [ ] Ticket #10: Final Integration, Full E2E Playthrough, Visual Audit & v1.0.0 Release Polish
