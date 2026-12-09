@@ -158,13 +158,17 @@ func test_03_placed_stations_unlock_proximity_checks(_tree: SceneTree) -> String
 			return "Station '%s' should satisfy proximity check immediately after placement" % sid
 
 	var nearby: Array[String] = session.get_nearby_stations()
-	if nearby.size() != 5:
-		return "Expected 5 nearby stations, got %d (%s)" % [nearby.size(), str(nearby)]
+	for entry: Dictionary in stations:
+		var sid: String = String(entry["id"])
+		if not (sid in nearby):
+			return "Expected nearby stations to include '%s', got: %s" % [sid, str(nearby)]
 
-	# Move player far away -> stations should no longer be nearby
+	# Move player far away -> placed stations should no longer be nearby
 	session.set_player_pos_for_test(Vector2i(1, 1))
-	if bool(session.has_nearby_station("workbench")) or not session.get_nearby_stations().is_empty():
-		return "Stations should not satisfy proximity check when player is far away"
+	for entry: Dictionary in stations:
+		var sid: String = String(entry["id"])
+		if bool(session.has_nearby_station(sid)):
+			return "Station '%s' should not satisfy proximity check when player is far away" % sid
 
 	return "OK"
 

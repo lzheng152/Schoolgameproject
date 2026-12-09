@@ -31,12 +31,14 @@ var _build_cursor_pos: Vector2i = Vector2i.ZERO
 @onready var _hints_label: Label = %HintsLabel
 @onready var _action_log_text: RichTextLabel = %ActionLogText
 @onready var _inventory_button: Button = %InventoryButton
+@onready var _crafting_button: Button = %CraftingButton
 @onready var _character_button: Button = %CharacterButton
 @onready var _build_button: Button = %BuildButton
 @onready var _interact_button: Button = %InteractButton
 @onready var _sleep_button: Button = %SleepButton
 @onready var _character_sheet_modal: Control = %CharacterSheetModal
 @onready var _inventory_modal: Control = %InventoryModal
+@onready var _crafting_modal: Control = %CraftingModal
 @onready var _build_modal: Control = %BuildModal
 @onready var _chest_modal: Control = %ChestModal
 @onready var _build_banner: PanelContainer = %BuildBanner
@@ -55,6 +57,7 @@ func _ready() -> void:
 
 	_world_renderer.call("bind_session", _session)
 	_inventory_button.pressed.connect(toggle_inventory)
+	_crafting_button.pressed.connect(toggle_crafting)
 	_character_button.pressed.connect(toggle_character_sheet)
 	_build_button.pressed.connect(toggle_build_menu)
 	_interact_button.pressed.connect(func() -> void: execute_interact())
@@ -62,11 +65,13 @@ func _ready() -> void:
 	_character_sheet_modal.connect("close_requested", _close_character_sheet)
 	_inventory_modal.connect("close_requested", _close_inventory)
 	_inventory_modal.connect("session_changed", _on_inventory_session_changed)
+	_crafting_modal.connect("close_requested", _close_crafting)
+	_crafting_modal.connect("session_changed", _on_crafting_session_changed)
 	_build_modal.connect("close_requested", _close_build_menu)
 	_build_modal.connect("placement_mode_requested", start_build_placement)
 	_chest_modal.connect("close_requested", _close_chest_modal)
 	_chest_modal.connect("session_changed", _on_inventory_session_changed)
-	_hints_label.text = "WASD/Arrows: Move & Gather  |  E: Interact  |  Space: Wait  |  I: Inv  |  K: Char  |  B: Build  |  R: Sleep"
+	_hints_label.text = "WASD/Arrows: Move & Gather  |  E: Interact  |  I: Inv  |  C: Craft  |  B: Build  |  K: Char  |  R: Sleep"
 	_sync_all_views()
 
 
@@ -81,6 +86,7 @@ func refresh_ui() -> void:
 func _close_all_modals() -> void:
 	_character_sheet_modal.visible = false
 	_inventory_modal.visible = false
+	_crafting_modal.visible = false
 	_build_modal.visible = false
 	_chest_modal.visible = false
 
@@ -221,6 +227,28 @@ func _on_inventory_session_changed(sfx_name: String) -> void:
 	_sync_all_views()
 
 
+func toggle_crafting() -> void:
+	_play_sfx("ui_click")
+	if _character_sheet_modal.visible:
+		_character_sheet_modal.visible = false
+	if _inventory_modal.visible:
+		_inventory_modal.visible = false
+	_crafting_modal.visible = not _crafting_modal.visible
+	if _crafting_modal.visible:
+		_crafting_modal.call("refresh_from_session", _session)
+
+
+func _close_crafting() -> void:
+	if _crafting_modal.visible:
+		_play_sfx("ui_click")
+		_crafting_modal.visible = false
+
+
+func _on_crafting_session_changed(sfx_name: String) -> void:
+	_play_sfx(sfx_name)
+	_sync_all_views()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _session == null:
 		return
@@ -230,6 +258,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("toggle_inventory"):
 		toggle_inventory()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("toggle_crafting"):
+		toggle_crafting()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("toggle_character_sheet"):
@@ -244,6 +276,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_chest_modal()
 		elif _build_modal.visible:
 			_close_build_menu()
+		elif _crafting_modal.visible:
+			_close_crafting()
 		elif _inventory_modal.visible:
 			_close_inventory()
 		elif _character_sheet_modal.visible:
@@ -259,6 +293,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _build_modal.visible:
 		if bool(_build_modal.call("handle_modal_key_event", event)):
+			get_viewport().set_input_as_handled()
+		return
+	if _crafting_modal.visible:
+		if bool(_crafting_modal.call("handle_modal_key_event", event)):
 			get_viewport().set_input_as_handled()
 		return
 	if _inventory_modal.visible:
@@ -370,6 +408,8 @@ func _sync_all_views() -> void:
 		_character_sheet_modal.call("refresh_from_session", _session)
 	if _inventory_modal != null and _inventory_modal.visible:
 		_inventory_modal.call("refresh_from_session", _session)
+	if _crafting_modal != null and _crafting_modal.visible:
+		_crafting_modal.call("refresh_from_session", _session)
 	if _build_modal != null and _build_modal.visible:
 		_build_modal.call("refresh_from_session", _session)
 	if _chest_modal != null and _chest_modal.visible:
@@ -451,6 +491,10 @@ func _update_hud() -> void:
 				color_hex = "#d6b4fc"
 			"gather":
 				color_hex = "#a4f08c"
+			"craft":
+				color_hex = "#f5c26b"
+			"cook":
+				color_hex = "#ffb38a"
 			"farming":
 				color_hex = "#c6f578"
 			"xp":

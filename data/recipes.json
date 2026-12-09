@@ -1,0 +1,288 @@
+{
+  "recipes": [
+    {
+      "id": "hand_axe",
+      "display_name": "Survival Axe",
+      "station": "hand",
+      "output_type_id": "axe",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 14.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2 }
+      ],
+      "description": "Hand-carved wooden axe craftable anywhere for emergency woodcutting."
+    },
+    {
+      "id": "hand_pickaxe",
+      "display_name": "Survival Pickaxe",
+      "station": "hand",
+      "output_type_id": "pickaxe",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 14.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2 }
+      ],
+      "description": "Hand-carved wooden pickaxe craftable anywhere for breaking stone."
+    },
+    {
+      "id": "hand_fishing_rod",
+      "display_name": "Simple Fishing Rod",
+      "station": "hand",
+      "output_type_id": "fishing_rod",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 14.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2 }
+      ],
+      "description": "Flexible wooden rod tied by hand for catching freshwater fish."
+    },
+    {
+      "id": "sawmill_planks",
+      "display_name": "Wood Planks",
+      "station": "sawmill",
+      "output_type_id": "ingot",
+      "output_count": 2,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": false,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 12.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 }
+      ],
+      "description": "Saw raw timber logs into refined wooden planks for crafting and building."
+    },
+    {
+      "id": "sawmill_spear",
+      "display_name": "Crafted Spear",
+      "station": "sawmill",
+      "output_type_id": "spear",
+      "output_count": 1,
+      "allowed_materials": ["wood", "stone", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "wood",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 18.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "material_inputs": {
+        "wood": [
+          { "base_type_id": "ingot", "material_id": "wood", "count": 3 }
+        ],
+        "stone": [
+          { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+          { "base_type_id": "ore", "material_id": "stone", "count": 1 }
+        ]
+      },
+      "description": "Long-reach thrusting spear tipped with your chosen material."
+    },
+    {
+      "id": "workbench_stone_pickaxe",
+      "display_name": "Stone Pickaxe",
+      "station": "workbench",
+      "output_type_id": "pickaxe",
+      "output_count": 1,
+      "allowed_materials": ["stone"],
+      "default_material": "stone",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 16.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 },
+        { "base_type_id": "ore", "material_id": "stone", "count": 2 }
+      ],
+      "description": "Sturdy stone pickaxe capable of mining Copper veins (Hardness 2)."
+    },
+    {
+      "id": "workbench_ring",
+      "display_name": "Crafted Ring",
+      "station": "workbench",
+      "output_type_id": "ring",
+      "output_count": 1,
+      "allowed_materials": ["wood", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 20.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "description": "Fine accessory band boosting Evasion (DV) and Armor Penetration (Pen)."
+    },
+    {
+      "id": "workbench_amulet",
+      "display_name": "Crafted Amulet",
+      "station": "workbench",
+      "output_type_id": "amulet",
+      "output_count": 1,
+      "allowed_materials": ["wood", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 22.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
+      ],
+      "description": "Protective talisman boosting DV and Protection Value (PV)."
+    },
+    {
+      "id": "furnace_smelt_ingot",
+      "display_name": "Smelt Metal Ingot",
+      "station": "furnace",
+      "output_type_id": "ingot",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": false,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 16.0,
+      "inputs": [
+        { "base_type_id": "ore", "material_id": "$selected", "count": 2 }
+      ],
+      "material_inputs": {
+        "bronze": [
+          { "base_type_id": "ore", "material_id": "copper", "count": 2 },
+          { "base_type_id": "ore", "material_id": "stone", "count": 1 }
+        ],
+        "steel": [
+          { "base_type_id": "ore", "material_id": "iron", "count": 2 },
+          { "base_type_id": "log", "material_id": "wood", "count": 1 }
+        ]
+      },
+      "description": "Smelt raw ore into metal ingots, or alloy Bronze and Steel bars."
+    },
+    {
+      "id": "anvil_axe",
+      "display_name": "Forged Axe",
+      "station": "anvil",
+      "output_type_id": "axe",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 22.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
+      ],
+      "description": "Heavy metal axe forged on an Anvil for durable woodcutting and melee."
+    },
+    {
+      "id": "anvil_pickaxe",
+      "display_name": "Forged Pickaxe",
+      "station": "anvil",
+      "output_type_id": "pickaxe",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 22.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
+      ],
+      "description": "High-hardness metal pickaxe forged to mine deeper ore veins."
+    },
+    {
+      "id": "anvil_sword",
+      "display_name": "Forged Sword",
+      "station": "anvil",
+      "output_type_id": "sword",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 24.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
+      ],
+      "description": "Balanced melee blade whose dice and power scale with material and quality."
+    },
+    {
+      "id": "anvil_dagger",
+      "display_name": "Forged Dagger",
+      "station": "anvil",
+      "output_type_id": "dagger",
+      "output_count": 1,
+      "allowed_materials": ["stone", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 20.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "material_inputs": {
+        "stone": [
+          { "base_type_id": "ore", "material_id": "stone", "count": 2 }
+        ]
+      },
+      "description": "Lightweight armor-piercing blade with bonus Evasion (DV)."
+    },
+    {
+      "id": "anvil_armor",
+      "display_name": "Forged Cuirass",
+      "station": "anvil",
+      "output_type_id": "armor",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 28.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 3 }
+      ],
+      "description": "Heavy torso plate providing strong Protection Value (PV)."
+    },
+    {
+      "id": "anvil_helm",
+      "display_name": "Forged Helm",
+      "station": "anvil",
+      "output_type_id": "helm",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 24.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
+      ],
+      "description": "Reinforced headgear balancing Evasion (DV) and Protection Value (PV)."
+    }
+  ]
+}

@@ -20,8 +20,18 @@ All notable changes to this project are documented here by milestone version.
 - `GameSession.gd` farming facade (`create_seed`, `plant_seed`, `plant_seed_by_crop`, `harvest_crop_at`, `get_crop_at`, `get_crops`, `get_seed_upgrade_chance`), starter seeds in new games, automatic crop growth on turn advancement/collapse, and context-sensitive `E` (`interact()`) harvesting of mature crops granting ingredients + Farming & linked Endurance XP.
 - Improved-quality seeds persist their quality tier in inventory and grant `+tier` bonus harvest yield and `+tier*3` ingredient nutrition (plus `+tier*2%` Potential restore) when grown and harvested.
 - 12 new `32×32` pixel-art tilled-soil & crop growth-stage tiles (`crop_wheat_0..3.png`, `crop_carrot_0..3.png`, `crop_berry_bush_0..3.png`) in `tools/generate_assets.py`, rendered in `WorldRenderer.gd` with maturity border and quality badge cues, plus `Plant [P]` support in `InventoryModal.gd`.
-- Behavioral & scene E2E test suite `tests/test_farming.gd` (6 tests; full suite 23 passed, 0 failed) and visual verification screenshot `farming_homestead.png`.
+- Behavioral & scene E2E test suite `tests/test_farming.gd` (6 tests) and visual verification screenshot `farming_homestead.png`.
 - Updated bilingual (EN/NL) school documentation for `v0.6.0`.
+
+## [v0.5.0] — Material Crafting, 5 Stations & 3-Ingredient Nutrition Cooking
+### Added
+- External JSON recipe table (`data/recipes.json`) containing all `15` data-driven recipes spanning all `8` materials (`Wood`–`Mithril`), hand-crafting (`5t`, `3 Sta`), and the 4 crafting stations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`), loaded via `DataRegistry.gd`.
+- `CraftingSystem.gd`: pure headless crafting module validating station adjacency (`3×3` neighborhood), material input resolution (including Bronze and Steel alloys), Crafting-skill quality tier rolling (`Normal`, `Fine`, `Superior`, `Masterwork`), and live UI preview tooltips.
+- `CookingSystem.gd`: 3-ingredient nutrition cooking module at a `Cooking Station` (`5t`, `2 Sta`) combining `1–3` of the `7` ingredients with Cooking-skill scaling, Cooking + linked Learning XP, and `+10%` to `+30%` Potential restoration.
+- `GameSession.gd` crafting, cooking, station proximity (`get_nearby_stations`, `has_nearby_station`, `set_station_at`), and meal consumption (`eat_item`) restoring Hunger, granting summed ingredient attribute XP, restoring attribute & linked-skill Potential, and logging `[Craft]`, `[Cook]`, and `[Eat]` formulas.
+- `CraftingModal.gd` (`C` key & `[C] Craft / Cook` HUD button) with Crafting and 3-Slot Cooking tabs, keyboard and mouse controls, material selector, and live preview tooltips; plus `Eat [E]` button in `InventoryModal.gd` and 3 new retro WAV SFX (`craft.wav`, `cook.wav`, `eat.wav`).
+- Behavioral & E2E test suite `tests/test_crafting_cooking.gd` (6 new tests; full suite 29 passed, 0 failed) and visual verification captures (`crafting_modal.png`, `cooking_modal.png`).
+- Updated bilingual (EN/NL) school documentation for `v0.5.0`.
 
 ## [v0.4.0] — Inventory, Equipment Slots, Modular Item Factory & Resource Gathering
 ### Added

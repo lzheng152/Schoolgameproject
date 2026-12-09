@@ -49,6 +49,20 @@
 
 ---
 
+## Mijlpaal v0.5.0: Materiaal-Craften, 5 Werkstations & 3-Ingrediënten Voedingskoken (Ticket #5)
+
+### Doelen
+- Alle 15 datagedreven materiaalrecepten leveren voor hand-craften en de 4 craftstations (`Workbench`, `Sawmill`, `Furnace`, `Anvil`) met kwaliteitsworpen op basis van Crafting-skill (`Normal`–`Masterwork`).
+- 3-ingrediënten voedingskoken leveren bij een `Cooking Station` (`5` beurten, `2` stamina) en maaltijden eten met herstel van Honger, gesommeerde attribuut-XP en `+10%`–`+30%` attribuut- & vaardigheids-Potential.
+- De Crafting & Cooking modal (`C`) bouwen met volledige toetsenbord- en muisondersteuning, live preview-tooltips, `Eat [E]` in de Inventaris en retro WAV-SFX.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Toekomstbestendige Station-detectie (`get_nearby_stations`):** Door binnen de `3×3`-omgeving te controleren op `station_id`, `building_id`, `tile_id` en aangrenzende entiteiten werkt Ticket #5 direct samen met geplaatste gebouwen uit Ticket #7 zonder strakke koppeling.
+- **Robuuste Facade-API voor Arrays:** Door `Array` te accepteren op `GameSession.cook_meal()` / `preview_cook()` en intern te normaliseren naar `Array[String]` ontstaan er geen GDScript-typefouten bij aanroepers met array-literals.
+- **Visuele Verificatie:** `crafting_modal.png` en `cooking_modal.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe typografie, station-status, kwaliteitskansen en 3-slot kookpreview.
+
+---
+
 ## Mijlpaal v0.6.0: Landbouw & Verbeterde Zaadveredeling (Ticket #6)
 
 ### Doelen
