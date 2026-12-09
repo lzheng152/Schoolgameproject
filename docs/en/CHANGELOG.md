@@ -9,7 +9,17 @@ All notable changes to this project are documented here by milestone version.
 - `CombatSystem.gd`: full solo *Elin* combat pipeline implementing tabletop dice damage (`XdY+Z`), To-Hit vs. DV (`80%` dodge cap), PV asymptotic + flat mitigation partially bypassed by weapon `Pen`, post-hit Critical Hits (maximum weapon die roll, `Perception` scaling, `+25%` vs. Dazed, `100%` vs. Asleep), tile elevation Height Adjustment (`Higher Ground` / `Lower Ground` Hit & DV modifiers), Auto-Combat incoming mitigation, and clean `v2.0+` companion extension hooks (`pre_target_selection`, `pre_hit_redirect`, `post_mitigation_absorb`).
 - Auto-Combat (`F` hotkey, right-click enemy, or HUD button) with selectable strategy (`Balanced`, `Aggressive`, `Defensive` via `G` / HUD button) and **Stamina Withstand** (survive lethal blows at `1 HP` by spending `15` Stamina).
 - Hover tooltips displaying `(Higher Ground)` / `(Lower Ground)` and enemy stats, floating damage/crit/dodge/withstand/loot popups, enemy HP bars in `WorldRenderer.gd`, live `[Combat]` Formula Log entries, 6 dungeon tiles, 3 enemy sprites, and 7 combat/dungeon retro WAV SFX.
-- Comprehensive TDD test suite `tests/test_dungeon_combat.gd` (6 behavioral + real-scene E2E tests; 23 passed, 0 failed) and updated bilingual (EN/NL) documentation.
+- Comprehensive TDD test suite `tests/test_dungeon_combat.gd` (6 behavioral + real-scene E2E tests) and updated bilingual (EN/NL) documentation.
+
+## [v0.6.0] — Farming & Improved Seed Breeding
+### Added
+- External JSON crop table (`data/crops.json`) loaded by `DataRegistry.gd` defining all 3 farmable crops (`Wheat`, `Carrot`, `Berry Bush`) with 4 visual growth stages (`Planted` → `Sprout` → `Growing` → `Mature`), turn/day growth cadence (`1`/`2`/`3` days), base harvest yields, valid fertile soil tiles, and Farming-skill-scaled seed quality breeding parameters.
+- Dedicated `FarmingSystem.gd` simulation module with JSON-serializable plot state (`to_dict`/`from_dict`), quality-tiered seed creation (`Normal` → `Fine` → `Superior` → `Masterwork` stored in distinct inventory stacks), turn-based growth progression, and harvest breeding rolls (`base_upgrade_chance + (Farming Lv - 1) * 5%`, capped at `85%`).
+- `GameSession.gd` farming facade (`create_seed`, `plant_seed`, `plant_seed_by_crop`, `harvest_crop_at`, `get_crop_at`, `get_crops`, `get_seed_upgrade_chance`), starter seeds in new games, automatic crop growth on turn advancement/collapse, and context-sensitive `E` (`interact()`) harvesting of mature crops granting ingredients + Farming & linked Endurance XP.
+- Improved-quality seeds persist their quality tier in inventory and grant `+tier` bonus harvest yield and `+tier*3` ingredient nutrition (plus `+tier*2%` Potential restore) when grown and harvested.
+- 12 new `32×32` pixel-art tilled-soil & crop growth-stage tiles (`crop_wheat_0..3.png`, `crop_carrot_0..3.png`, `crop_berry_bush_0..3.png`) in `tools/generate_assets.py`, rendered in `WorldRenderer.gd` with maturity border and quality badge cues, plus `Plant [P]` support in `InventoryModal.gd`.
+- Behavioral & scene E2E test suite `tests/test_farming.gd` (6 tests; full suite 23 passed, 0 failed) and visual verification screenshot `farming_homestead.png`.
+- Updated bilingual (EN/NL) school documentation for `v0.6.0`.
 
 ## [v0.4.0] — Inventory, Equipment Slots, Modular Item Factory & Resource Gathering
 ### Added

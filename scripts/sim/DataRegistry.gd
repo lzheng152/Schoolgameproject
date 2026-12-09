@@ -13,6 +13,7 @@ const DATA_FILES: Dictionary = {
 	"qualities": "res://data/qualities.json",
 	"ingredients": "res://data/ingredients.json",
 	"enemies": "res://data/enemies.json",
+	"crops": "res://data/crops.json",
 }
 
 var _biomes: Dictionary = {}
@@ -24,6 +25,7 @@ var _item_types: Dictionary = {}
 var _qualities: Dictionary = {}
 var _ingredients: Dictionary = {}
 var _enemies: Dictionary = {}
+var _crops: Dictionary = {}
 var _loaded: bool = false
 
 
@@ -37,6 +39,7 @@ func load_all() -> bool:
 	_qualities = _load_indexed_table(DATA_FILES["qualities"], "qualities")
 	_ingredients = _load_indexed_table(DATA_FILES["ingredients"], "ingredients")
 	_enemies = _load_indexed_table(DATA_FILES["enemies"], "enemies")
+	_crops = _load_indexed_table(DATA_FILES["crops"], "crops")
 	_loaded = (
 		not _biomes.is_empty()
 		and not _tiles.is_empty()
@@ -47,6 +50,7 @@ func load_all() -> bool:
 		and not _qualities.is_empty()
 		and not _ingredients.is_empty()
 		and not _enemies.is_empty()
+		and not _crops.is_empty()
 	)
 	return _loaded
 
@@ -122,6 +126,14 @@ func get_enemies() -> Dictionary:
 
 func get_enemy(enemy_id: String) -> Dictionary:
 	return _enemies.get(enemy_id, {}).duplicate(true)
+
+
+func get_crops() -> Dictionary:
+	return _crops.duplicate(true)
+
+
+func get_crop(crop_id: String) -> Dictionary:
+	return _crops.get(crop_id, {}).duplicate(true)
 
 
 func _load_indexed_table(path: String, root_key: String) -> Dictionary:

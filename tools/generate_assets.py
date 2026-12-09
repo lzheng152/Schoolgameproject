@@ -455,6 +455,97 @@ def gen_cave_golem() -> List[List[Color]]:
     return c
 
 
+def _gen_tilled_soil_base(salt: int) -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Tilled garden bed inset with furrowed dark soil rows
+    fill_rect(c, 2, 2, 28, 28, (96, 64, 40, 255))
+    fill_rect(c, 3, 3, 26, 26, (112, 76, 48, 255))
+    for fy in (7, 13, 19, 25):
+        fill_rect(c, 4, fy, 24, 2, (80, 52, 32, 255))
+        fill_rect(c, 4, fy - 1, 24, 1, (128, 88, 56, 255))
+    for y in range(4, 28):
+        for x in range(4, 28):
+            h = deterministic_hash(x, y, salt)
+            if (h % 100) < 12:
+                c[y][x] = (92, 62, 38, 255)
+    return c
+
+
+def gen_crop_wheat(stage: int) -> List[List[Color]]:
+    c = _gen_tilled_soil_base(701 + stage)
+    if stage == 0:
+        # Planted wheat seeds in furrows
+        for sx, sy in [(8, 8), (15, 8), (22, 8), (10, 14), (18, 14), (8, 20), (16, 20), (23, 20)]:
+            fill_rect(c, sx, sy, 2, 2, (214, 188, 112, 255))
+    elif stage == 1:
+        # Small bright green sprouts
+        for sx, sy in [(8, 10), (15, 9), (22, 10), (10, 18), (18, 17), (23, 19), (12, 24), (20, 24)]:
+            fill_rect(c, sx, sy - 3, 2, 4, (98, 182, 74, 255))
+            set_px(c, sx - 1, sy - 2, (124, 206, 92, 255))
+    elif stage == 2:
+        # Tall green-gold stalks
+        for sx in (7, 12, 17, 22):
+            for base_y in (15, 25):
+                fill_rect(c, sx, base_y - 8, 2, 8, (112, 176, 68, 255))
+                fill_rect(c, sx, base_y - 10, 2, 3, (196, 192, 84, 255))
+    else:
+        # Mature golden wheat sheaves
+        for sx in (6, 11, 16, 21, 25):
+            for base_y in (16, 26):
+                fill_rect(c, sx, base_y - 9, 2, 9, (198, 164, 58, 255))
+                fill_rect(c, sx - 1, base_y - 12, 3, 4, (242, 208, 86, 255))
+                set_px(c, sx, base_y - 13, (255, 232, 132, 255))
+    return c
+
+
+def gen_crop_carrot(stage: int) -> List[List[Color]]:
+    c = _gen_tilled_soil_base(721 + stage)
+    if stage == 0:
+        for sx, sy in [(9, 8), (16, 8), (22, 8), (11, 14), (19, 14), (9, 20), (17, 20), (23, 20)]:
+            fill_rect(c, sx, sy, 2, 2, (176, 132, 88, 255))
+    elif stage == 1:
+        for sx, sy in [(9, 11), (18, 11), (12, 19), (21, 19), (15, 25)]:
+            fill_rect(c, sx, sy - 3, 2, 3, (74, 168, 66, 255))
+            set_px(c, sx - 1, sy - 4, (104, 198, 88, 255))
+            set_px(c, sx + 2, sy - 4, (104, 198, 88, 255))
+    elif stage == 2:
+        for sx, sy in [(8, 12), (18, 12), (11, 22), (21, 22)]:
+            fill_rect(c, sx - 1, sy - 6, 4, 5, (64, 162, 62, 255))
+            fill_rect(c, sx, sy - 8, 2, 3, (98, 198, 84, 255))
+            fill_rect(c, sx, sy - 1, 2, 2, (214, 116, 42, 255))
+    else:
+        # Mature carrots with bright orange crowns peeking from soil + lush leafy tops
+        for sx, sy in [(8, 13), (19, 13), (10, 23), (20, 23)]:
+            fill_rect(c, sx - 1, sy - 3, 4, 4, (238, 122, 36, 255))
+            fill_rect(c, sx, sy - 2, 2, 2, (252, 156, 62, 255))
+            fill_rect(c, sx - 2, sy - 8, 6, 5, (58, 158, 58, 255))
+            fill_rect(c, sx - 1, sy - 10, 4, 3, (96, 196, 84, 255))
+    return c
+
+
+def gen_crop_berry_bush(stage: int) -> List[List[Color]]:
+    c = _gen_tilled_soil_base(741 + stage)
+    if stage == 0:
+        for sx, sy in [(11, 11), (19, 11), (15, 17), (11, 22), (20, 22)]:
+            fill_rect(c, sx, sy, 2, 2, (132, 74, 112, 255))
+    elif stage == 1:
+        fill_circle(c, 16.0, 17.0, 4.5, (58, 132, 56, 255))
+        fill_circle(c, 15.0, 15.5, 2.5, (86, 166, 76, 255))
+    elif stage == 2:
+        fill_circle(c, 16.0, 17.0, 8.0, (44, 112, 48, 255))
+        fill_circle(c, 14.0, 15.0, 5.5, (64, 142, 62, 255))
+        fill_circle(c, 19.0, 16.0, 4.5, (72, 152, 68, 255))
+    else:
+        # Full lush berry bush dotted with vibrant arcane-purple/red berries
+        fill_circle(c, 16.0, 17.0, 10.0, (38, 98, 44, 255))
+        fill_circle(c, 13.5, 14.5, 6.5, (58, 134, 58, 255))
+        fill_circle(c, 19.5, 16.0, 6.0, (66, 144, 64, 255))
+        for bx, by in [(11, 12), (17, 10), (22, 14), (10, 19), (15, 18), (20, 20), (14, 23)]:
+            fill_rect(c, bx, by, 2, 2, (196, 56, 138, 255))
+            set_px(c, bx, by, (242, 138, 204, 255))
+    return c
+
+
 def generate_all() -> None:
     tiles: Dict[str, List[List[Color]]] = {
         "grass.png": gen_grass(),
@@ -476,6 +567,18 @@ def generate_all() -> None:
         "dungeon_stairs_up.png": gen_dungeon_stairs_up(),
         "treasure_chest.png": gen_treasure_chest(),
         "treasure_chest_open.png": gen_treasure_chest_open(),
+        "crop_wheat_0.png": gen_crop_wheat(0),
+        "crop_wheat_1.png": gen_crop_wheat(1),
+        "crop_wheat_2.png": gen_crop_wheat(2),
+        "crop_wheat_3.png": gen_crop_wheat(3),
+        "crop_carrot_0.png": gen_crop_carrot(0),
+        "crop_carrot_1.png": gen_crop_carrot(1),
+        "crop_carrot_2.png": gen_crop_carrot(2),
+        "crop_carrot_3.png": gen_crop_carrot(3),
+        "crop_berry_bush_0.png": gen_crop_berry_bush(0),
+        "crop_berry_bush_1.png": gen_crop_berry_bush(1),
+        "crop_berry_bush_2.png": gen_crop_berry_bush(2),
+        "crop_berry_bush_3.png": gen_crop_berry_bush(3),
     }
     for name, pixels in tiles.items():
         write_png(TILES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)

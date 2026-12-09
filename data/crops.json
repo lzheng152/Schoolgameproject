@@ -1,0 +1,76 @@
+{
+  "crops": [
+    {
+      "id": "wheat",
+      "display_name": "Wheat",
+      "seed_name": "Wheat Seed",
+      "ingredient_id": "wheat",
+      "growth_stages": 3,
+      "stage_names": ["Planted", "Sprout", "Growing", "Mature"],
+      "turns_per_stage": 80,
+      "base_yield": 2,
+      "seed_return_count": 1,
+      "base_upgrade_chance": 0.20,
+      "skill_upgrade_bonus_per_level": 0.05,
+      "max_upgrade_chance": 0.85,
+      "plant_xp": 8.0,
+      "harvest_xp": 24.0,
+      "valid_soil_tiles": ["homestead_dirt", "grass", "meadow_flower", "forest_floor"],
+      "stage_textures": [
+        "res://assets/tiles/crop_wheat_0.png",
+        "res://assets/tiles/crop_wheat_1.png",
+        "res://assets/tiles/crop_wheat_2.png",
+        "res://assets/tiles/crop_wheat_3.png"
+      ],
+      "description": "Fast-growing golden grain (1 day). Reliable staple for Cooking and seed breeding."
+    },
+    {
+      "id": "carrot",
+      "display_name": "Carrot",
+      "seed_name": "Carrot Seed",
+      "ingredient_id": "carrot",
+      "growth_stages": 3,
+      "stage_names": ["Planted", "Sprout", "Growing", "Mature"],
+      "turns_per_stage": 160,
+      "base_yield": 2,
+      "seed_return_count": 1,
+      "base_upgrade_chance": 0.18,
+      "skill_upgrade_bonus_per_level": 0.05,
+      "max_upgrade_chance": 0.85,
+      "plant_xp": 10.0,
+      "harvest_xp": 28.0,
+      "valid_soil_tiles": ["homestead_dirt", "grass", "meadow_flower", "forest_floor"],
+      "stage_textures": [
+        "res://assets/tiles/crop_carrot_0.png",
+        "res://assets/tiles/crop_carrot_1.png",
+        "res://assets/tiles/crop_carrot_2.png",
+        "res://assets/tiles/crop_carrot_3.png"
+      ],
+      "description": "Crisp Perception-boosting root vegetable (2 days). Thrives in tilled homestead soil."
+    },
+    {
+      "id": "berry_bush",
+      "display_name": "Berry Bush",
+      "seed_name": "Berry Bush Seed",
+      "ingredient_id": "berries",
+      "growth_stages": 3,
+      "stage_names": ["Planted", "Sprout", "Growing", "Mature"],
+      "turns_per_stage": 240,
+      "base_yield": 3,
+      "seed_return_count": 1,
+      "base_upgrade_chance": 0.15,
+      "skill_upgrade_bonus_per_level": 0.05,
+      "max_upgrade_chance": 0.85,
+      "plant_xp": 12.0,
+      "harvest_xp": 34.0,
+      "valid_soil_tiles": ["homestead_dirt", "grass", "meadow_flower", "forest_floor"],
+      "stage_textures": [
+        "res://assets/tiles/crop_berry_bush_0.png",
+        "res://assets/tiles/crop_berry_bush_1.png",
+        "res://assets/tiles/crop_berry_bush_2.png",
+        "res://assets/tiles/crop_berry_bush_3.png"
+      ],
+      "description": "Slow-maturing woodland berry shrub (3 days) yielding plentiful arcane-sweet Wild Berries."
+    }
+  ]
+}

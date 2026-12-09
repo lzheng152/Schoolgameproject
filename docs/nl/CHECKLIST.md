@@ -38,7 +38,12 @@
 ## Komende Mijlpalen (v0.5.0 – v1.0.0)
 
 - [ ] Ticket #5: Modulair Materiaal-Craften & Werkstations (`v0.5.0`)
-- [ ] Ticket #6: Koken & Landbouwsystemen (`v0.6.0`)
+- [x] Ticket #6: Landbouw & Verbeterde Zaadveredeling (`v0.6.0`)
+  - [x] Alle 3 gewassen (`Wheat`, `Carrot`, `Berry Bush`) gedefinieerd in `data/crops.json` met groeifasen, opbrengsten en zaadveredelingsparameters
+  - [x] Zaden planten op geldige vruchtbare bovenwereldtegels, visuele groeifasen over dagen/beurten in `WorldRenderer.gd` en rijpe gewassen oogsten (`E` / `InventoryModal` `Plant [P]`)
+  - [x] Oogsten geeft Cooking-ingrediënten, Farming + gekoppelde Endurance XP en rolt verbeterde zaadkwaliteit op basis van Farming-vaardigheid
+  - [x] Verbeterde zaden behouden hun kwaliteitsniveau in de inventaris en verhogen de oogstopbrengst en voedingswaarde
+  - [x] Headless `GameSession`- en scene-E2E-tests geslaagd (`tests/test_farming.gd`, 23 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.6.0`
 - [ ] Ticket #7: Basisbouw, Opslagkist & Slapen (`v0.7.0`)
 - [x] Ticket #8: Persistente Ondergrondse Dungeon (`20×20`) & Solo *Elin* Gevechten (`v0.8.0`)
   - [x] Deterministische `20×20` grot met Iron-/Silver-/Mithril-aders, verhoogde richels, vijanden, schatkist en persistente bovenwereld↔dungeon overgangen
