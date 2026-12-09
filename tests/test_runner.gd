@@ -1,0 +1,55 @@
+extends SceneTree
+
+## Headless automated test runner for Echoes of the Wild.
+## Run: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_runner.gd
+
+const SUITE_PATHS: Array[String] = [
+	"res://tests/test_game_session.gd",
+	"res://tests/test_scenes_e2e.gd",
+]
+
+
+func _init() -> void:
+	call_deferred("_run_all")
+
+
+func _run_all() -> void:
+	var total_passed: int = 0
+	var total_failed: int = 0
+	var failures: Array[String] = []
+
+	for path: String in SUITE_PATHS:
+		var script_res: Resource = load(path)
+		if script_res == null or not (script_res is GDScript) or not (script_res as GDScript).can_instantiate():
+			total_failed += 1
+			failures.append("Failed to load test suite: %s" % path)
+			continue
+
+		var suite: Object = script_res.new()
+		var test_methods: Array[String] = []
+		for m: Dictionary in suite.get_method_list():
+			var mname: String = m["name"]
+			if mname.begins_with("test_"):
+				test_methods.append(mname)
+		test_methods.sort()
+
+		print("=== Suite: %s (%d tests) ===" % [path, test_methods.size()])
+		for method_name: String in test_methods:
+			var raw_result: Variant = await suite.call(method_name, self)
+			if raw_result is String and (raw_result as String) == "OK":
+				total_passed += 1
+				print("  [PASS] %s" % method_name)
+			else:
+				total_failed += 1
+				var err_msg: String = String(raw_result) if raw_result is String else "Test crashed or returned non-String (%s)" % str(raw_result)
+				var full_msg: String = "%s::%s -> %s" % [path, method_name, err_msg]
+				failures.append(full_msg)
+				print("  [FAIL] %s: %s" % [method_name, err_msg])
+
+	print("\n=== Test Summary: %d passed, %d failed ===" % [total_passed, total_failed])
+	if total_failed > 0:
+		for f: String in failures:
+			printerr("FAILURE: %s" % f)
+		quit(1)
+	else:
+		quit(0)

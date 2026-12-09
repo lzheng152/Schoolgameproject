@@ -1,0 +1,173 @@
+extends Node2D
+
+## Main Overworld scene controller: binds GameSession to WorldRenderer, Camera2D, NightModulate, and HUD.
+
+const GameSessionScript := preload("res://scripts/sim/GameSession.gd")
+const TITLE_SCENE_PATH: String = "res://scenes/TitleScreen.tscn"
+
+const DAY_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
+const NIGHT_MODULATE: Color = Color(0.38, 0.44, 0.68, 1.0)
+
+var _session: Object = null
+
+@onready var _world_renderer: Node2D = %WorldRenderer
+@onready var _camera: Camera2D = %PlayerCamera
+@onready var _night_modulate: CanvasModulate = %NightModulate
+
+@onready var _hp_bar: ProgressBar = %HpBar
+@onready var _hp_label: Label = %HpLabel
+@onready var _stamina_bar: ProgressBar = %StaminaBar
+@onready var _stamina_label: Label = %StaminaLabel
+@onready var _hunger_bar: ProgressBar = %HungerBar
+@onready var _hunger_label: Label = %HungerLabel
+@onready var _weight_label: Label = %WeightLabel
+
+@onready var _day_turn_label: Label = %DayTurnLabel
+@onready var _biome_label: Label = %BiomeLabel
+@onready var _coords_label: Label = %CoordsLabel
+@onready var _hints_label: Label = %HintsLabel
+@onready var _action_log_text: RichTextLabel = %ActionLogText
+
+
+func _ready() -> void:
+	var app_state: Node = get_node_or_null("/root/AppState")
+	if app_state != null and app_state.get("active_session") != null:
+		_session = app_state.get("active_session")
+	else:
+		_session = GameSessionScript.new()
+		_session.start_new_game(12345)
+		if app_state != null:
+			app_state.set("active_session", _session)
+
+	_world_renderer.call("bind_session", _session)
+	_hints_label.text = "WASD / Arrows: Move (1t)  |  Space / E: Wait (1t)  |  Esc: Title Menu"
+	_sync_all_views()
+
+
+func get_session() -> Object:
+	return _session
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _session == null:
+		return
+	if event.is_action_pressed("move_up"):
+		execute_move(Vector2i(0, -1))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("move_down"):
+		execute_move(Vector2i(0, 1))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("move_left"):
+		execute_move(Vector2i(-1, 0))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("move_right"):
+		execute_move(Vector2i(1, 0))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("wait_turn"):
+		execute_wait()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		_play_sfx("ui_click")
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+		get_viewport().set_input_as_handled()
+
+
+func execute_move(dir: Vector2i) -> Dictionary:
+	var result: Dictionary = _session.move_player(dir)
+	_play_sfx(String(result.get("sfx", "")))
+	_sync_all_views()
+	return result
+
+
+func execute_wait() -> Dictionary:
+	var result: Dictionary = _session.wait_turn()
+	_play_sfx(String(result.get("sfx", "")))
+	_sync_all_views()
+	return result
+
+
+func _sync_all_views() -> void:
+	_world_renderer.call("refresh")
+	_camera.position = _world_renderer.call("get_player_world_position")
+	_update_night_tint()
+	_update_hud()
+
+
+func _update_night_tint() -> void:
+	var time_state: Dictionary = _session.get_time_state()
+	var strength: float = float(time_state.get("night_tint_strength", 0.0))
+	_night_modulate.color = DAY_MODULATE.lerp(NIGHT_MODULATE, clampf(strength, 0.0, 1.0))
+
+
+func _update_hud() -> void:
+	var vitals: Dictionary = _session.get_vitals()
+	var hp: int = int(vitals.get("hp", 100))
+	var max_hp: int = int(vitals.get("max_hp", 100))
+	var sta: int = int(vitals.get("stamina", 100))
+	var max_sta: int = int(vitals.get("max_stamina", 100))
+	var hun: int = int(vitals.get("hunger", 100))
+	var max_hun: int = int(vitals.get("max_hunger", 100))
+	var wt: float = float(vitals.get("carry_weight", 0.0))
+	var max_wt: float = float(vitals.get("max_carry_weight", 35.0))
+
+	_hp_bar.max_value = max_hp
+	_hp_bar.value = hp
+	_hp_label.text = "HP: %d / %d" % [hp, max_hp]
+
+	_stamina_bar.max_value = max_sta
+	_stamina_bar.value = sta
+	_stamina_label.text = "Stamina: %d / %d" % [sta, max_sta]
+
+	_hunger_bar.max_value = max_hun
+	_hunger_bar.value = hun
+	_hunger_label.text = "Hunger: %d / %d" % [hun, max_hun]
+
+	_weight_label.text = "Carry Weight: %.1f / %.1f kg" % [wt, max_wt]
+
+	var t: Dictionary = _session.get_time_state()
+	_day_turn_label.text = "Day %d  •  Turn %d/%d  •  %s" % [
+		int(t["day"]),
+		int(t["turn_in_day"]),
+		int(t["turns_per_day"]),
+		String(t["time_of_day"]),
+	]
+
+	var ppos: Vector2i = _session.get_player_pos()
+	var biome_name: String = _session.get_biome_display_name(ppos)
+	var elev: int = _session.get_elevation_at(ppos)
+	_biome_label.text = "Biome: %s (Elev %d)" % [biome_name, elev]
+	_coords_label.text = "Pos: (%d, %d)  •  Seed: %d" % [ppos.x, ppos.y, _session.get_world_seed()]
+
+	var entries: Array[Dictionary] = _session.get_action_log()
+	var lines: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in entries:
+		var cat: String = String(entry.get("category", "info"))
+		var color_hex: String = "#d8e2d8"
+		match cat:
+			"system":
+				color_hex = "#8be09e"
+			"time":
+				color_hex = "#8cc4ff"
+			"world":
+				color_hex = "#f5d77f"
+			"blocked":
+				color_hex = "#f29a8a"
+			"interact":
+				color_hex = "#d6b4fc"
+			_:
+				color_hex = "#d8e2d8"
+		lines.append("[color=#90a098][D%d T%d][/color] [color=%s]%s[/color]" % [
+			int(entry.get("day", 1)),
+			int(entry.get("turn", 0)),
+			color_hex,
+			String(entry.get("text", "")),
+		])
+	_action_log_text.text = "\n".join(lines)
+
+
+func _play_sfx(sfx_name: String) -> void:
+	if sfx_name.is_empty():
+		return
+	var audio_mgr: Node = get_node_or_null("/root/AudioManager")
+	if audio_mgr != null:
+		audio_mgr.call("play_sfx", sfx_name)

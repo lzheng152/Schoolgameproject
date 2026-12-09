@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""Reproducible zero-dependency pixel-art (32x32 PNG) and retro SFX (WAV) generator
+for Echoes of the Wild.
+
+Run from the repository root:
+    py tools/generate_assets.py
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import struct
+import wave
+import zlib
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+Color = Tuple[int, int, int, int]
+
+ROOT = Path(__file__).resolve().parent.parent
+TILES_DIR = ROOT / "assets" / "tiles"
+SPRITES_DIR = ROOT / "assets" / "sprites"
+AUDIO_DIR = ROOT / "assets" / "audio"
+
+TILE_SIZE = 32
+
+
+# ---------------------------------------------------------------------------
+# Minimal pure-Python RGBA PNG encoder
+# ---------------------------------------------------------------------------
+
+def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
+
+
+def write_png(path: Path, width: int, height: int, pixels: List[List[Color]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)  # filter type 0 (None)
+        row = pixels[y]
+        for x in range(width):
+            r, g, b, a = row[x]
+            raw.extend((r, g, b, a))
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    idat = zlib.compress(bytes(raw), level=9)
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", idat)
+        + _png_chunk(b"IEND", b"")
+    )
+    path.write_bytes(png_bytes)
+
+
+def make_canvas(bg: Color = (0, 0, 0, 0), size: int = TILE_SIZE) -> List[List[Color]]:
+    return [[bg for _ in range(size)] for _ in range(size)]
+
+
+def set_px(canvas: List[List[Color]], x: int, y: int, color: Color) -> None:
+    if 0 <= y < len(canvas) and 0 <= x < len(canvas[0]):
+        canvas[y][x] = color
+
+
+def fill_rect(canvas: List[List[Color]], x0: int, y0: int, w: int, h: int, color: Color) -> None:
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            set_px(canvas, x, y, color)
+
+
+def fill_circle(canvas: List[List[Color]], cx: float, cy: float, r: float, color: Color) -> None:
+    r2 = r * r
+    for y in range(len(canvas)):
+        for x in range(len(canvas[0])):
+            dx = x + 0.5 - cx
+            dy = y + 0.5 - cy
+            if dx * dx + dy * dy <= r2:
+                canvas[y][x] = color
+
+
+def deterministic_hash(x: int, y: int, salt: int) -> int:
+    n = (x * 374761393 + y * 668265263 + salt * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (n ^ (n >> 16)) & 0xFFFFFFFF
+
+
+def add_dither(canvas: List[List[Color]], colors: List[Color], salt: int, chance_pct: int = 25) -> None:
+    for y in range(len(canvas)):
+        for x in range(len(canvas[0])):
+            h = deterministic_hash(x, y, salt)
+            if (h % 100) < chance_pct:
+                canvas[y][x] = colors[(h >> 8) % len(colors)]
+
+
+# ---------------------------------------------------------------------------
+# 32x32 Tile Generators
+# ---------------------------------------------------------------------------
+
+def gen_grass() -> List[List[Color]]:
+    c = make_canvas((78, 134, 62, 255))
+    add_dither(c, [(68, 122, 54, 255), (88, 146, 70, 255), (72, 128, 58, 255)], salt=11, chance_pct=30)
+    # Small grass blades
+    for bx, by in [(5, 7), (14, 12), (23, 6), (9, 22), (20, 25), (27, 17)]:
+        set_px(c, bx, by, (108, 166, 82, 255))
+        set_px(c, bx, by + 1, (58, 108, 46, 255))
+    return c
+
+
+def gen_meadow_flower() -> List[List[Color]]:
+    c = gen_grass()
+    flowers = [
+        (8, 9, (242, 214, 78, 255)),
+        (21, 14, (235, 118, 132, 255)),
+        (13, 24, (245, 245, 232, 255)),
+    ]
+    for fx, fy, petal in flowers:
+        set_px(c, fx, fy - 1, petal)
+        set_px(c, fx, fy + 1, petal)
+        set_px(c, fx - 1, fy, petal)
+        set_px(c, fx + 1, fy, petal)
+        set_px(c, fx, fy, (250, 185, 52, 255))
+    return c
+
+
+def gen_forest_floor() -> List[List[Color]]:
+    c = make_canvas((56, 104, 52, 255))
+    add_dither(c, [(48, 92, 46, 255), (66, 116, 58, 255), (84, 74, 52, 255)], salt=23, chance_pct=28)
+    return c
+
+
+def gen_tree() -> List[List[Color]]:
+    c = gen_forest_floor()
+    # Trunk
+    fill_rect(c, 13, 18, 6, 11, (96, 62, 38, 255))
+    fill_rect(c, 14, 18, 2, 11, (118, 78, 48, 255))
+    # Canopy shadow + layers
+    fill_circle(c, 16, 15, 11.5, (30, 68, 34, 255))
+    fill_circle(c, 16, 13, 10.2, (44, 98, 46, 255))
+    fill_circle(c, 14, 11, 7.5, (62, 128, 56, 255))
+    fill_circle(c, 12, 9, 4.0, (86, 152, 72, 255))
+    return c
+
+
+def gen_water() -> List[List[Color]]:
+    c = make_canvas((44, 106, 168, 255))
+    add_dither(c, [(38, 96, 156, 255), (54, 120, 182, 255)], salt=31, chance_pct=25)
+    # Ripples
+    for rx, ry, length in [(4, 7, 7), (17, 13, 8), (7, 21, 9), (19, 26, 6)]:
+        for i in range(length):
+            set_px(c, rx + i, ry, (118, 184, 226, 255))
+    return c
+
+
+def gen_highland_ground() -> List[List[Color]]:
+    c = make_canvas((124, 118, 108, 255))
+    add_dither(c, [(112, 106, 96, 255), (138, 132, 120, 255), (102, 98, 90, 255)], salt=41, chance_pct=34)
+    # Subtle stone speckles
+    for sx, sy in [(6, 8), (19, 10), (11, 22), (24, 24)]:
+        fill_rect(c, sx, sy, 2, 2, (152, 146, 134, 255))
+    return c
+
+
+def gen_highland_ridge() -> List[List[Color]]:
+    c = make_canvas((148, 142, 130, 255))
+    add_dither(c, [(136, 130, 118, 255), (164, 158, 144, 255)], salt=47, chance_pct=30)
+    # Top highlight & bottom cliff bevel to communicate elevation clearly
+    fill_rect(c, 0, 0, 32, 2, (186, 180, 166, 255))
+    fill_rect(c, 0, 28, 32, 4, (86, 80, 74, 255))
+    fill_rect(c, 0, 26, 32, 2, (110, 104, 96, 255))
+    return c
+
+
+def gen_rock_wall() -> List[List[Color]]:
+    c = make_canvas((78, 74, 72, 255))
+    add_dither(c, [(66, 62, 60, 255), (92, 88, 84, 255)], salt=53, chance_pct=35)
+    # Faceted boulder look
+    fill_rect(c, 3, 4, 26, 22, (98, 94, 90, 255))
+    fill_rect(c, 5, 5, 22, 6, (124, 120, 114, 255))
+    fill_rect(c, 3, 24, 26, 4, (54, 50, 50, 255))
+    # Crack
+    for i in range(6):
+        set_px(c, 14 + (i // 2), 10 + i, (48, 44, 44, 255))
+    return c
+
+
+def gen_ore_vein() -> List[List[Color]]:
+    c = gen_rock_wall()
+    # Copper/iron metallic glints embedded in rock
+    vein_spots = [(9, 10), (10, 11), (11, 10), (20, 15), (21, 16), (19, 16), (12, 20), (13, 21)]
+    for vx, vy in vein_spots:
+        fill_rect(c, vx, vy, 2, 2, (198, 128, 72, 255))
+        set_px(c, vx, vy, (238, 178, 118, 255))
+    return c
+
+
+def gen_homestead_dirt() -> List[List[Color]]:
+    c = make_canvas((146, 114, 76, 255))
+    add_dither(c, [(134, 102, 66, 255), (158, 126, 86, 255), (124, 96, 62, 255)], salt=61, chance_pct=32)
+    return c
+
+
+def gen_camp_mat() -> List[List[Color]]:
+    c = gen_homestead_dirt()
+    # Woven bedroll/mat
+    fill_rect(c, 5, 7, 22, 18, (82, 50, 34, 255))
+    fill_rect(c, 6, 8, 20, 16, (176, 84, 62, 255))
+    fill_rect(c, 6, 12, 20, 3, (214, 168, 92, 255))
+    fill_rect(c, 6, 18, 20, 2, (214, 168, 92, 255))
+    # Pillow at top
+    fill_rect(c, 9, 9, 14, 4, (236, 228, 210, 255))
+    return c
+
+
+def gen_dungeon_entrance() -> List[List[Color]]:
+    c = gen_highland_ground()
+    # Stone archway & dark descending stairs
+    fill_rect(c, 4, 4, 24, 24, (74, 70, 74, 255))
+    fill_rect(c, 6, 6, 20, 20, (24, 22, 30, 255))
+    # Stone steps descending
+    for step in range(4):
+        y = 10 + step * 4
+        shade = 102 - step * 18
+        fill_rect(c, 8 + step, y, 16 - step * 2, 2, (shade, shade - 4, shade + 6, 255))
+    # Torch glints on pillars
+    fill_rect(c, 5, 11, 2, 3, (242, 162, 54, 255))
+    fill_rect(c, 25, 11, 2, 3, (242, 162, 54, 255))
+    return c
+
+
+# ---------------------------------------------------------------------------
+# 32x32 Sprite Generators (transparent background)
+# ---------------------------------------------------------------------------
+
+def gen_player() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Soft shadow
+    fill_circle(c, 16, 27, 7.5, (0, 0, 0, 90))
+    # Boots
+    fill_rect(c, 11, 24, 4, 4, (72, 46, 30, 255))
+    fill_rect(c, 17, 24, 4, 4, (72, 46, 30, 255))
+    # Tunic / Cloak
+    fill_rect(c, 9, 13, 14, 12, (46, 112, 168, 255))
+    fill_rect(c, 10, 14, 12, 9, (64, 138, 198, 255))
+    # Belt
+    fill_rect(c, 9, 20, 14, 2, (98, 66, 38, 255))
+    fill_rect(c, 15, 20, 2, 2, (232, 196, 82, 255))
+    # Head
+    fill_rect(c, 11, 5, 10, 9, (238, 196, 158, 255))
+    # Hair
+    fill_rect(c, 10, 4, 12, 4, (84, 52, 34, 255))
+    fill_rect(c, 10, 7, 2, 3, (84, 52, 34, 255))
+    fill_rect(c, 20, 7, 2, 3, (84, 52, 34, 255))
+    # Eyes
+    set_px(c, 13, 10, (28, 30, 38, 255))
+    set_px(c, 18, 10, (28, 30, 38, 255))
+    # Backpack rim
+    fill_rect(c, 7, 14, 2, 8, (124, 82, 46, 255))
+    return c
+
+
+def gen_homestead_goat() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Shadow
+    fill_circle(c, 16, 26, 7.5, (0, 0, 0, 85))
+    # Legs
+    fill_rect(c, 10, 21, 3, 6, (186, 180, 168, 255))
+    fill_rect(c, 19, 21, 3, 6, (186, 180, 168, 255))
+    fill_rect(c, 10, 26, 3, 2, (74, 66, 62, 255))
+    fill_rect(c, 19, 26, 3, 2, (74, 66, 62, 255))
+    # Body
+    fill_rect(c, 8, 13, 16, 9, (232, 228, 218, 255))
+    fill_rect(c, 9, 14, 14, 6, (246, 244, 236, 255))
+    # Head (right-facing)
+    fill_rect(c, 21, 9, 6, 7, (236, 232, 222, 255))
+    # Horns
+    fill_rect(c, 21, 6, 2, 3, (148, 132, 108, 255))
+    fill_rect(c, 24, 6, 2, 3, (148, 132, 108, 255))
+    # Eye & beard
+    set_px(c, 25, 11, (32, 32, 36, 255))
+    fill_rect(c, 24, 16, 2, 2, (204, 198, 188, 255))
+    # Small bell on collar
+    fill_rect(c, 20, 15, 2, 3, (184, 64, 56, 255))
+    set_px(c, 21, 18, (238, 198, 72, 255))
+    return c
+
+
+# ---------------------------------------------------------------------------
+# Retro WAV SFX Generators
+# ---------------------------------------------------------------------------
+
+def write_wav(path: Path, samples: List[float], sample_rate: int = 22050) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        frames = bytearray()
+        for s in samples:
+            clamped = max(-1.0, min(1.0, s))
+            frames.extend(struct.pack("<h", int(clamped * 32767)))
+        wf.writeframes(bytes(frames))
+
+
+def synth_tone(
+    duration: float,
+    freq_start: float,
+    freq_end: float,
+    wave_type: str = "square",
+    volume: float = 0.25,
+    sample_rate: int = 22050,
+) -> List[float]:
+    count = int(duration * sample_rate)
+    out: List[float] = []
+    phase = 0.0
+    for i in range(count):
+        t = i / max(1, count - 1)
+        freq = freq_start + (freq_end - freq_start) * t
+        phase += 2.0 * math.pi * freq / sample_rate
+        if wave_type == "square":
+            val = 1.0 if math.sin(phase) >= 0 else -1.0
+        elif wave_type == "triangle":
+            val = (2.0 / math.pi) * math.asin(math.sin(phase))
+        else:
+            val = math.sin(phase)
+        env = (1.0 - t) ** 1.3
+        out.append(val * volume * env)
+    return out
+
+
+def generate_all() -> None:
+    tiles: Dict[str, List[List[Color]]] = {
+        "grass.png": gen_grass(),
+        "meadow_flower.png": gen_meadow_flower(),
+        "forest_floor.png": gen_forest_floor(),
+        "tree.png": gen_tree(),
+        "water.png": gen_water(),
+        "highland_ground.png": gen_highland_ground(),
+        "highland_ridge.png": gen_highland_ridge(),
+        "rock_wall.png": gen_rock_wall(),
+        "ore_vein.png": gen_ore_vein(),
+        "homestead_dirt.png": gen_homestead_dirt(),
+        "camp_mat.png": gen_camp_mat(),
+        "dungeon_entrance.png": gen_dungeon_entrance(),
+    }
+    for name, pixels in tiles.items():
+        write_png(TILES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
+
+    sprites: Dict[str, List[List[Color]]] = {
+        "player.png": gen_player(),
+        "homestead_goat.png": gen_homestead_goat(),
+    }
+    for name, pixels in sprites.items():
+        write_png(SPRITES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
+
+    sfx: Dict[str, List[float]] = {
+        "step.wav": synth_tone(0.055, 210.0, 140.0, "triangle", 0.22),
+        "wait.wav": synth_tone(0.08, 320.0, 360.0, "sine", 0.16),
+        "bump.wav": synth_tone(0.09, 130.0, 75.0, "square", 0.20),
+        "ui_click.wav": synth_tone(0.045, 520.0, 680.0, "square", 0.18),
+        "day_transition.wav": (
+            synth_tone(0.12, 330.0, 330.0, "triangle", 0.20)
+            + synth_tone(0.18, 440.0, 554.37, "triangle", 0.22)
+        ),
+    }
+    for name, samples in sfx.items():
+        write_wav(AUDIO_DIR / name, samples)
+
+    print(
+        f"Generated {len(tiles)} tiles, {len(sprites)} sprites, and {len(sfx)} audio files."
+    )
+
+
+if __name__ == "__main__":
+    generate_all()

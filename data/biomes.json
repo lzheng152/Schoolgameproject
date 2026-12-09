@@ -1,0 +1,16 @@
+{
+  "biomes": [
+    {
+      "id": "meadow_forest",
+      "display_name": "Lush Meadow & Forest",
+      "base_elevation": 0,
+      "description": "Fertile green clearings, timber forests, and a freshwater pond."
+    },
+    {
+      "id": "rocky_highlands",
+      "display_name": "Rocky Highlands",
+      "base_elevation": 1,
+      "description": "Elevated stone ridges, mineral veins, and the cavern entrance."
+    }
+  ]
+}

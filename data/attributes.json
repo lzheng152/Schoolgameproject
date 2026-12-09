@@ -1,0 +1,10 @@
+{
+  "attributes": [
+    { "id": "strength", "display_name": "Strength", "short_name": "STR", "base_level": 10 },
+    { "id": "endurance", "display_name": "Endurance", "short_name": "END", "base_level": 10 },
+    { "id": "dexterity", "display_name": "Dexterity", "short_name": "DEX", "base_level": 10 },
+    { "id": "perception", "display_name": "Perception", "short_name": "PER", "base_level": 10 },
+    { "id": "learning", "display_name": "Learning", "short_name": "LER", "base_level": 10 },
+    { "id": "magic", "display_name": "Magic", "short_name": "MAG", "base_level": 10 }
+  ]
+}
