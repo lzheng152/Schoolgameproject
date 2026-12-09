@@ -77,6 +77,19 @@
 
 ---
 
+## Milestone v0.7.0: Base Building, Storage Chests & Bed Sleeping (Ticket #7)
+
+### Goals
+- Deliver end-to-end homestead construction with all 10 data-driven buildables in `data/structures.json`, keyboard & mouse placement previews (`B`), interactive structures (Doors, Storage Chests, Beds), and station proximity checks for Crafting & Cooking.
+
+### Key Engineering Decisions & Lessons
+- **Two-Layer Structure Model (`BuildingSystem.gd`):** Separating placed structures into `_floors` (`Wood Floor`) and `_objects` (`Wood Wall`, `Door`, `Storage Chest`, `Bed`, and 5 crafting/cooking stations) lets players lay wooden cabin floors beneath walls, doors, furniture, and stations while preserving clean collision and serialization (`to_dict`/`from_dict`).
+- **Per-Chest `InventoryManager` Instances:** Reusing `InventoryManager` inside each placed Storage Chest guarantees identical stacking, weight calculation, and JSON serialization fidelity when transferring items between Backpack and Chest.
+- **Unified Sleep Spot Detection:** Updating `GameSession.sleep_at_camp()` to check `is_near_sleep_spot()` (Starter Camp Mat or any placed Bed) keeps the `R` hotkey, HUD `[R] Sleep` button, and `E` Bed interaction consistent while delivering full 100-turn sleep recovery.
+- **Visual Verification:** Captured `build_menu.png`, `built_base_preview.png`, and `chest_modal.png` at `1280×720` confirming crisp 32×32 structure sprites, green placement preview highlights, and live carry-weight recalculation in the Chest modal.
+
+---
+
 ## Milestone v0.8.0: Persistent Underground Dungeon & Solo Elin Combat (Ticket #8)
 
 ### Goals

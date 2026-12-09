@@ -1,0 +1,168 @@
+{
+  "structures": [
+    {
+      "id": "wood_floor",
+      "display_name": "Wood Floor",
+      "category": "structural",
+      "layer": "floor",
+      "walkable": true,
+      "interactive": "none",
+      "station_id": "",
+      "texture": "res://assets/tiles/wood_floor.png",
+      "turns": 1,
+      "stamina_cost": 1,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1, "label": "Wood Log" }
+      ],
+      "description": "Sturdy timber floorboards that can be laid beneath walls, doors, and stations."
+    },
+    {
+      "id": "wood_wall",
+      "display_name": "Wood Wall",
+      "category": "structural",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "none",
+      "station_id": "",
+      "texture": "res://assets/tiles/wood_wall.png",
+      "turns": 2,
+      "stamina_cost": 2,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2, "label": "Wood Log" }
+      ],
+      "description": "Solid timber wall that blocks movement and encloses your homestead."
+    },
+    {
+      "id": "door",
+      "display_name": "Door",
+      "category": "structural",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "toggle_door",
+      "station_id": "",
+      "texture": "res://assets/tiles/door_closed.png",
+      "texture_open": "res://assets/tiles/door_open.png",
+      "turns": 2,
+      "stamina_cost": 2,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2, "label": "Wood Log" }
+      ],
+      "description": "Hinged wooden door. Interact (E) or bump to toggle open/closed passability."
+    },
+    {
+      "id": "storage_chest",
+      "display_name": "Storage Chest",
+      "category": "utility",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "open_chest",
+      "station_id": "",
+      "texture": "res://assets/tiles/storage_chest.png",
+      "turns": 2,
+      "stamina_cost": 2,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 3, "label": "Wood Log" }
+      ],
+      "description": "Reinforced timber chest for storing items and offloading carry weight."
+    },
+    {
+      "id": "bed",
+      "display_name": "Bed",
+      "category": "utility",
+      "layer": "object",
+      "walkable": true,
+      "interactive": "sleep",
+      "station_id": "",
+      "texture": "res://assets/tiles/bed.png",
+      "turns": 3,
+      "stamina_cost": 2,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 4, "label": "Wood Log" }
+      ],
+      "description": "Comfortable homestead bed enabling 100-turn sleep recovery (E or R)."
+    },
+    {
+      "id": "cooking_station",
+      "display_name": "Cooking Station",
+      "category": "station",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "station",
+      "station_id": "cooking_station",
+      "texture": "res://assets/tiles/cooking_station.png",
+      "turns": 3,
+      "stamina_cost": 3,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2, "label": "Wood Log" },
+        { "base_type_id": "ore", "material_id": "stone", "count": 2, "label": "Stone Ore" }
+      ],
+      "description": "Stone hearth and pot unlocking nearby 3-ingredient meal cooking."
+    },
+    {
+      "id": "workbench",
+      "display_name": "Workbench",
+      "category": "station",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "station",
+      "station_id": "workbench",
+      "texture": "res://assets/tiles/workbench.png",
+      "turns": 3,
+      "stamina_cost": 3,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 4, "label": "Wood Log" }
+      ],
+      "description": "Craftsman's bench unlocking nearby tool, weapon, and utility recipes."
+    },
+    {
+      "id": "sawmill",
+      "display_name": "Sawmill",
+      "category": "station",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "station",
+      "station_id": "sawmill",
+      "texture": "res://assets/tiles/sawmill.png",
+      "turns": 3,
+      "stamina_cost": 3,
+      "costs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 4, "label": "Wood Log" },
+        { "base_type_id": "ore", "material_id": "stone", "count": 2, "label": "Stone Ore" }
+      ],
+      "description": "Circular timber mill unlocking lumber refinement and advanced woodwork."
+    },
+    {
+      "id": "furnace",
+      "display_name": "Furnace",
+      "category": "station",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "station",
+      "station_id": "furnace",
+      "texture": "res://assets/tiles/furnace.png",
+      "turns": 4,
+      "stamina_cost": 4,
+      "costs": [
+        { "base_type_id": "ore", "material_id": "stone", "count": 5, "label": "Stone Ore" }
+      ],
+      "description": "Stone smelting furnace for refining metallic ores into ingots."
+    },
+    {
+      "id": "anvil",
+      "display_name": "Anvil",
+      "category": "station",
+      "layer": "object",
+      "walkable": false,
+      "interactive": "station",
+      "station_id": "anvil",
+      "texture": "res://assets/tiles/anvil.png",
+      "turns": 4,
+      "stamina_cost": 4,
+      "costs": [
+        { "base_type_id": "ore", "material_id": "stone", "count": 3, "label": "Stone Ore" },
+        { "base_type_id": "ingot", "material_id": "iron", "count": 2, "label": "Iron Ingot" }
+      ],
+      "description": "Heavy iron anvil unlocking metal weapon, armor, and accessory forging."
+    }
+  ]
+}

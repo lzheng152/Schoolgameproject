@@ -52,14 +52,23 @@
 - [x] Improved seeds persist quality tier in inventory and boost harvest yield and ingredient nutrition when grown
 - [x] Headless `GameSession` and real-scene E2E tests pass (`tests/test_farming.gd`); EN & NL docs updated for `v0.6.0`
 
-## Upcoming Milestones (v0.7.0 – v1.0.0)
-- [ ] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)
-- [x] Ticket #8: Persistent Underground Dungeon (`20×20`) & Solo *Elin* Combat (`v0.8.0`)
-  - [x] Seeded `20×20` multi-room cavern with Iron/Silver/Mithril veins, elevated ledges, enemies, reward chest, and persistent overworld↔dungeon transitions
-  - [x] 3 JSON-defined enemies (`Forest Slime` Predator, `Goblin Raider` Thief, `Cave Golem` Warrior) with distinct AI patterns
-  - [x] Tabletop dice (`XdY+Z`), To-Hit vs. DV (`80%` dodge cap), PV asymptotic+flat mitigation with Pen, post-hit crits (max die, Perception, `+25%` Dazed, `100%` Asleep), Swordsmanship & Evasion XP
-  - [x] Tile elevation Height Adjustment (`Higher Ground` / `Lower Ground`) applied in combat and shown in hover tooltips
-  - [x] Auto-Combat (`F` / right-click enemy / HUD) with selectable style, damage mitigation, and Stamina Withstand (`1 HP` survival)
-  - [x] Clean `v2.0+` companion hooks, floating popups, combat SFX, loot drops, live Formula Log, and headless tests passing (23 passed, 0 failed)
+## Milestone v0.7.0: Base Building, Storage Chests & Bed Sleeping (Ticket #7)
+
+- [x] All 10 buildables (`Wood Floor`, `Wood Wall`, `Door`, `Storage Chest`, `Bed`, `Cooking Station`, `Workbench`, `Sawmill`, `Furnace`, `Anvil`) defined in `data/structures.json` with material costs, walkability, and interactive behavior
+- [x] Build Menu (`B` / `[B] Build` button) supports keyboard and mouse placement previews, validating tile eligibility and material costs with build SFX
+- [x] Wood Walls block movement; Doors toggle passability (`door` SFX); placed crafting/cooking stations satisfy station proximity checks; Beds trigger 100-turn sleep recovery
+- [x] Interacting with a placed Storage Chest opens `ChestModal` allowing item deposit and withdrawal with live Carry Weight & Encumbrance recalculation
+- [x] Headless `GameSession` and real-scene UI tests (`tests/test_base_building.gd`) pass; EN & NL docs updated for `v0.7.0`
+
+## Milestone v0.8.0: Persistent Underground Dungeon & Solo Elin Combat (Ticket #8)
+
+- [x] Seeded `20×20` multi-room cavern with Iron/Silver/Mithril veins, elevated ledges, enemies, reward chest, and persistent overworld↔dungeon transitions
+- [x] 3 JSON-defined enemies (`Forest Slime` Predator, `Goblin Raider` Thief, `Cave Golem` Warrior) with distinct AI patterns
+- [x] Tabletop dice (`XdY+Z`), To-Hit vs. DV (`80%` dodge cap), PV asymptotic+flat mitigation with Pen, post-hit crits (max die, Perception, `+25%` Dazed, `100%` Asleep), Swordsmanship & Evasion XP
+- [x] Tile elevation Height Adjustment (`Higher Ground` / `Lower Ground`) applied in combat and shown in hover tooltips
+- [x] Auto-Combat (`F` / right-click enemy / HUD) with selectable style, damage mitigation, and Stamina Withstand (`1 HP` survival)
+- [x] Clean `v2.0+` companion hooks, floating popups, combat SFX, loot drops, live Formula Log, and headless tests passing (`tests/test_dungeon_combat.gd`)
+
+## Upcoming Milestones (v0.9.0 – v1.0.0)
 - [ ] Ticket #9: Underground Cavern Dungeon (`20×20`) & Transitions (`v0.9.0`)
 - [ ] Ticket #10: Single-Slot JSON Save/Load, Full E2E & Polish (`v1.0.0`)

@@ -52,14 +52,23 @@
 - [x] Verbeterde zaden behouden hun kwaliteitsniveau in de inventaris en verhogen de oogstopbrengst en voedingswaarde
 - [x] Headless `GameSession`- en scene-E2E-tests geslaagd (`tests/test_farming.gd`); EN & NL documentatie bijgewerkt voor `v0.6.0`
 
-## Komende Mijlpalen (v0.7.0 – v1.0.0)
-- [ ] Ticket #7: Basisbouw, Opslagkist & Slapen (`v0.7.0`)
-- [x] Ticket #8: Persistente Ondergrondse Dungeon (`20×20`) & Solo *Elin* Gevechten (`v0.8.0`)
-  - [x] Deterministische `20×20` grot met Iron-/Silver-/Mithril-aders, verhoogde richels, vijanden, schatkist en persistente bovenwereld↔dungeon overgangen
-  - [x] 3 vijanden in JSON (`Forest Slime` Predator, `Goblin Raider` Thief, `Cave Golem` Warrior) met eigen AI-patronen
-  - [x] Dobbelsteenschade (`XdY+Z`), To-Hit vs. DV (`80%` ontwijklimiet), asymptotische+vlakke PV-mitigatie met Pen, post-hit crits (max die, Perception, `+25%` Dazed, `100%` Asleep), Swordsmanship & Evasion XP
-  - [x] Tegelhoogte-modifiers (`Higher Ground` / `Lower Ground`) in gevechten en zichtbaar in hover-tooltips
-  - [x] Auto-Combat (`F` / rechtsklik vijand / HUD) met strategie-keuze, schademitigatie en Stamina Withstand (`1 HP` overleving)
-  - [x] Schone `v2.0+` companion-hooks, zwevende popups, gevechts-SFX, loot drops, live Formulelog en headless tests geslaagd (23 geslaagd, 0 gefaald)
+## Mijlpaal v0.7.0: Basisbouw, Opslagkisten & Slapen in Bed (Ticket #7)
+
+- [x] Alle 10 bouwwerken (`Wood Floor`, `Wood Wall`, `Door`, `Storage Chest`, `Bed`, `Cooking Station`, `Workbench`, `Sawmill`, `Furnace`, `Anvil`) gedefinieerd in `data/structures.json` met materiaalkosten, beloopbaarheid en interactief gedrag
+- [x] Bouwmenu (`B` / `[B] Build`-knop) ondersteunt toetsenbord- en muis-plaatsingspreviews met validatie van tegels, materiaalkosten en bouw-SFX
+- [x] Houten muren blokkeren beweging; deuren schakelen doorgang (`door`-SFX); geplaatste werkstations voldoen aan nabijheidscontroles; bedden activeren 100-beurten slaapherstel
+- [x] Interactie met een geplaatste Opslagkist opent `ChestModal` voor storten en opnemen met directe herberekening van draaggewicht & encumbrance
+- [x] Headless `GameSession`- en echte scene-UI-tests (`tests/test_base_building.gd`) geslaagd; EN & NL documentatie bijgewerkt voor `v0.7.0`
+
+## Mijlpaal v0.8.0: Persistente Ondergrondse Dungeon & Solo Elin Gevechten (Ticket #8)
+
+- [x] Deterministische `20×20` grot met Iron-/Silver-/Mithril-aders, verhoogde richels, vijanden, schatkist en persistente bovenwereld↔dungeon overgangen
+- [x] 3 vijanden in JSON (`Forest Slime` Predator, `Goblin Raider` Thief, `Cave Golem` Warrior) met eigen AI-patronen
+- [x] Dobbelsteenschade (`XdY+Z`), To-Hit vs. DV (`80%` ontwijklimiet), asymptotische+vlakke PV-mitigatie met Pen, post-hit crits (max die, Perception, `+25%` Dazed, `100%` Asleep), Swordsmanship & Evasion XP
+- [x] Tegelhoogte-modifiers (`Higher Ground` / `Lower Ground`) in gevechten en zichtbaar in hover-tooltips
+- [x] Auto-Combat (`F` / rechtsklik vijand / HUD) met strategie-keuze, schademitigatie en Stamina Withstand (`1 HP` overleving)
+- [x] Schone `v2.0+` companion-hooks, zwevende popups, gevechts-SFX, loot drops, live Formulelog en headless tests geslaagd (`tests/test_dungeon_combat.gd`)
+
+## Komende Mijlpalen (v0.9.0 – v1.0.0)
 - [ ] Ticket #9: Ondergrondse Grot-Dungeon (`20×20`) & Overgangen (`v0.9.0`)
 - [ ] Ticket #10: Single-Slot JSON Opslaan/Laden, Volledige E2E & Afwerking (`v1.0.0`)

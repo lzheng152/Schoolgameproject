@@ -23,6 +23,8 @@ const SFX_PATHS: Dictionary = {
 	"stairs": "res://assets/audio/stairs.wav",
 	"chest": "res://assets/audio/chest.wav",
 	"withstand": "res://assets/audio/withstand.wav",
+	"build": "res://assets/audio/build.wav",
+	"door": "res://assets/audio/door.wav",
 }
 
 var _streams: Dictionary = {}

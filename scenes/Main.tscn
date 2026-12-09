@@ -1,10 +1,12 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/Main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/ui/WorldRenderer.gd" id="2_renderer"]
 [ext_resource type="Script" path="res://scripts/ui/CharacterSheetModal.gd" id="3_charsheet"]
 [ext_resource type="Script" path="res://scripts/ui/InventoryModal.gd" id="4_inventory"]
 [ext_resource type="Script" path="res://scripts/ui/CraftingModal.gd" id="5_crafting"]
+[ext_resource type="Script" path="res://scripts/ui/BuildModal.gd" id="6_build"]
+[ext_resource type="Script" path="res://scripts/ui/ChestModal.gd" id="7_chest"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -170,6 +172,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "[K] Character Sheet"
 
+[node name="BuildButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "[B] Build"
+
 [node name="InteractButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -257,3 +264,51 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("5_crafting")
+
+[node name="BuildBanner" type="PanelContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -310.0
+offset_top = 14.0
+offset_right = 310.0
+offset_bottom = 58.0
+grow_horizontal = 2
+
+[node name="Margin" type="MarginContainer" parent="HUD/BuildBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="BuildBannerLabel" type="Label" parent="HUD/BuildBanner/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Build Mode"
+horizontal_alignment = 1
+
+[node name="BuildModal" type="Control" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_build")
+
+[node name="ChestModal" type="Control" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("7_chest")

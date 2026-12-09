@@ -11,6 +11,17 @@ All notable changes to this project are documented here by milestone version.
 - Hover tooltips displaying `(Higher Ground)` / `(Lower Ground)` and enemy stats, floating damage/crit/dodge/withstand/loot popups, enemy HP bars in `WorldRenderer.gd`, live `[Combat]` Formula Log entries, 6 dungeon tiles, 3 enemy sprites, and 7 combat/dungeon retro WAV SFX.
 - Comprehensive TDD test suite `tests/test_dungeon_combat.gd` (6 behavioral + real-scene E2E tests) and updated bilingual (EN/NL) documentation.
 
+## [v0.7.0] — Base Building, Storage Chests & Bed Sleeping
+### Added
+- External JSON structure catalog (`data/structures.json`) defining all `10` buildables (`Wood Floor`, `Wood Wall`, `Door`, `Storage Chest`, `Bed`, `Cooking Station`, `Workbench`, `Sawmill`, `Furnace`, `Anvil`) with material costs, layer (`floor` vs. `object`), walkability, interactive behavior, and station IDs, loaded via `DataRegistry.gd`.
+- `BuildingSystem.gd`: manages two-layer homestead structures (floors beneath walls/doors/stations), tile eligibility and range validation, door open/close passability toggling, station proximity queries (`has_nearby_station`, `get_nearby_stations`), Bed proximity checks, per-chest `InventoryManager` storage, and JSON serialization (`to_dict`/`from_dict`).
+- `GameSession.gd` building facade: `can_place_structure`, `place_structure`, `toggle_door`, `interact_structure`, `deposit_to_chest`, `withdraw_from_chest`, `get_chest_items`, station proximity helpers, and Bed 100-turn sleep recovery integrated with `interact()` and `sleep_at_camp()`.
+- `BuildModal.gd` (`B` key / `[B] Build` HUD button) and live keyboard/mouse placement preview mode in `Main.gd` & `WorldRenderer.gd` (green/red ghost highlight + top HUD status banner).
+- `ChestModal.gd`: two-column Backpack ↔ Storage Chest deposit/withdraw modal with live Carry Weight and Encumbrance recalculation.
+- `11` new `32×32` pixel-art structure tiles (`wood_floor`, `wood_wall`, `door_closed`, `door_open`, `storage_chest`, `bed`, `cooking_station`, `workbench`, `sawmill`, `furnace`, `anvil`) and `3` retro WAV SFX (`build.wav`, `door.wav`, `chest.wav`) in `tools/generate_assets.py` and `AudioManager.gd`.
+- Behavioral test suite `tests/test_base_building.gd` (covering all 10 buildables, placement rules, wall/door collision, station proximity, chest transfer & carry weight, bed sleep, serialization, and real-scene Build/Chest modal E2E) and visual capture script `tests/capture_base_building_screenshots.gd`.
+- Updated bilingual (EN/NL) school documentation for `v0.7.0`.
+
 ## [v0.6.0] — Farming & Improved Seed Breeding
 ### Added
 - External JSON crop table (`data/crops.json`) loaded by `DataRegistry.gd` defining all 3 farmable crops (`Wheat`, `Carrot`, `Berry Bush`) with 4 visual growth stages (`Planted` → `Sprout` → `Growing` → `Mature`), turn/day growth cadence (`1`/`2`/`3` days), base harvest yields, valid fertile soil tiles, and Farming-skill-scaled seed quality breeding parameters.
