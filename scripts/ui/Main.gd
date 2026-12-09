@@ -7,8 +7,15 @@ const TITLE_SCENE_PATH: String = "res://scenes/TitleScreen.tscn"
 
 const DAY_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
 const NIGHT_MODULATE: Color = Color(0.38, 0.44, 0.68, 1.0)
+const DUNGEON_MODULATE: Color = Color(0.82, 0.84, 0.94, 1.0)
 
 var _session: Object = null
+var _auto_combat_button: Button = null
+var _auto_style_button: Button = null
+var _hover_tooltip_panel: PanelContainer = null
+var _hover_tooltip_label: Label = null
+var _auto_combat_timer: Timer = null
+var _hovered_tile: Vector2i = Vector2i(-1, -1)
 
 @onready var _world_renderer: Node2D = %WorldRenderer
 @onready var _camera: Camera2D = %PlayerCamera
@@ -53,8 +60,75 @@ func _ready() -> void:
 	_character_sheet_modal.connect("close_requested", _close_character_sheet)
 	_inventory_modal.connect("close_requested", _close_inventory)
 	_inventory_modal.connect("session_changed", _on_inventory_session_changed)
-	_hints_label.text = "WASD/Arrows: Move & Gather  |  E: Interact  |  Space: Wait  |  I: Inventory  |  K: Character  |  R: Sleep"
+	_setup_combat_hud_controls()
+	_hints_label.text = "WASD/Arrows: Move/Attack  |  E: Interact/Stairs  |  F: Auto-Combat (or Right-Click Enemy)  |  G: Style  |  I/K/R"
 	_sync_all_views()
+
+
+func _setup_combat_hud_controls() -> void:
+	var hud_layer: CanvasLayer = get_node_or_null("HUD") as CanvasLayer
+	if hud_layer != null:
+		var combat_panel: PanelContainer = PanelContainer.new()
+		combat_panel.name = "AutoCombatPanel"
+		combat_panel.offset_left = 14.0
+		combat_panel.offset_top = 188.0
+		combat_panel.offset_right = 294.0
+		combat_panel.offset_bottom = 228.0
+		var c_margin: MarginContainer = MarginContainer.new()
+		c_margin.add_theme_constant_override("margin_left", 8)
+		c_margin.add_theme_constant_override("margin_right", 8)
+		c_margin.add_theme_constant_override("margin_top", 5)
+		c_margin.add_theme_constant_override("margin_bottom", 5)
+		var c_hbox: HBoxContainer = HBoxContainer.new()
+		c_hbox.add_theme_constant_override("separation", 6)
+
+		_auto_combat_button = Button.new()
+		_auto_combat_button.name = "AutoCombatButton"
+		_auto_combat_button.text = "[F] Auto: OFF"
+		_auto_combat_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_auto_combat_button.add_theme_font_size_override("font_size", 12)
+		_auto_combat_button.pressed.connect(func() -> void: execute_toggle_auto_combat())
+		c_hbox.add_child(_auto_combat_button)
+
+		_auto_style_button = Button.new()
+		_auto_style_button.name = "AutoStyleButton"
+		_auto_style_button.text = "[G] Balanced"
+		_auto_style_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_auto_style_button.add_theme_font_size_override("font_size", 12)
+		_auto_style_button.pressed.connect(func() -> void: execute_cycle_auto_style())
+		c_hbox.add_child(_auto_style_button)
+
+		c_margin.add_child(c_hbox)
+		combat_panel.add_child(c_margin)
+		hud_layer.add_child(combat_panel)
+
+		_hover_tooltip_panel = PanelContainer.new()
+		_hover_tooltip_panel.name = "HoverTooltipPanel"
+		_hover_tooltip_panel.visible = false
+		_hover_tooltip_panel.anchor_left = 0.5
+		_hover_tooltip_panel.anchor_right = 0.5
+		_hover_tooltip_panel.offset_left = -240.0
+		_hover_tooltip_panel.offset_top = 14.0
+		_hover_tooltip_panel.offset_right = 240.0
+		_hover_tooltip_panel.offset_bottom = 44.0
+		var margin: MarginContainer = MarginContainer.new()
+		margin.add_theme_constant_override("margin_left", 10)
+		margin.add_theme_constant_override("margin_right", 10)
+		margin.add_theme_constant_override("margin_top", 4)
+		margin.add_theme_constant_override("margin_bottom", 4)
+		_hover_tooltip_label = Label.new()
+		_hover_tooltip_label.name = "HoverTooltipLabel"
+		_hover_tooltip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hover_tooltip_label.add_theme_font_size_override("font_size", 12)
+		margin.add_child(_hover_tooltip_label)
+		_hover_tooltip_panel.add_child(margin)
+		hud_layer.add_child(_hover_tooltip_panel)
+
+	_auto_combat_timer = Timer.new()
+	_auto_combat_timer.wait_time = 0.25
+	_auto_combat_timer.one_shot = false
+	_auto_combat_timer.timeout.connect(_on_auto_combat_tick)
+	add_child(_auto_combat_timer)
 
 
 func get_session() -> Object:
@@ -127,6 +201,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _character_sheet_modal.visible:
 		return
+	if event is InputEventMouseMotion:
+		var world_pos: Vector2 = get_global_mouse_position()
+		var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+		hover_tile(tile_pos)
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			var world_pos: Vector2 = get_global_mouse_position()
+			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+			var ent: Dictionary = _session.get_entity_at(tile_pos)
+			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy":
+				execute_toggle_auto_combat(String(ent.get("uid", "")))
+				get_viewport().set_input_as_handled()
+				return
+	if event is InputEventKey:
+		var key_ev: InputEventKey = event as InputEventKey
+		if key_ev.pressed and not key_ev.echo:
+			if key_ev.keycode == KEY_F or key_ev.physical_keycode == KEY_F:
+				execute_toggle_auto_combat()
+				get_viewport().set_input_as_handled()
+				return
+			if key_ev.keycode == KEY_G or key_ev.physical_keycode == KEY_G:
+				execute_cycle_auto_style()
+				get_viewport().set_input_as_handled()
+				return
 	if event.is_action_pressed("move_up"):
 		execute_move(Vector2i(0, -1))
 		get_viewport().set_input_as_handled()
@@ -178,11 +278,65 @@ func execute_sleep() -> Dictionary:
 	return result
 
 
+func hover_tile(tile_pos: Vector2i) -> String:
+	_hovered_tile = tile_pos
+	_world_renderer.call("set_hovered_tile", tile_pos)
+	var tip: String = String(_session.get_tile_hover_tooltip(tile_pos))
+	if _hover_tooltip_panel != null and _hover_tooltip_label != null:
+		if tip.is_empty():
+			_hover_tooltip_panel.visible = false
+		else:
+			_hover_tooltip_label.text = tip
+			_hover_tooltip_panel.visible = true
+	return tip
+
+
+func execute_toggle_auto_combat(target_uid: String = "") -> Dictionary:
+	var state: Dictionary = _session.toggle_auto_combat(target_uid)
+	_play_sfx("ui_click")
+	if _auto_combat_timer != null:
+		if bool(state.get("enabled", false)):
+			_auto_combat_timer.start()
+		else:
+			_auto_combat_timer.stop()
+	_sync_all_views()
+	return state
+
+
+func execute_cycle_auto_style() -> String:
+	var style: String = String(_session.cycle_auto_combat_style())
+	_play_sfx("ui_click")
+	_sync_all_views()
+	return style
+
+
+func execute_auto_combat_step() -> Dictionary:
+	var result: Dictionary = _session.step_auto_combat()
+	_play_sfx(String(result.get("sfx", "")))
+	if _auto_combat_timer != null and not bool(_session.get_auto_combat_state().get("enabled", false)):
+		_auto_combat_timer.stop()
+	_sync_all_views()
+	return result
+
+
+func _on_auto_combat_tick() -> void:
+	if _session == null or not bool(_session.get_auto_combat_state().get("enabled", false)):
+		if _auto_combat_timer != null:
+			_auto_combat_timer.stop()
+		return
+	execute_auto_combat_step()
+
+
 func _sync_all_views() -> void:
+	var popups: Array[Dictionary] = _session.pop_floating_popups()
+	if not popups.is_empty():
+		_world_renderer.call("add_popups", popups)
 	_world_renderer.call("refresh")
 	_camera.position = _world_renderer.call("get_player_world_position")
 	_update_night_tint()
 	_update_hud()
+	if _hovered_tile.x >= 0:
+		hover_tile(_hovered_tile)
 	if _character_sheet_modal != null and _character_sheet_modal.visible:
 		_character_sheet_modal.call("refresh_from_session", _session)
 	if _inventory_modal != null and _inventory_modal.visible:
@@ -190,6 +344,9 @@ func _sync_all_views() -> void:
 
 
 func _update_night_tint() -> void:
+	if bool(_session.is_in_dungeon()):
+		_night_modulate.color = DUNGEON_MODULATE
+		return
 	var time_state: Dictionary = _session.get_time_state()
 	var strength: float = float(time_state.get("night_tint_strength", 0.0))
 	_night_modulate.color = DAY_MODULATE.lerp(NIGHT_MODULATE, clampf(strength, 0.0, 1.0))
@@ -230,7 +387,13 @@ func _update_hud() -> void:
 		_weight_label.text = "Carry Weight: %.1f / %.1f kg" % [wt, max_wt]
 		_weight_label.remove_theme_color_override("font_color")
 
-	_sleep_button.disabled = not bool(_session.is_near_camp_mat())
+	_sleep_button.disabled = not bool(_session.is_near_camp_mat()) or bool(_session.is_in_dungeon())
+	var ac_state: Dictionary = _session.get_auto_combat_state()
+	if _auto_combat_button != null:
+		var ac_on: bool = bool(ac_state.get("enabled", false))
+		_auto_combat_button.text = "[F] Auto: ON" if ac_on else "[F] Auto: OFF"
+	if _auto_style_button != null:
+		_auto_style_button.text = "[G] %s" % String(ac_state.get("style", "balanced")).capitalize()
 
 	var t: Dictionary = _session.get_time_state()
 	_day_turn_label.text = "Day %d  •  Turn %d/%d  •  %s" % [
@@ -270,6 +433,10 @@ func _update_hud() -> void:
 				color_hex = "#ffd866"
 			"warning":
 				color_hex = "#ff9f66"
+			"combat":
+				color_hex = "#ff9e80"
+			"crit":
+				color_hex = "#ffd866"
 			"collapse":
 				color_hex = "#ff6b6b"
 			_:

@@ -46,3 +46,16 @@
 - **Datagedreven Materiaalhardheid-progressie:** Door `min_tool_hardness` in `data/materials.json` op te nemen ontgrendelt elke materiaalklasse netjes de volgende (`Wood` mijnt `Stone`, `Stone` mijnt `Copper`, `Copper` mijnt `Iron`, `Iron` mijnt `Silver`, `Steel/Silver` mijnt `Mithril`) zonder hardgecodeerde uitzonderingen.
 - **Contextgevoelige Interactie (`E`) vs. Wachten (`Space`):** Door `E` (`interact()`) te scheiden van `Space` (`wait_turn()`) kunnen spelers met één toets de geit melken, paddenstoelen plukken of aangrenzende bronnen verzamelen, terwijl puur wachten en bump-to-gather behouden blijven.
 - **Visuele Verificatie:** `inventory_equipment.png` en bijgewerkte `overworld_day.png` op `1280×720` gegenereerd en geïnspecteerd op scherpe paddenstoelsprites, 3-koloms Inventaris-lay-out en live encumbrance-updates.
+
+---
+
+## Mijlpaal v0.8.0: Persistente Ondergrondse Dungeon & Solo Elin Gevechten (Ticket #8)
+
+### Doelen
+- Een deterministische `20×20` ondergrondse grot-dungeon (`DungeonGenerator.gd`) bouwen met Iron-/Silver-/Mithril-aders, verhoogde richels, vijanden en een schatkist, waarbij beide kaarten hun volledige status behouden.
+- De volledige solo *Elin*-gevechtspijplijn (`CombatSystem.gd`), drie JSON-gedreven vijandtypes (`data/enemies.json`, `EnemyAI.gd`), tegelhoogte-modifiers met hover-tooltips, Auto-Combat met Stamina Withstand, zwevende popups, loot drops en live Formulelog opleveren met schone `v2.0+` companion-hooks.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Zuivere Gevechts- & AI-modules (`CombatSystem.gd`, `EnemyAI.gd`):** Door gevechtsformules en AI-beslissingen zuiver en RNG-geïnjecteerd te houden, is elke *Elin*-formule (80% DV-limiet, asymptotische+vlakke PV met Pen, post-hit max-die crits, hoogte-modifiers en companion-hooks) deterministisch en betrouwbaar getest.
+- **Persistente Multi-Map-opslag in `GameSession`:** Door `_maps["overworld"]` en `_maps["dungeon"]` volledig bij te houden blijven gemijnde aders, verslagen vijanden, verkende tegels en geopende schatkisten behouden over trapovergangen, en keert de speler bij collapse in de dungeon veilig terug naar het startkamp in de bovenwereld.
+- **Additieve HUD-bediening voor Parallelle Merge-hygiëne:** Het dynamisch aanmaken van de Auto-Combat-knoppen en Hover-tooltip in `Main.gd` voorkomt conflicten in `Main.tscn` terwijl zowel toetsenbord (`F`/`G`) als muis (rechtsklik op vijand, hover) direct werken.

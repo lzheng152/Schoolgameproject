@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v0.8.0] — Persistent Underground Dungeon & Solo Elin Combat
+### Added
+- `DungeonGenerator.gd`: deterministic seeded `20×20` multi-room underground cavern with `dungeon_stairs_up`, elevated `cavern_ledge` tiles, guaranteed `Iron`, `Silver`, and `Mithril` ore veins, a lootable reward `treasure_chest`, and tougher enemies (`Goblin Raider`, `Cave Golem`). Both overworld and dungeon maps persist explored, depleted, slain, and looted states across seamless stair transitions (`E` / `descend_dungeon` / `ascend_dungeon`).
+- `data/enemies.json` loaded by `DataRegistry.gd` and `EnemyAI.gd`: defines `Forest Slime` (`Predator` AI), `Goblin Raider` (`Thief` AI with supply pilfering and wounded/post-theft retreat), and `Cave Golem` (`Warrior` AI with heavy Daze-inflicting blows), plus heightened nighttime overworld aggro range.
+- `CombatSystem.gd`: full solo *Elin* combat pipeline implementing tabletop dice damage (`XdY+Z`), To-Hit vs. DV (`80%` dodge cap), PV asymptotic + flat mitigation partially bypassed by weapon `Pen`, post-hit Critical Hits (maximum weapon die roll, `Perception` scaling, `+25%` vs. Dazed, `100%` vs. Asleep), tile elevation Height Adjustment (`Higher Ground` / `Lower Ground` Hit & DV modifiers), Auto-Combat incoming mitigation, and clean `v2.0+` companion extension hooks (`pre_target_selection`, `pre_hit_redirect`, `post_mitigation_absorb`).
+- Auto-Combat (`F` hotkey, right-click enemy, or HUD button) with selectable strategy (`Balanced`, `Aggressive`, `Defensive` via `G` / HUD button) and **Stamina Withstand** (survive lethal blows at `1 HP` by spending `15` Stamina).
+- Hover tooltips displaying `(Higher Ground)` / `(Lower Ground)` and enemy stats, floating damage/crit/dodge/withstand/loot popups, enemy HP bars in `WorldRenderer.gd`, live `[Combat]` Formula Log entries, 6 dungeon tiles, 3 enemy sprites, and 7 combat/dungeon retro WAV SFX.
+- Comprehensive TDD test suite `tests/test_dungeon_combat.gd` (6 behavioral + real-scene E2E tests; 23 passed, 0 failed) and updated bilingual (EN/NL) documentation.
+
 ## [v0.4.0] — Inventory, Equipment Slots, Modular Item Factory & Resource Gathering
 ### Added
 - External JSON tables for `16` base item types (`data/item_types.json`), `4` quality tiers (`data/qualities.json`), `7` ingredients (`data/ingredients.json`), material `min_tool_hardness` gating (`data/materials.json`), and `wild_mushroom` tiles (`data/tiles.json`), loaded via `DataRegistry.gd`.

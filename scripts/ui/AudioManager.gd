@@ -13,6 +13,13 @@ const SFX_PATHS: Dictionary = {
 	"fish": "res://assets/audio/fish.wav",
 	"gather": "res://assets/audio/gather.wav",
 	"equip": "res://assets/audio/equip.wav",
+	"hit": "res://assets/audio/hit.wav",
+	"crit": "res://assets/audio/crit.wav",
+	"dodge": "res://assets/audio/dodge.wav",
+	"enemy_die": "res://assets/audio/enemy_die.wav",
+	"stairs": "res://assets/audio/stairs.wav",
+	"chest": "res://assets/audio/chest.wav",
+	"withstand": "res://assets/audio/withstand.wav",
 }
 
 var _streams: Dictionary = {}

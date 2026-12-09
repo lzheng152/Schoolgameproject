@@ -347,6 +347,114 @@ def synth_tone(
     return out
 
 
+def gen_cavern_floor() -> List[List[Color]]:
+    c = make_canvas((48, 46, 56, 255))
+    add_dither(c, [(42, 40, 50, 255), (56, 54, 66, 255), (38, 36, 46, 255)], 801, 35)
+    for px, py in [(6, 10), (19, 6), (25, 22), (11, 26)]:
+        fill_rect(c, px, py, 2, 1, (66, 64, 78, 255))
+    return c
+
+
+def gen_cavern_ledge() -> List[List[Color]]:
+    c = make_canvas((68, 66, 80, 255))
+    add_dither(c, [(60, 58, 72, 255), (78, 76, 92, 255)], 802, 32)
+    fill_rect(c, 0, 0, 32, 3, (104, 102, 120, 255))
+    fill_rect(c, 0, 29, 32, 3, (34, 32, 42, 255))
+    return c
+
+
+def gen_cavern_wall() -> List[List[Color]]:
+    c = make_canvas((26, 24, 34, 255))
+    add_dither(c, [(20, 18, 28, 255), (36, 34, 46, 255), (44, 42, 54, 255)], 803, 40)
+    fill_rect(c, 2, 3, 28, 10, (48, 46, 60, 255))
+    fill_rect(c, 4, 16, 24, 12, (40, 38, 52, 255))
+    fill_rect(c, 2, 3, 28, 2, (68, 66, 82, 255))
+    return c
+
+
+def gen_dungeon_stairs_up() -> List[List[Color]]:
+    c = gen_cavern_floor()
+    fill_rect(c, 4, 4, 24, 24, (74, 70, 82, 255))
+    fill_rect(c, 6, 6, 20, 20, (112, 106, 92, 255))
+    for i in range(4):
+        y = 8 + i * 4
+        shade = 190 - i * 24
+        fill_rect(c, 8, y, 16, 3, (shade, shade - 8, shade - 22, 255))
+    # Warm daylight glow at top of stairs
+    fill_rect(c, 10, 6, 12, 3, (236, 224, 164, 255))
+    return c
+
+
+def gen_treasure_chest() -> List[List[Color]]:
+    c = gen_cavern_floor()
+    fill_rect(c, 5, 10, 22, 16, (124, 76, 36, 255))
+    fill_rect(c, 6, 11, 20, 6, (152, 96, 46, 255))
+    fill_rect(c, 5, 16, 22, 2, (220, 186, 64, 255))
+    fill_rect(c, 5, 10, 22, 2, (212, 174, 58, 255))
+    fill_rect(c, 5, 24, 22, 2, (196, 158, 52, 255))
+    fill_rect(c, 14, 15, 4, 5, (248, 220, 92, 255))
+    fill_rect(c, 15, 17, 2, 2, (58, 42, 20, 255))
+    return c
+
+
+def gen_treasure_chest_open() -> List[List[Color]]:
+    c = gen_cavern_floor()
+    fill_rect(c, 5, 8, 22, 6, (98, 60, 28, 255))
+    fill_rect(c, 5, 14, 22, 12, (118, 72, 34, 255))
+    fill_rect(c, 7, 15, 18, 6, (44, 34, 26, 255))
+    fill_rect(c, 5, 14, 22, 2, (186, 150, 56, 255))
+    fill_rect(c, 5, 24, 22, 2, (168, 134, 48, 255))
+    return c
+
+
+def gen_forest_slime() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    fill_circle(c, 16.0, 20.0, 9.5, (48, 172, 86, 255))
+    fill_circle(c, 16.0, 18.0, 8.0, (74, 212, 112, 255))
+    fill_rect(c, 8, 22, 16, 5, (40, 148, 74, 255))
+    # Glossy highlight
+    fill_rect(c, 11, 13, 3, 2, (184, 252, 198, 255))
+    # Eyes
+    fill_rect(c, 12, 18, 2, 3, (22, 46, 28, 255))
+    fill_rect(c, 18, 18, 2, 3, (22, 46, 28, 255))
+    return c
+
+
+def gen_goblin_raider() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Cloak / body
+    fill_rect(c, 10, 15, 12, 11, (114, 58, 44, 255))
+    fill_rect(c, 11, 25, 4, 4, (72, 46, 36, 255))
+    fill_rect(c, 17, 25, 4, 4, (72, 46, 36, 255))
+    # Goblin head & pointed ears
+    fill_circle(c, 16.0, 11.0, 5.5, (108, 168, 78, 255))
+    fill_rect(c, 6, 10, 5, 2, (94, 150, 68, 255))
+    fill_rect(c, 21, 10, 5, 2, (94, 150, 68, 255))
+    # Red eyes
+    fill_rect(c, 13, 10, 2, 2, (236, 68, 56, 255))
+    fill_rect(c, 17, 10, 2, 2, (236, 68, 56, 255))
+    # Dagger in hand
+    fill_rect(c, 22, 14, 2, 8, (196, 206, 218, 255))
+    fill_rect(c, 21, 21, 4, 2, (148, 112, 56, 255))
+    return c
+
+
+def gen_cave_golem() -> List[List[Color]]:
+    c = make_canvas((0, 0, 0, 0))
+    # Heavy stone torso & shoulders
+    fill_rect(c, 6, 9, 20, 14, (112, 110, 124, 255))
+    fill_rect(c, 4, 11, 5, 12, (92, 90, 104, 255))
+    fill_rect(c, 23, 11, 5, 12, (92, 90, 104, 255))
+    fill_rect(c, 8, 22, 6, 7, (84, 82, 96, 255))
+    fill_rect(c, 18, 22, 6, 7, (84, 82, 96, 255))
+    # Head + glowing amber core/eyes
+    fill_rect(c, 11, 4, 10, 7, (128, 126, 142, 255))
+    fill_rect(c, 13, 6, 2, 2, (250, 194, 68, 255))
+    fill_rect(c, 17, 6, 2, 2, (250, 194, 68, 255))
+    fill_rect(c, 14, 14, 4, 4, (242, 152, 52, 255))
+    return c
+
+
 def generate_all() -> None:
     tiles: Dict[str, List[List[Color]]] = {
         "grass.png": gen_grass(),
@@ -362,6 +470,12 @@ def generate_all() -> None:
         "homestead_dirt.png": gen_homestead_dirt(),
         "camp_mat.png": gen_camp_mat(),
         "dungeon_entrance.png": gen_dungeon_entrance(),
+        "cavern_floor.png": gen_cavern_floor(),
+        "cavern_ledge.png": gen_cavern_ledge(),
+        "cavern_wall.png": gen_cavern_wall(),
+        "dungeon_stairs_up.png": gen_dungeon_stairs_up(),
+        "treasure_chest.png": gen_treasure_chest(),
+        "treasure_chest_open.png": gen_treasure_chest_open(),
     }
     for name, pixels in tiles.items():
         write_png(TILES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
@@ -369,6 +483,9 @@ def generate_all() -> None:
     sprites: Dict[str, List[List[Color]]] = {
         "player.png": gen_player(),
         "homestead_goat.png": gen_homestead_goat(),
+        "forest_slime.png": gen_forest_slime(),
+        "goblin_raider.png": gen_goblin_raider(),
+        "cave_golem.png": gen_cave_golem(),
     }
     for name, pixels in sprites.items():
         write_png(SPRITES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
@@ -401,6 +518,31 @@ def generate_all() -> None:
         "equip.wav": (
             synth_tone(0.045, 300.0, 460.0, "square", 0.18)
             + synth_tone(0.06, 460.0, 620.0, "triangle", 0.18)
+        ),
+        "hit.wav": (
+            synth_tone(0.045, 240.0, 90.0, "square", 0.24)
+            + synth_tone(0.05, 140.0, 65.0, "triangle", 0.20)
+        ),
+        "crit.wav": (
+            synth_tone(0.05, 580.0, 880.0, "square", 0.24)
+            + synth_tone(0.09, 320.0, 110.0, "square", 0.24)
+        ),
+        "dodge.wav": synth_tone(0.07, 620.0, 920.0, "sine", 0.18),
+        "enemy_die.wav": (
+            synth_tone(0.08, 300.0, 140.0, "square", 0.22)
+            + synth_tone(0.12, 140.0, 60.0, "triangle", 0.22)
+        ),
+        "stairs.wav": (
+            synth_tone(0.07, 420.0, 320.0, "triangle", 0.20)
+            + synth_tone(0.08, 320.0, 220.0, "triangle", 0.20)
+        ),
+        "chest.wav": (
+            synth_tone(0.07, 440.0, 554.37, "triangle", 0.22)
+            + synth_tone(0.12, 659.25, 880.0, "triangle", 0.24)
+        ),
+        "withstand.wav": (
+            synth_tone(0.08, 260.0, 520.0, "square", 0.24)
+            + synth_tone(0.14, 520.0, 780.0, "triangle", 0.24)
         ),
     }
     for name, samples in sfx.items():

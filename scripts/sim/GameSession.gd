@@ -9,6 +9,9 @@ const OverworldGeneratorScript := preload("res://scripts/sim/OverworldGenerator.
 const CharacterProgressionScript := preload("res://scripts/sim/CharacterProgression.gd")
 const ItemFactoryScript := preload("res://scripts/sim/ItemFactory.gd")
 const InventoryManagerScript := preload("res://scripts/sim/InventoryManager.gd")
+const DungeonGeneratorScript := preload("res://scripts/sim/DungeonGenerator.gd")
+const CombatSystemScript := preload("res://scripts/sim/CombatSystem.gd")
+const EnemyAIScript := preload("res://scripts/sim/EnemyAI.gd")
 
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
@@ -43,6 +46,10 @@ const FORAGE_BASE_XP: float = 10.0
 const MILK_TURNS: int = 1
 const MILK_STAMINA_COST: int = 1
 
+const ATTACK_STAMINA_COST: int = 2
+const WITHSTAND_STAMINA_COST: int = 15
+const AUTO_COMBAT_STYLES: Array[String] = ["balanced", "aggressive", "defensive"]
+
 var _registry: DataRegistryScript = DataRegistryScript.new()
 var _progression: CharacterProgressionScript = CharacterProgressionScript.new()
 var _item_factory: ItemFactoryScript = ItemFactoryScript.new()
@@ -69,6 +76,19 @@ var _collapse_count: int = 0
 var _goat_last_milked_day: int = 0
 var _action_log: Array[Dictionary] = []
 
+var _active_map_id: String = "overworld"
+var _maps: Dictionary = {}
+var _dungeon_stairs_up_pos: Vector2i = Vector2i.ZERO
+var _dungeon_chest_pos: Vector2i = Vector2i.ZERO
+var _auto_combat_enabled: bool = false
+var _auto_combat_style: String = "balanced"
+var _auto_combat_target_uid: String = ""
+var _player_dazed_turns: int = 0
+var _player_asleep_turns: int = 0
+var _combat_hooks: Dictionary = {}
+var _floating_popups: Array[Dictionary] = []
+var _test_enemy_counter: int = 1
+
 
 func _init() -> void:
 	_registry.load_all()
@@ -94,6 +114,34 @@ func start_new_game(world_seed: int = 0) -> void:
 	_player_pos = world_data["player_start"]
 	_camp_mat_pos = world_data["camp_mat_pos"]
 	_dungeon_entrance_pos = world_data["dungeon_entrance_pos"]
+
+	_active_map_id = "overworld"
+	_auto_combat_enabled = false
+	_auto_combat_style = "balanced"
+	_auto_combat_target_uid = ""
+	_player_dazed_turns = 0
+	_player_asleep_turns = 0
+	_floating_popups.clear()
+	_test_enemy_counter = 1
+	_spawn_overworld_enemies()
+	var dungeon_data: Dictionary = DungeonGeneratorScript.generate(_world_seed, _registry)
+	_dungeon_stairs_up_pos = dungeon_data["stairs_up_pos"]
+	_dungeon_chest_pos = dungeon_data["chest_pos"]
+	_maps = {
+		"overworld": {
+			"width": _map_width,
+			"height": _map_height,
+			"tiles": _tiles,
+			"entities": _entities,
+		},
+		"dungeon": {
+			"width": int(dungeon_data["width"]),
+			"height": int(dungeon_data["height"]),
+			"tiles": dungeon_data["tiles"],
+			"entities": dungeon_data["entities"],
+		},
+	}
+	_mark_explored_around(_player_pos, 4)
 
 	_day = 1
 	_turn_in_day = 0
@@ -713,7 +761,7 @@ func mine_tile(target_pos: Vector2i) -> Dictionary:
 	var dur_res: Dictionary = _inventory.damage_tool(tool_uid, 1)
 	var tool_broken: bool = bool(dur_res.get("broken", false))
 
-	tile["tile_id"] = "highland_ground"
+	tile["tile_id"] = "cavern_floor" if String(tile.get("biome", "")) == "underground_cavern" else "highland_ground"
 	tile.erase("ore_material")
 	var ore_item: Dictionary = create_item("ore", ore_mat_id, "normal", 1)
 	add_item_to_inventory(ore_item)
@@ -907,6 +955,25 @@ func gather_at(target_pos: Vector2i) -> Dictionary:
 
 
 func interact() -> Dictionary:
+	# 0. Standing on dungeon stairs (descend or ascend)
+	var cur_tid: String = String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", ""))
+	if cur_tid == "dungeon_entrance" and _active_map_id == "overworld":
+		return descend_dungeon()
+	if cur_tid == "dungeon_stairs_up" and _active_map_id == "dungeon":
+		return ascend_dungeon()
+
+	# 0b. Adjacent treasure chest or hostile enemy
+	var cardinal_dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for d: Vector2i in cardinal_dirs:
+		var adj: Vector2i = _player_pos + d
+		if not is_in_bounds(adj):
+			continue
+		if String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", "")) == "treasure_chest":
+			return open_treasure_chest(adj)
+		var adj_ent: Dictionary = get_entity_at(adj)
+		if not adj_ent.is_empty() and String(adj_ent.get("kind", "")) == "enemy":
+			return attack_enemy(String(adj_ent.get("uid", "")))
+
 	# 1. Standing on wild mushroom
 	if String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", "")) == "wild_mushroom":
 		return forage_at(_player_pos)
@@ -1019,6 +1086,8 @@ func move_player(dir: Vector2i) -> Dictionary:
 
 	var blocking_entity: Dictionary = get_entity_at(target)
 	if not blocking_entity.is_empty() and bool(blocking_entity.get("blocking", false)):
+		if String(blocking_entity.get("kind", "")) == "enemy":
+			return attack_enemy(String(blocking_entity.get("uid", "")))
 		var ename: String = String(blocking_entity.get("display_name", "something"))
 		if String(blocking_entity.get("id", "")) == "homestead_goat":
 			_log("You gently bump into the %s. Press E to milk it." % ename, "interact")
@@ -1029,6 +1098,8 @@ func move_player(dir: Vector2i) -> Dictionary:
 	var target_tile: Dictionary = _tiles[target.y][target.x]
 	var tile_id: String = String(target_tile["tile_id"])
 	if not _registry.is_tile_walkable(tile_id):
+		if tile_id == "treasure_chest":
+			return open_treasure_chest(target)
 		if tile_id == "tree":
 			return chop_tree(target)
 		if tile_id == "rock_wall" or tile_id == "ore_vein":
@@ -1042,6 +1113,7 @@ func move_player(dir: Vector2i) -> Dictionary:
 
 	var prev_biome: String = get_biome_at(_player_pos)
 	_player_pos = target
+	_mark_explored_around(_player_pos, 4)
 	var new_biome: String = get_biome_at(_player_pos)
 
 	var stamina_cost: int = BASE_MOVE_STAMINA_COST + int(enc["extra_stamina_cost"])
@@ -1132,11 +1204,23 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 				"warning"
 			)
 
+	if not collapsed and apply_hunger_tick and amount <= 5:
+		var enemy_adv: Dictionary = _process_enemy_turns(amount)
+		if bool(enemy_adv.get("collapsed", false)):
+			collapsed = true
+			day_changed = true
+
 	return {"day_changed": day_changed, "collapsed": collapsed}
 
 
 func _trigger_collapse(source: String) -> Dictionary:
 	_collapse_count += 1
+	if _active_map_id != "overworld":
+		_switch_map("overworld")
+	_auto_combat_enabled = false
+	_auto_combat_target_uid = ""
+	_player_dazed_turns = 0
+	_player_asleep_turns = 0
 	_player_pos = _camp_mat_pos
 
 	var turns_to_morning: int = TURNS_PER_DAY - _turn_in_day
@@ -1180,3 +1264,644 @@ func _log(message: String, category: String = "info") -> void:
 	})
 	if _action_log.size() > MAX_ACTION_LOG_ENTRIES:
 		_action_log.pop_front()
+
+
+# ==============================================================================
+# Persistent Underground Dungeon & Solo Elin Combat (v0.8.0)
+# ==============================================================================
+
+func get_active_map_id() -> String:
+	return _active_map_id
+
+
+func is_in_dungeon() -> bool:
+	return _active_map_id == "dungeon"
+
+
+func get_dungeon_stairs_up_pos() -> Vector2i:
+	return _dungeon_stairs_up_pos
+
+
+func get_dungeon_chest_pos() -> Vector2i:
+	return _dungeon_chest_pos
+
+
+func register_combat_hook(stage: String, callback: Callable) -> void:
+	_combat_hooks[stage] = callback
+
+
+func clear_combat_hooks() -> void:
+	_combat_hooks.clear()
+
+
+func pop_floating_popups() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p: Dictionary in _floating_popups:
+		out.append(p.duplicate(true))
+	_floating_popups.clear()
+	return out
+
+
+func _emit_popup(pos: Vector2i, text: String, color: Color = Color(1.0, 0.92, 0.72, 1.0), kind: String = "info") -> void:
+	_floating_popups.append({
+		"pos": pos,
+		"text": text,
+		"color": color,
+		"kind": kind,
+	})
+
+
+func _switch_map(target_map_id: String) -> void:
+	if not _maps.has(target_map_id) or target_map_id == _active_map_id:
+		return
+	# Persist current map references
+	_maps[_active_map_id] = {
+		"width": _map_width,
+		"height": _map_height,
+		"tiles": _tiles,
+		"entities": _entities,
+	}
+	var dest: Dictionary = _maps[target_map_id]
+	_active_map_id = target_map_id
+	_map_width = int(dest["width"])
+	_map_height = int(dest["height"])
+	_tiles = dest["tiles"]
+	_entities = dest["entities"]
+
+
+func _mark_explored_around(center: Vector2i, radius: int) -> void:
+	for dy: int in range(-radius, radius + 1):
+		for dx: int in range(-radius, radius + 1):
+			var p: Vector2i = center + Vector2i(dx, dy)
+			if is_in_bounds(p):
+				(_tiles[p.y][p.x] as Dictionary)["explored"] = true
+
+
+func _spawn_overworld_enemies() -> void:
+	var spawn_specs: Array[Dictionary] = [
+		{"enemy_id": "forest_slime", "biome": "meadow_forest"},
+		{"enemy_id": "forest_slime", "biome": "meadow_forest"},
+		{"enemy_id": "goblin_raider", "biome": "rocky_highlands"},
+	]
+	var used: Dictionary = {}
+	var counter: int = 1
+	for spec: Dictionary in spawn_specs:
+		var target_biome: String = String(spec["biome"])
+		var candidates: Array[Vector2i] = []
+		for y: int in range(2, _map_height - 2):
+			for x: int in range(2, _map_width - 2):
+				var p: Vector2i = Vector2i(x, y)
+				if used.has(p):
+					continue
+				if absi(p.x - _player_pos.x) + absi(p.y - _player_pos.y) < 10:
+					continue
+				if p == _dungeon_entrance_pos:
+					continue
+				var t: Dictionary = _tiles[y][x]
+				if String(t.get("biome", "")) == target_biome and _registry.is_tile_walkable(String(t.get("tile_id", ""))):
+					candidates.append(p)
+		if not candidates.is_empty():
+			var pick: Vector2i = candidates[_rng.randi_range(0, candidates.size() - 1)]
+			used[pick] = true
+			var ent: Dictionary = DungeonGeneratorScript.create_enemy_entity(
+				_registry,
+				String(spec["enemy_id"]),
+				pick,
+				"overworld_enemy_%d" % counter
+			)
+			if not ent.is_empty():
+				_entities.append(ent)
+				counter += 1
+
+
+func spawn_enemy_for_test(enemy_id: String, pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(pos):
+		return {}
+	var uid: String = "test_enemy_%d" % _test_enemy_counter
+	_test_enemy_counter += 1
+	var ent: Dictionary = DungeonGeneratorScript.create_enemy_entity(_registry, enemy_id, pos, uid)
+	if ent.is_empty():
+		return {}
+	_entities.append(ent)
+	return ent.duplicate(true)
+
+
+func descend_dungeon() -> Dictionary:
+	if _active_map_id != "overworld":
+		return {"ok": false, "reason": "already_in_dungeon", "turns_spent": 0, "sfx": "bump"}
+	if not _is_adjacent_or_same(_dungeon_entrance_pos):
+		_log("Move onto or beside the Cavern Dungeon Entrance to descend.", "blocked")
+		return {"ok": false, "reason": "not_at_entrance", "turns_spent": 0, "sfx": "bump"}
+	_auto_combat_enabled = false
+	_auto_combat_target_uid = ""
+	_switch_map("dungeon")
+	_player_pos = _dungeon_stairs_up_pos
+	_mark_explored_around(_player_pos, 4)
+	_log("You descend into the Underground Cavern (20x20). Watch for Goblin Raiders and Cave Golems!", "world")
+	_emit_popup(_player_pos, "Cavern Depth 1", Color(0.75, 0.85, 1.0, 1.0), "world")
+	return {
+		"ok": true,
+		"action": "descend_dungeon",
+		"map_id": _active_map_id,
+		"pos": _player_pos,
+		"turns_spent": 0,
+		"sfx": "stairs",
+	}
+
+
+func ascend_dungeon() -> Dictionary:
+	if _active_map_id != "dungeon":
+		return {"ok": false, "reason": "not_in_dungeon", "turns_spent": 0, "sfx": "bump"}
+	if not _is_adjacent_or_same(_dungeon_stairs_up_pos):
+		_log("Move onto or beside the Cavern Stairs Up to return to the overworld.", "blocked")
+		return {"ok": false, "reason": "not_at_stairs", "turns_spent": 0, "sfx": "bump"}
+	_auto_combat_enabled = false
+	_auto_combat_target_uid = ""
+	_switch_map("overworld")
+	_player_pos = _dungeon_entrance_pos
+	_mark_explored_around(_player_pos, 4)
+	_log("You climb back up to the Rocky Highlands overworld.", "world")
+	return {
+		"ok": true,
+		"action": "ascend_dungeon",
+		"map_id": _active_map_id,
+		"pos": _player_pos,
+		"turns_spent": 0,
+		"sfx": "stairs",
+	}
+
+
+func use_stairs() -> Dictionary:
+	if _active_map_id == "overworld":
+		return descend_dungeon()
+	return ascend_dungeon()
+
+
+func open_treasure_chest(target_pos: Vector2i) -> Dictionary:
+	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
+	if String(tile.get("tile_id", "")) != "treasure_chest" or bool(tile.get("chest_looted", false)):
+		return {"ok": false, "reason": "already_looted", "turns_spent": 0, "sfx": "bump"}
+
+	tile["tile_id"] = "treasure_chest_open"
+	tile["chest_looted"] = true
+
+	var rewards: Array[Dictionary] = [
+		create_item("sword", "silver", "fine", 1),
+		create_item("ore", "mithril", "normal", 2),
+		create_item("ingot", "iron", "normal", 2),
+	]
+	var reward_names: PackedStringArray = PackedStringArray()
+	for it: Dictionary in rewards:
+		add_item_to_inventory(it)
+		var cnt: int = int(it.get("count", 1))
+		reward_names.append("%s%s" % [String(it["display_name"]), " x%d" % cnt if cnt > 1 else ""])
+
+	_log("[Treasure] Opened Ancient Treasure Chest -> %s!" % ", ".join(reward_names), "level_up")
+	_emit_popup(target_pos, "+TREASURE!", Color(1.0, 0.88, 0.35, 1.0), "loot")
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "open_chest",
+		"pos": target_pos,
+		"rewards": rewards,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "chest",
+	}
+
+
+func get_auto_combat_state() -> Dictionary:
+	return {
+		"enabled": _auto_combat_enabled,
+		"style": _auto_combat_style,
+		"target_uid": _auto_combat_target_uid,
+		"player_dazed_turns": _player_dazed_turns,
+	}
+
+
+func set_auto_combat(enabled: bool, target_uid: String = "", style: String = "") -> Dictionary:
+	_auto_combat_enabled = enabled
+	if not style.is_empty() and style in AUTO_COMBAT_STYLES:
+		_auto_combat_style = style
+	if enabled:
+		if not target_uid.is_empty():
+			_auto_combat_target_uid = target_uid
+		_log("[Auto-Combat] ENABLED (%s style; Stamina Withstand active)." % _auto_combat_style.capitalize(), "system")
+	else:
+		_auto_combat_target_uid = ""
+		_log("[Auto-Combat] Disabled.", "info")
+	return get_auto_combat_state()
+
+
+func toggle_auto_combat(target_uid: String = "") -> Dictionary:
+	if _auto_combat_enabled and (target_uid.is_empty() or target_uid == _auto_combat_target_uid):
+		return set_auto_combat(false)
+	return set_auto_combat(true, target_uid)
+
+
+func cycle_auto_combat_style() -> String:
+	var idx: int = AUTO_COMBAT_STYLES.find(_auto_combat_style)
+	_auto_combat_style = AUTO_COMBAT_STYLES[(idx + 1) % AUTO_COMBAT_STYLES.size()]
+	_log("[Auto-Combat] Strategy set to %s." % _auto_combat_style.capitalize(), "system")
+	return _auto_combat_style
+
+
+func step_auto_combat() -> Dictionary:
+	if not _auto_combat_enabled:
+		return {"ok": false, "reason": "auto_combat_disabled", "turns_spent": 0, "sfx": ""}
+	var target: Dictionary = _find_auto_combat_target()
+	if target.is_empty():
+		set_auto_combat(false)
+		return {"ok": false, "reason": "no_target", "turns_spent": 0, "sfx": ""}
+
+	var tpos: Vector2i = target.get("pos", Vector2i.ZERO)
+	var dist: int = absi(tpos.x - _player_pos.x) + absi(tpos.y - _player_pos.y)
+	if dist <= 1:
+		return attack_enemy(String(target["uid"]))
+
+	# Step toward target enemy
+	var step: Vector2i = EnemyAIScript._pick_step_toward(_player_pos, tpos, func(p: Vector2i) -> bool:
+		return _is_tile_walkable_for_actor(p, "")
+	)
+	if step != _player_pos:
+		return move_player(step - _player_pos)
+	return wait_turn()
+
+
+func _find_auto_combat_target() -> Dictionary:
+	if not _auto_combat_target_uid.is_empty():
+		for e: Dictionary in _entities:
+			if String(e.get("uid", "")) == _auto_combat_target_uid and String(e.get("kind", "")) == "enemy":
+				return e
+	var best: Dictionary = {}
+	var best_dist: int = 999
+	for e: Dictionary in _entities:
+		if String(e.get("kind", "")) != "enemy":
+			continue
+		var p: Vector2i = e.get("pos", Vector2i.ZERO)
+		var d: int = absi(p.x - _player_pos.x) + absi(p.y - _player_pos.y)
+		if d < best_dist and d <= 10:
+			best_dist = d
+			best = e
+	if not best.is_empty():
+		_auto_combat_target_uid = String(best["uid"])
+	return best
+
+
+func get_tile_hover_tooltip(pos: Vector2i) -> String:
+	if not is_in_bounds(pos):
+		return ""
+	var tile: Dictionary = _tiles[pos.y][pos.x]
+	var tid: String = String(tile.get("tile_id", ""))
+	var tdef: Dictionary = _registry.get_tile_def(tid)
+	var tname: String = String(tdef.get("display_name", tid.capitalize()))
+	var elev: int = int(tile.get("elevation", 0))
+	var player_elev: int = get_elevation_at(_player_pos)
+	var elev_mod: Dictionary = CombatSystemScript.compute_elevation_modifiers(player_elev, elev)
+	var elev_label: String = String(elev_mod["label"])
+
+	var parts: PackedStringArray = PackedStringArray()
+	var header: String = "%s (Elev %d)" % [tname, elev]
+	if tid == "ore_vein":
+		var ore_mat: String = String(tile.get("ore_material", "copper")).capitalize()
+		header = "%s Vein (Elev %d)" % [ore_mat, elev]
+	if not elev_label.is_empty():
+		header += " %s" % elev_label
+	parts.append(header)
+
+	var ent: Dictionary = get_entity_at(pos)
+	if not ent.is_empty():
+		if String(ent.get("kind", "")) == "enemy":
+			var status_str: String = ""
+			if int(ent.get("status_dazed", 0)) > 0:
+				status_str += " [DAZED]"
+			if int(ent.get("status_asleep", 0)) > 0:
+				status_str += " [ASLEEP]"
+			parts.append("%s (%s AI) HP %d/%d | DV %d PV %d%s" % [
+				String(ent.get("display_name", "Enemy")),
+				String(ent.get("ai_type", "predator")).capitalize(),
+				int(ent.get("hp", 0)),
+				int(ent.get("max_hp", 1)),
+				int(ent.get("dv", 0)),
+				int(ent.get("pv", 0)),
+				status_str,
+			])
+		else:
+			parts.append(String(ent.get("display_name", "")))
+	return "  |  ".join(parts)
+
+
+func attack_enemy(enemy_uid: String) -> Dictionary:
+	var enemy_idx: int = _find_enemy_index(enemy_uid)
+	if enemy_idx < 0:
+		return {"ok": false, "reason": "enemy_not_found", "turns_spent": 0, "sfx": "bump"}
+
+	var enemy: Dictionary = _entities[enemy_idx]
+	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
+	if absi(epos.x - _player_pos.x) + absi(epos.y - _player_pos.y) > 1:
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot attack.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = ATTACK_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var eq: Dictionary = _inventory.get_equipment_bonuses()
+	var str_lv: int = _progression.get_attribute_level("strength")
+	var dex_lv: int = _progression.get_attribute_level("dexterity")
+	var per_lv: int = _progression.get_attribute_level("perception")
+	var sword_lv: int = _progression.get_skill_level("swordsmanship")
+
+	var style_hit_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
+	var style_dmg_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
+
+	var attacker: Dictionary = {
+		"name": "Player",
+		"to_hit": 12 + dex_lv * 2 + sword_lv * 2 + style_hit_bonus,
+		"dice_count": int(eq.get("weapon_dice_count", 1)),
+		"dice_sides": int(eq.get("weapon_dice_sides", 4)),
+		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
+		"damage_bonus": str_lv + int(floor(float(sword_lv) * 0.5)) + style_dmg_bonus,
+		"pen": int(eq.get("pen", 0)),
+		"perception": per_lv,
+		"elevation": get_elevation_at(_player_pos),
+	}
+	var defender: Dictionary = {
+		"name": String(enemy.get("display_name", "Enemy")),
+		"dv": int(enemy.get("dv", 5)),
+		"pv": int(enemy.get("pv", 0)),
+		"elevation": get_elevation_at(epos),
+		"dazed": int(enemy.get("status_dazed", 0)) > 0,
+		"asleep": int(enemy.get("status_asleep", 0)) > 0,
+	}
+
+	var res: Dictionary = CombatSystemScript.resolve_attack(attacker, defender, _rng, _combat_hooks)
+	var sfx: String = "dodge"
+	var defeated: bool = false
+	var loot_items: Array[Dictionary] = []
+
+	if not bool(res["hit"]):
+		_log(String(res["formula_text"]), "combat")
+		_emit_popup(epos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
+		gain_skill_xp("swordsmanship", 5.0, "Melee Miss")
+	else:
+		var dmg: int = int(res["final_damage"])
+		var is_crit: bool = bool(res["is_crit"])
+		enemy["hp"] = maxi(0, int(enemy["hp"]) - dmg)
+		if int(enemy.get("status_asleep", 0)) > 0:
+			enemy["status_asleep"] = 0
+		_log(String(res["formula_text"]), "crit" if is_crit else "combat")
+		if is_crit:
+			_emit_popup(epos, "CRIT! -%d" % dmg, Color(1.0, 0.85, 0.28, 1.0), "crit")
+			sfx = "crit"
+		else:
+			_emit_popup(epos, "-%d" % dmg, Color(1.0, 0.42, 0.36, 1.0), "hit")
+			sfx = "hit"
+
+		var xp_gain: float = 14.0
+		if int(enemy["hp"]) <= 0:
+			defeated = true
+			sfx = "enemy_die"
+			xp_gain += float(enemy.get("xp_reward", 20.0))
+			_entities.remove_at(enemy_idx)
+			if _auto_combat_target_uid == enemy_uid:
+				_auto_combat_target_uid = ""
+			loot_items = _roll_enemy_loot(enemy)
+			var loot_names: PackedStringArray = PackedStringArray()
+			for lit: Dictionary in loot_items:
+				add_item_to_inventory(lit)
+				loot_names.append(String(lit["display_name"]))
+			var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
+			_log("Defeated %s!%s" % [String(enemy["display_name"]), loot_msg], "level_up")
+			if not loot_names.is_empty():
+				_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
+		gain_skill_xp("swordsmanship", xp_gain, "Combat")
+
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "attack",
+		"enemy_uid": enemy_uid,
+		"combat_result": res,
+		"enemy_defeated": defeated,
+		"loot": loot_items,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else sfx,
+	}
+
+
+func apply_combat_damage_to_player(amount: int, source: String) -> Dictionary:
+	if amount <= 0:
+		return {"ok": true, "damage": 0, "withstood": false, "collapsed": false, "hp": int(_vitals["hp"])}
+	var cur_hp: int = int(_vitals["hp"])
+	var cur_sta: int = int(_vitals["stamina"])
+	if _auto_combat_enabled and cur_hp - amount <= 0 and cur_sta >= WITHSTAND_STAMINA_COST:
+		consume_stamina(WITHSTAND_STAMINA_COST)
+		_vitals["hp"] = 1
+		_log(
+			"[WITHSTAND] Auto-Combat Stamina Withstand! Survived %s's lethal %d dmg blow at 1 HP (-%d Stamina)." % [
+				source,
+				amount,
+				WITHSTAND_STAMINA_COST,
+			],
+			"level_up"
+		)
+		_emit_popup(_player_pos, "WITHSTAND!", Color(0.45, 0.95, 1.0, 1.0), "withstand")
+		return {
+			"ok": true,
+			"damage": maxi(0, cur_hp - 1),
+			"withstood": true,
+			"collapsed": false,
+			"hp": 1,
+			"sfx": "withstand",
+		}
+	var dmg_res: Dictionary = apply_damage(amount, source)
+	dmg_res["withstood"] = false
+	return dmg_res
+
+
+func _process_enemy_turns(turns: int) -> Dictionary:
+	var collapsed: bool = false
+	var night_bonus: int = 2 if (not is_in_dungeon() and is_night()) else 0
+	for _step: int in range(turns):
+		if _player_dazed_turns > 0:
+			_player_dazed_turns -= 1
+		if _player_asleep_turns > 0:
+			_player_asleep_turns -= 1
+
+		# Snapshot enemy uids so deaths/modifications stay safe
+		var enemy_uids: Array[String] = []
+		for e: Dictionary in _entities:
+			if String(e.get("kind", "")) == "enemy":
+				enemy_uids.append(String(e.get("uid", "")))
+
+		for euid: String in enemy_uids:
+			var idx: int = _find_enemy_index(euid)
+			if idx < 0:
+				continue
+			var enemy: Dictionary = _entities[idx]
+			if int(enemy.get("status_dazed", 0)) > 0:
+				enemy["status_dazed"] = int(enemy["status_dazed"]) - 1
+			if int(enemy.get("status_asleep", 0)) > 0:
+				enemy["status_asleep"] = int(enemy["status_asleep"]) - 1
+				continue
+			if int(enemy.get("heavy_cooldown_left", 0)) > 0:
+				enemy["heavy_cooldown_left"] = int(enemy["heavy_cooldown_left"]) - 1
+
+			var walk_fn: Callable = func(p: Vector2i) -> bool:
+				return _is_tile_walkable_for_actor(p, euid)
+			var act: Dictionary = EnemyAIScript.decide_action(enemy, _player_pos, walk_fn, night_bonus, _rng)
+			var act_type: String = String(act.get("action", "idle"))
+			if act_type == "move":
+				var next_pos: Vector2i = act.get("target_pos", enemy["pos"])
+				enemy["pos"] = next_pos
+			elif act_type == "attack":
+				var hit_res: Dictionary = _resolve_enemy_attack(enemy, act)
+				if bool(hit_res.get("collapsed", false)):
+					collapsed = true
+					break
+		if collapsed:
+			break
+	return {"collapsed": collapsed}
+
+
+func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
+	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
+	var is_heavy: bool = bool(act.get("heavy", false))
+	if is_heavy:
+		enemy["heavy_cooldown_left"] = int(enemy.get("heavy_attack_cooldown", 3))
+
+	var eq: Dictionary = _inventory.get_equipment_bonuses()
+	var dex_lv: int = _progression.get_attribute_level("dexterity")
+	var eva_lv: int = _progression.get_skill_level("evasion")
+
+	var auto_mit: float = 0.0
+	if _auto_combat_enabled:
+		match _auto_combat_style:
+			"defensive":
+				auto_mit = 0.20
+			"aggressive":
+				auto_mit = 0.05
+			_:
+				auto_mit = 0.12
+
+	var attacker: Dictionary = {
+		"name": String(enemy.get("display_name", "Enemy")) + (" [Heavy]" if is_heavy else ""),
+		"to_hit": int(enemy.get("to_hit", 12)),
+		"dice_count": int(enemy.get("dice_count", 1)),
+		"dice_sides": int(enemy.get("dice_sides", 6)),
+		"dice_bonus": int(enemy.get("dice_bonus", 0)),
+		"damage_bonus": 0,
+		"heavy_mult": 1.35 if is_heavy else 1.0,
+		"pen": int(enemy.get("pen", 0)),
+		"perception": int(enemy.get("perception", 5)),
+		"elevation": get_elevation_at(epos),
+	}
+	var defender: Dictionary = {
+		"name": "Player",
+		"dv": 6 + dex_lv * 2 + eva_lv * 2 + int(eq.get("dv", 0)),
+		"pv": int(eq.get("pv", 0)),
+		"elevation": get_elevation_at(_player_pos),
+		"dazed": _player_dazed_turns > 0,
+		"asleep": _player_asleep_turns > 0,
+		"auto_combat_mitigation": auto_mit,
+	}
+
+	var res: Dictionary = CombatSystemScript.resolve_attack(attacker, defender, _rng, _combat_hooks)
+	if not bool(res["hit"]):
+		_log(String(res["formula_text"]), "combat")
+		_emit_popup(_player_pos, "DODGE", Color(0.65, 0.92, 1.0, 1.0), "dodge")
+		gain_skill_xp("evasion", 12.0, "Evaded Attack")
+		return {"collapsed": false}
+
+	var dmg: int = int(res["final_damage"])
+	var is_crit: bool = bool(res["is_crit"])
+	_log(String(res["formula_text"]), "crit" if is_crit else "combat")
+	_emit_popup(_player_pos, ("CRIT! -%d" if is_crit else "-%d") % dmg, Color(1.0, 0.35, 0.35, 1.0), "crit" if is_crit else "hit")
+	gain_skill_xp("evasion", 6.0, "Defense")
+
+	# Thief steal attempt
+	if bool(act.get("attempt_steal", false)) and _rng.randf() < float(enemy.get("steal_chance", 0.0)):
+		var stolen_name: String = _attempt_thief_steal()
+		if not stolen_name.is_empty():
+			enemy["has_stolen"] = true
+			_log("[Thief AI] %s pilfered 1x %s and prepares to flee!" % [String(enemy["display_name"]), stolen_name], "warning")
+			_emit_popup(epos, "STOLE!", Color(1.0, 0.72, 0.3, 1.0), "warning")
+
+	# Warrior Daze pressure
+	var daze_ch: float = float(act.get("daze_chance", 0.0))
+	if daze_ch > 0.0 and _rng.randf() < daze_ch:
+		_player_dazed_turns = 2
+		_log("[Warrior AI] %s's heavy blow leaves you DAZED for 2 turns (+25%% incoming crit)!" % String(enemy["display_name"]), "warning")
+		_emit_popup(_player_pos, "DAZED!", Color(1.0, 0.85, 0.3, 1.0), "warning")
+
+	var dmg_res: Dictionary = apply_combat_damage_to_player(dmg, String(enemy.get("display_name", "Enemy")))
+	return {"collapsed": bool(dmg_res.get("collapsed", false))}
+
+
+func _attempt_thief_steal() -> String:
+	for it: Dictionary in _inventory.get_items():
+		if bool(it.get("stackable", false)) and int(it.get("count", 0)) > 0:
+			var uid: String = String(it.get("uid", ""))
+			var rem: Dictionary = _inventory.remove_item(uid, 1)
+			if bool(rem.get("ok", false)):
+				_sync_carry_weight()
+				return String(it.get("display_name", "item"))
+	return ""
+
+
+func _roll_enemy_loot(enemy: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var table: Array = enemy.get("loot_table", [])
+	for entry: Variant in table:
+		if not (entry is Dictionary):
+			continue
+		var d: Dictionary = entry as Dictionary
+		if _rng.randf() <= float(d.get("chance", 0.5)):
+			var kind: String = String(d.get("kind", "item"))
+			var cnt: int = int(d.get("count", 1))
+			if kind == "ingredient":
+				var ing: Dictionary = create_ingredient(String(d.get("ingredient_id", "meat")), cnt)
+				if not ing.is_empty():
+					out.append(ing)
+			else:
+				var it: Dictionary = create_item(
+					String(d.get("base_type_id", "ore")),
+					String(d.get("material_id", "iron")),
+					String(d.get("quality_id", "normal")),
+					cnt
+				)
+				if not it.is_empty():
+					out.append(it)
+	return out
+
+
+func _find_enemy_index(enemy_uid: String) -> int:
+	for i: int in range(_entities.size()):
+		if String(_entities[i].get("uid", "")) == enemy_uid:
+			return i
+	return -1
+
+
+func _is_tile_walkable_for_actor(pos: Vector2i, ignore_uid: String) -> bool:
+	if not is_in_bounds(pos):
+		return false
+	if pos == _player_pos:
+		return false
+	var tid: String = String((_tiles[pos.y][pos.x] as Dictionary).get("tile_id", ""))
+	if not _registry.is_tile_walkable(tid):
+		return false
+	for e: Dictionary in _entities:
+		if String(e.get("uid", "")) == ignore_uid:
+			continue
+		if bool(e.get("blocking", false)) and e.get("pos", Vector2i(-1, -1)) == pos:
+			return false
+	return true

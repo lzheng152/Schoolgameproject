@@ -2,6 +2,15 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v0.8.0] — Persistente Ondergrondse Dungeon & Solo Elin Gevechten
+### Toegevoegd
+- `DungeonGenerator.gd`: deterministische `20×20` ondergrondse grot met meerdere kamers, `dungeon_stairs_up`, verhoogde `cavern_ledge`-tegels, gegarandeerde `Iron`-, `Silver`- en `Mithril`-ertsaders, een openbare schatkist (`treasure_chest`) en sterkere vijanden (`Goblin Raider`, `Cave Golem`). Zowel de bovenwereld als de dungeon behouden verkende, gemijnde, verslagen en geloote status over naadloze trapovergangen (`E` / `descend_dungeon` / `ascend_dungeon`).
+- `data/enemies.json` geladen via `DataRegistry.gd` en `EnemyAI.gd`: definieert `Forest Slime` (`Predator`-AI), `Goblin Raider` (`Thief`-AI met diefstal en terugtrekken bij lage HP of na diefstal) en `Cave Golem` (`Warrior`-AI met zware Daze-aanvallen), plus verhoogde nachtelijke aggro-afstand in de bovenwereld.
+- `CombatSystem.gd`: volledige solo *Elin*-gevechtspijplijn met dobbelsteenschade (`XdY+Z`), To-Hit vs. DV (`80%` ontwijklimiet), asymptotische + vlakke PV-mitigatie deels omzeild door wapen-`Pen`, post-hit Critical Hits (maximale dobbelsteenworp, `Perception`-schaling, `+25%` tegen Dazed, `100%` tegen Asleep), tegelhoogte-modifiers (`Higher Ground` / `Lower Ground` Hit & DV), Auto-Combat mitigatie en schone `v2.0+` extensiehooks voor toekomstige companions (`pre_target_selection`, `pre_hit_redirect`, `post_mitigation_absorb`).
+- Auto-Combat (`F`-sneltoets, rechtsklik op vijand of HUD-knop) met kiesbare strategie (`Balanced`, `Aggressive`, `Defensive` via `G` / HUD-knop) en **Stamina Withstand** (overleef dodelijke klap op `1 HP` door `15` Stamina te verbruiken).
+- Hover-tooltips met `(Higher Ground)` / `(Lower Ground)` en vijandstatistieken, zwevende schade-/crit-/dodge-/withstand-/loot-popups, vijand-HP-balken in `WorldRenderer.gd`, live `[Combat]` Formulelog-regels, 6 dungeon-tegels, 3 vijandsprites en 7 retro gevechts-/dungeon-WAV-SFX.
+- Uitgebreide TDD-testsuite `tests/test_dungeon_combat.gd` (6 gedrags- + scene-E2E-tests; 23 geslaagd, 0 gefaald) en bijgewerkte tweetalige (EN/NL) documentatie.
+
 ## [v0.4.0] — Inventaris, Uitrustingsvakken, Modulaire Item Factory & Grondstoffen Verzamelen
 ### Toegevoegd
 - Externe JSON-tabellen voor `16` basis-itemtypes (`data/item_types.json`), `4` kwaliteitsniveaus (`data/qualities.json`), `7` ingrediënten (`data/ingredients.json`), `min_tool_hardness` hardheidscontrole (`data/materials.json`) en `wild_mushroom`-tegels (`data/tiles.json`), geladen via `DataRegistry.gd`.
