@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v1.0.0] — Final Release: Full E2E Playthrough, Visual UI Audit & Bilingual Docs
+### Added
+- Full connected real-scene E2E playthrough suite (`tests/test_full_playthrough_e2e.gd`) registered in `tests/test_runner.gd` verifying the entire v1.0.0 gameplay loop end-to-end (`TitleScreen` → Seeded New Game → Movement & Gathering → Base Building, Chest & Door → Crafting & Equipping → 3-Ingredient Cooking & Eating → Farming, Bed Sleep & Harvest → Dungeon Transition & Solo *Elin* Combat → F5 Save → F9 Reload → `TitleScreen` Continue; **45 passed, 0 failed**).
+- Unified 12-screen v1.0.0 visual verification harness (`tests/capture_screenshots.gd`) capturing `TitleScreen`, Overworld Day/Night, Character Sheet, Inventory/Equipment, Crafting, Cooking, Build Menu, Built Base & Farm Preview, Storage Chest, Dungeon Combat + Hover Tooltip, and Pause Menu at `1280×720`.
+### Fixed
+- Resolved HUD z-order overlap where `AutoCombatPanel` and `HoverTooltipPanel` rendered above open modal dialogs in `Main.gd` by placing them ahead of modal nodes in the `HUD` CanvasLayer.
+- Resolved bottom HUD overlap between `BottomLeftHints` QuickBar buttons and `BottomRightLog` Action Log panel in `Main.tscn` and tightened `BuildBanner` spacing so top-center build prompts have clean margins beside `TopRightInfo`.
+- Updated `Main.toggle_crafting()` to cancel active build placement and close all other modals consistently.
+- Updated release version strings to `v1.0.0` across `project.godot`, `scenes/TitleScreen.tscn`, and `scripts/ui/PauseMenuModal.gd`, and finalized all bilingual English & Dutch school deliverables (`GDD`, `TDD`, `DEVLOG`, `CHECKLIST`, `CHANGELOG`).
+
 ## [v0.9.0] — Full JSON Save/Load Persistence & Pause Menu
 ### Added
 - `SaveSystem.gd`: dedicated single-slot JSON persistence module (`user://savegame.json`, with configurable path override for isolated tests) supporting schema versioning (`save_version = 1`), metadata peeking (`peek_save_metadata`), safe JSON validation, and lossless `int`/`float`/`Vector2i` normalization.

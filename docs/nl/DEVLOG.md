@@ -113,3 +113,17 @@
 - **Type-veilige JSON Round-Trip Normalisatie (`SaveSystem.gd`):** De JSON-parser van Godot leest alle getallen in als `float` en kent geen native `Vector2i`. Door `Vector2i <-> [x, y]`-conversie en integer-normalisatie te centraliseren in `SaveSystem`, `CharacterProgression`, `InventoryManager` en `FarmingSystem` blijft geladen spelstatus volledig identiek aan live status, terwijl `RandomNumberGenerator.state` als string wordt opgeslagen om 64-bits precisieverlies te voorkomen.
 - **Stille Foutafhandeling met `JSON.new()`:** Door een expliciete `JSON.new().parse()`-instantie te gebruiken in plaats van `JSON.parse_string()` falen corrupte save-bestanden netjes (`ok: false, reason: "invalid_json"`) zonder engine-foutregels op stderr.
 - **Geïsoleerde Save-paden voor Tests:** Door `set_save_file_path()` op `Main` en `TitleScreen` en een optionele `path`-parameter op `GameSession` aan te bieden, blijven geautomatiseerde E2E-tests volledig gescheiden van `user://savegame.json`.
+
+---
+
+## Mijlpaal v1.0.0: Volledige E2E-doorloop, Visuele UI-Audit & Eindoplevering (Ticket #10)
+
+### Doelen
+- Elk onderling verbonden spelsysteem verifiëren in één doorlopende echte scene-headless E2E-doorloop van `TitleScreen` tot Dungeon-gevechten, Opslaan/Laden en `TitleScreen` Continue.
+- Alle 12 live gerenderde `1280×720` schermen en modals visueel inspecteren om elke UI-overlap, z-order-fout of tekstafsnijding te verhelpen.
+- Versielabels (`v1.0.0`) en alle tweetalige Engelse & Nederlandse schooldocumenten (`GDD`, `TDD`, `DEVLOG`, `CHECKLIST`, `CHANGELOG`) afronden.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Verbonden Echte Scene-doorloop (`tests/test_full_playthrough_e2e.gd`):** Het uitvoeren van één ononderbroken sessie over alle systemen legde realistische wisselwerkingen bloot (zoals het overbeladen raken bij bouwmaterialen totdat ze in de nieuw gebouwde Opslagkist worden gestort, en hardheidscontrole bij mijnbouw).
+- **Waardevolle Visuele Screenshot-Audit:** Het vastleggen en inspecteren van alle 12 schermen via `tests/capture_screenshots.gd` ontdekte direct drie subtiele layoutfouten die headless unittests niet zien: (1) het dynamisch toegevoegde `AutoCombatPanel` werd boven geopende modals getekend, (2) de QuickBar-knoppen overlapten het Action Log-paneel op `1280×720`, en (3) `BuildBanner` raakte `TopRightInfo`. Na herstel en herinspectie waren alle 12 schermen volledig vrij van overlap.
+- **Eindverificatie:** Alle **10** testsuites (**45** tests) slagen met 0 fouten, en alle 42 tegels, 5 sprites, 23 retro SFX, 12 JSON-tabellen, 14 simulatiemodules, 11 UI-modules en tweetalige documenten zijn volledig in lijn voor `v1.0.0`.

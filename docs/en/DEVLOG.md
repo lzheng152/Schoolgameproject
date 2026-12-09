@@ -113,3 +113,17 @@
 - **Type-Safe JSON Round-Trip Normalization (`SaveSystem.gd`):** Godot's `JSON` parser deserializes all JSON numbers as `float` and does not natively represent `Vector2i`. Centralizing `Vector2i <-> [x, y]` conversion and integer-field normalization across `SaveSystem`, `CharacterProgression`, `InventoryManager`, and `FarmingSystem` guarantees that loaded state matches live state cleanly, while storing `RandomNumberGenerator.state` as a string avoids 64-bit IEEE-754 precision loss.
 - **Quiet Error Handling with `JSON.new()`:** Using an explicit `JSON.new().parse()` instance instead of `JSON.parse_string()` allows corrupt save files to fail gracefully (`ok: false, reason: "invalid_json"`) without emitting noisy engine `ERROR:` lines to stderr.
 - **Isolated Save Paths in Tests:** Exposing `set_save_file_path()` on `Main` and `TitleScreen` and an optional `path` parameter on `GameSession` persistence methods keeps automated E2E tests completely isolated from the player's `user://savegame.json`.
+
+---
+
+## Milestone v1.0.0: Full E2E Playthrough, Visual UI Audit & Release Polish (Ticket #10)
+
+### Goals
+- Verify every interconnected gameplay system in a single continuous real-scene headless E2E playthrough from `TitleScreen` to Dungeon Combat, Save/Reload, and `TitleScreen` Continue.
+- Visually audit all 12 live rendered `1280×720` screens and modals to eliminate any UI overlap, z-order bugs, or clipping.
+- Finalize `v1.0.0` version labels and all bilingual English & Dutch school deliverables (`GDD`, `TDD`, `DEVLOG`, `CHECKLIST`, `CHANGELOG`).
+
+### Key Engineering Decisions & Lessons
+- **Connected Real-Scene Playthrough (`tests/test_full_playthrough_e2e.gd`):** Running a single continuous session across all systems surfaced real cross-system interactions (such as carrying bulk construction materials triggering Overburdened until deposited in the newly built Storage Chest, and material hardness gating on Highland ore veins vs. rock outcrops).
+- **High-Value Visual Screenshot Audit:** Capturing and inspecting all 12 screens via `tests/capture_screenshots.gd` immediately caught three subtle layout issues that headless unit tests alone could not see: (1) dynamically added `AutoCombatPanel` drawing on top of open modals, (2) the 6-button QuickBar colliding with the Action Log panel at `1280×720`, and (3) `BuildBanner` touching `TopRightInfo`. Fixing all three and re-auditing confirmed zero overlap across every screen.
+- **Final Release Verification:** All **10** test suites (**45** tests) pass with 0 failures and 0 errors, and all 42 tiles, 5 sprites, 23 retro SFX, 12 JSON tables, 14 simulation modules, 11 UI modules, and bilingual docs are in sync for `v1.0.0`.

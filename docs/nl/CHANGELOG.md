@@ -2,6 +2,16 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v1.0.0] — Eindversie: Volledige E2E-doorloop, Visuele UI-Audit & Tweetalige Documentatie
+### Toegevoegd
+- Volledige verbonden echte scene-E2E-doorloopsuite (`tests/test_full_playthrough_e2e.gd`) geregistreerd in `tests/test_runner.gd` die de complete v1.0.0 spelloop end-to-end verifieert (`TitleScreen` → Seeded New Game → Bewegen & Verzamelen → Basisbouw, Kist & Deur → Craften & Uitrusten → 3-Ingrediënten Koken & Eten → Landbouw, Slapen in Bed & Oogsten → Dungeonovergang & Solo *Elin* Gevecht → F5 Opslaan → F9 Laden → `TitleScreen` Continue; **45 geslaagd, 0 gefaald**).
+- Geünificeerd 12-schermen v1.0.0 visueel verificatieharnas (`tests/capture_screenshots.gd`) voor `TitleScreen`, Bovenwereld Dag/Nacht, Karakterblad, Inventaris/Uitrusting, Craften, Koken, Bouwmenu, Gebouwde Basis & Boerderij-preview, Opslagkist, Dungeon-gevecht + Hover-tooltip en Pauzemenu op `1280×720`.
+### Opgelost
+- HUD z-order-overlap opgelost waarbij `AutoCombatPanel` en `HoverTooltipPanel` boven geopende modals werden getekend in `Main.gd` door ze vóór de modalnodes in de `HUD` CanvasLayer te plaatsen.
+- Onderste HUD-overlap opgelost tussen de knoppen van `BottomLeftHints` en het `BottomRightLog`-paneel in `Main.tscn` en de marges van `BuildBanner` naast `TopRightInfo` aangescherpt.
+- `Main.toggle_crafting()` bijgewerkt zodat actieve bouwplaatsing en alle andere modals consistent worden gesloten.
+- Versielabels bijgewerkt naar `v1.0.0` in `project.godot`, `scenes/TitleScreen.tscn` en `scripts/ui/PauseMenuModal.gd`, en alle tweetalige Engelse & Nederlandse schooldocumenten (`GDD`, `TDD`, `DEVLOG`, `CHECKLIST`, `CHANGELOG`) afgerond.
+
 ## [v0.9.0] — Volledige JSON Opslaan/Laden Persistentie & Pauzemenu
 ### Toegevoegd
 - `SaveSystem.gd`: zelfstandige single-slot JSON-persistentiemodule (`user://savegame.json`, met instelbaar pad voor geïsoleerde tests) met schemaversie (`save_version = 1`), metadata-lezen (`peek_save_metadata`), veilige JSON-validatie en verliesvrije `int`/`float`/`Vector2i`-normalisatie.

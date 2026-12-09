@@ -76,5 +76,9 @@
 - [x] Quick-Save (`F5`), Quick-Load (`F9`), `Esc` Pause Menu (`Resume`, `Save Game`, `Load Game`, `Controls`, `Return to Title Screen` with keyboard + mouse), and Title Screen `Continue` button operate cleanly with visual feedback and `save.wav` SFX
 - [x] Headless round-trip and real-scene E2E tests pass (`tests/test_save_load.gd`; 44 passed, 0 failed); EN & NL docs updated for `v0.9.0`
 
-## Upcoming Milestones (v1.0.0)
-- [ ] Ticket #10: Final Integration, Full E2E Playthrough, Visual Audit & v1.0.0 Release Polish
+## Milestone v1.0.0: Final E2E Playthrough, Visual Audit & Release Polish (Ticket #10)
+
+- [x] Full connected headless real-scene E2E playthrough (`tests/test_full_playthrough_e2e.gd`) verified from `TitleScreen` through every interconnected gameplay system, F5 Quick-Save, F9 Quick-Load, and `TitleScreen` Continue with zero errors
+- [x] Unified 12-screen rendered screenshot capture (`tests/capture_screenshots.gd`) visually audited across all screens and modals; fixed QuickBar/ActionLog overlap, modal z-order for Auto-Combat panel, and BuildBanner spacing (zero overlapping or clipped UI)
+- [x] Complete headless automated test suite passes 100% (`45 passed, 0 failed` across 10 suites)
+- [x] Release version updated to `v1.0.0` and all bilingual English & Dutch school documentation (`GDD`, `TDD`, `DEVLOG`, `CHECKLIST`, `CHANGELOG`) finalized and committed locally

@@ -1,50 +1,55 @@
-# Technical Design Document (TDD) — Echoes of the Wild
+# Technisch Ontwerpdocument (TDD) — Echoes of the Wild
 
-**Versie:** v0.3.0  
-**Engine & Taal:** Godot 4.7.2 Standard (`GL Compatibility`), statisch getypeerde GDScript  
-**Weergave:** `1280×720` (`canvas_items` schaling, `Nearest` standaard texture-filter voor scherpe `32×32` pixel art)
+**Versie:** v1.0.0 (Eindversie)  
+**Engine & Taal:** Godot 4.7.2 Standard (`GL Compatibility`), statisch getypeerd GDScript  
+**Weergave:** `1280×720` (`canvas_items` stretch, `Nearest` standaard textuurfilter voor scherpe `32×32` pixel-art)
 
 ---
 
 ## 1. Architectuuroverzicht
 
-Het project hanteert een strikte scheiding tussen **Simulatie** en **Presentatie**:
+Het project hanteert een strikte scheiding tussen **Simulatie en Presentatie**:
 
-- **Headless Simulatielaag (`scripts/sim/`):**
-  - `GameSession.gd`: Enkele facade die de seeded RNG, kaartgrid, entiteiten, spelerpositie, vitale waarden (Stamina-uitputting, uithongering, tweetraps draaggewicht, 100-beurten slapen, soft collapse), progressie-facade, beurt-/dagklok en Action/Formula Log beheert. Geen enkele afhankelijkheid van Godot scene-nodes of rendering.
-  - `CharacterProgression.gd`: Zuivere simulatiemodule voor de 6 attributen en 8 vaardigheden, Potential-vermenigvuldigers (`20%–300%`), `round(50 * level^1.35)`-drempels, `-15%` Potential-daling bij level-up en `50%` gekoppelde XP naar het hoofdattribuut.
-  - `DataRegistry.gd`: Read-only JSON-lader die externe inhoudstabellen leest uit `data/` (`biomes.json`, `tiles.json`, `attributes.json`, `skills.json`, `materials.json`).
-  - `OverworldGenerator.gd`: Deterministische `30×30` generator die twee biomen, tegelhoogte, vijver, start-erf, slaapmat, Homestead Goat en dungeoningang met gegarandeerde bereikbaarheid genereert.
-- **Presentatie- & UI-laag (`scripts/ui/`, `scenes/`):**
-  - `AppState.gd` (Autoload): Draagt de actieve `GameSession` over tussen `TitleScreen` en `Main`.
-  - `AudioManager.gd` (Autoload): Speelt meegeleverde retro WAV-geluidseffecten af en voert veilig een no-op uit wanneer `DisplayServer.get_name() == "headless"`.
-  - `TitleScreen.tscn` / `TitleScreen.gd`: Seed-invoer, New Game, Continue-placeholder, Controls-overlay en Quit.
-  - `Main.tscn` / `Main.gd` + `WorldRenderer.gd` + `CharacterSheetModal.gd`: Rendert het `30×30` grid op `32×32` px (`2×` camerazoom), past atmosferische `CanvasModulate`-nachtkleuring toe, verwerkt toetsenbord- & muisinvoer (`WASD`/Pijltjes, `Space`/`E`, `K`, `R`, `Esc`), toont de `CharacterSheetModal` en werkt de kleurgecodeerde HUD & Action Log bij.
+### Headless Simulatielaag (`scripts/sim/` — 14 modules)
+Geen enkele afhankelijkheid van Godot-scenenodes, rendering of audio:
+- `GameSession.gd`: Eén publieke facade die de seeded RNG, persistente bovenwereld- en dungeonkaarten (`_maps`), spelerstatus, dag-/beurtklok, vitale waarden, Action/Formula Log en zwevende popup-wachtrij beheert en delegeert aan gespecialiseerde zuivere modules.
+- `DataRegistry.gd`: Alleen-lezen JSON-lader voor alle **12 externe JSON-tabellen** in `data/` (`attributes`, `biomes`, `crops`, `enemies`, `ingredients`, `item_types`, `materials`, `qualities`, `recipes`, `skills`, `structures`, `tiles`).
+- `OverworldGenerator.gd`: Deterministische `30×30` generator voor twee biomen, tegelhoogte, vijver, startkamp, Camp Mat, Homestead Goat en dungeon-ingang.
+- `DungeonGenerator.gd`: Deterministische `20×20` ondergrondse grotgenerator met kamers, trap omhoog, verhoogde richels, Iron-/Silver-/Mithril-aders, schatkist en vijanden.
+- `CharacterProgression.gd`: 6 attributen & 8 vaardigheden, Potential-multipliers (`20%–300%`), `round(50 * level^1.35)`-curves, `-15%` level-up afname, `50%` gekoppelde attribuut-XP en `to_dict`/`from_dict`.
+- `ItemFactory.gd`: Modulaire itemgenerator voor 16 basis-itemtypes × 8 materialen × 4 kwaliteitsniveaus + 7 ingrediënten, monotone UID's, deterministische `stack_key` en tooltips.
+- `InventoryManager.gd`: Stapelbare & unieke items, gewichtsdoorrekening, `Weapon`/`Armor`/`Accessory`-vakken, gevechtsbonussen, auto-beste-gereedschap, duurzaamheid en `to_dict`/`from_dict`.
+- `CraftingSystem.gd`: 15 datagedreven recepten, `3×3` werkstation-nabijheid, legeringen, Crafting-skill kwaliteitsworpen en UI-previews.
+- `CookingSystem.gd`: 3-ingrediënten koken, Cooking-schaalbonussen, Attribuut-XP en Potential-herstel.
+- `FarmingSystem.gd`: Meerdaagse gewasgroei, bodemvalidatie, kwaliteitszaad-veredeling en `to_dict`/`from_dict`.
+- `BuildingSystem.gd`: Tweelaagse structuuropslag (`_floors` + `_objects`), botsingen/deuren, station- & bed-nabijheid, per-kist `InventoryManager` en `to_dict`/`from_dict`.
+- `CombatSystem.gd`: Solo *Elin* gevechtswiskunde (dobbelstenen `XdY+Z`, `80%` DV-limiet, asymptotische + vlakke PV met Pen, post-hit crits, hoogte-modifiers, Auto-Combat mitigatie, Stamina Withstand en `v2.0+` companion-hooks).
+- `EnemyAI.gd`: Stateless RNG-geïnjecteerd AI-gedrag (`Predator`, `Thief`, `Warrior`) met nachtelijke aggro-schaling.
+- `SaveSystem.gd`: Schemaversie (`SAVE_VERSION = 1`) single-slot JSON-persistentie (`user://savegame.json` + testpad-override), veilige `JSON.new().parse()` foutafhandeling, metadata-lezen en verliesvrije `Vector2i`/`int`/`RNG`-serialisatie.
 
-## 2. Reproduceerbare Asset-Pipeline
+### Presentatie- & UI-laag (`scripts/ui/` — 11 modules, `scenes/` — 2 scenes)
+- `AppState.gd` (Autoload): Draagt de actieve `GameSession` over tussen `TitleScreen` en `Main`.
+- `AudioManager.gd` (Autoload): Speelt gebundelde retro WAV-SFX af en slaat geluid veilig over in headless-modus (`DisplayServer.get_name() == "headless"`).
+- `TitleScreen.tscn` / `TitleScreen.gd`: Seed-invoer, New Game, metadata-bewuste Continue, Controls-overlay en Quit.
+- `Main.tscn` / `Main.gd` + `WorldRenderer.gd`: `32×32` tegel-/sprite-/structuur-/gewasrenderer (`2×` camerazoom), `CanvasModulate` dag-/nacht-/dungeontint, vijand-HP-balken, zwevende popups, hover-tooltips, HUD vitale waarden & Action/Formula Log, toetsenbord + muis besturing en `F5`/`F9` statusmeldingen.
+- Modal-controllers: `CharacterSheetModal.gd` (`K`), `InventoryModal.gd` (`I`), `CraftingModal.gd` (`C`), `BuildModal.gd` (`B`), `ChestModal.gd` en `PauseMenuModal.gd` (`Esc`).
 
-`tools/generate_assets.py` is een Python 3-script zonder externe afhankelijkheden (alleen standaardbibliotheek `struct`, `zlib`, `wave`, `math`) dat deterministisch genereert:
-- 12 `32×32` RGBA PNG terreintegels in `assets/tiles/`
-- 2 `32×32` RGBA PNG entiteit-sprites in `assets/sprites/`
-- 5 gesynthetiseerde retro WAV-geluidseffecten in `assets/audio/`
+## 2. Reproduceerbare Asset-Pijplijn
 
-## 3. Geautomatiseerde Teststrategie
+`tools/generate_assets.py` is een nul-afhankelijkheden Python 3-script (standaardbibliotheek `struct`, `zlib`, `wave`, `math`) dat deterministisch alle assets genereert:
+- **42** `32×32` RGBA PNG terrein-, gewas-, structuur- en dungeontegels in `assets/tiles/`
+- **5** `32×32` RGBA PNG entiteitssprites in `assets/sprites/` (`player`, `homestead_goat`, `forest_slime`, `goblin_raider`, `cave_golem`)
+- **23** gesynthetiseerde retro WAV-SFX-bestanden in `assets/audio/`
 
-Tests controleren publiek waarneembaar gedrag via de headless CLI van Godot (`Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_runner.gd`):
-1. **Simulatie-seam (`tests/test_game_session.gd`, `tests/test_progression_vitals.gd`):** Test het laden van de JSON-registry, deterministische wereldgeneratie, beweging/blokkades, beurtverloop, 240-beurten dag/nachtcyclus, attribuut-/vaardigheids-XP-curves, Potential-clamping/daling, gekoppelde attribuut-XP, stamina-uitputting, uithongering, tweetraps draaggewicht, 100-beurten slapen en HP=0 soft collapse.
-2. **Echte Scene Tree-seam (`tests/test_scenes_e2e.gd`):** Instantieert `TitleScreen.tscn` en `Main.tscn` in de echte `SceneTree`, test UI-knoppen, seed-overdracht, headless audio no-op, HUD-vitale/draaggewicht-updates, Character Sheet modal (`K` + muisknoppen), slaapknop, live XP-formulelog en nachtverkleuring.
-3. **Visuele Verificatie (`tests/capture_screenshots.gd`):** Rendert `TitleScreen`, `Main` (Dag, HUD Progressie-/Draaggewicht-log, Nacht), `CharacterSheetModal` en `InventoryModal` op `1280×720` voor inspectie van pixel art en lay-out.
+## 3. Geautomatiseerde Test- & Visuele Auditstrategie
 
-## 5. Architectuur voor Inventaris, Modulaire Item Factory & Verzamelen (v0.4.0)
-
-- **`ItemFactory.gd`:** Zuivere `RefCounted`-factory die `item_types.json` (16), `materials.json` (8), `qualities.json` (4) en `ingredients.json` (7) leest via `DataRegistry`. Kent deterministische `stack_key`-waarden toe aan stapelbare items en unieke `uid`-waarden aan uitrusting/gereedschap, en levert `format_tooltip(item)`.
-- **`InventoryManager.gd`:** Zuivere `RefCounted`-manager met `_items: Array[Dictionary]` en `_equipment: Dictionary` (`weapon`, `armor`, `accessory`), met `get_total_weight()`, `get_equipment_bonuses()`, `find_best_tool(tool_kind)` (gesorteerd op hardheid → power → duurzaamheid), `damage_tool(uid, amount)` (verwijdert gebroken gereedschap bij 0 duurzaamheid) en `to_dict()`/`from_dict()` voor opslag.
-- **Verzamel-pipeline (`GameSession.gd`):** Biedt `chop_tree`, `mine_tile`, `fish_at`, `forage_at`, `milk_goat`, `gather_at` en contextgevoelige `interact()`, plus bump-to-gather in `move_player()`. Alle acties loggen formule-/duurzaamheids-/hardheidsdetails en retourneren retro SFX-signalen (`chop`, `mine`, `fish`, `gather`, `equip`).
-- **Geautomatiseerde Verificatie (`tests/test_inventory_gathering.gd` & `tests/test_scenes_e2e.gd`):** 17 headless tests dekken modulaire item-schaling, stapelen, encumbrance, uitrustingsvakken, automatische beste gereedschapskeuze, hardheidscontrole, duurzaamheidsbreuk, vissen, paddenstoelen plukken, dagelijks melken en toetsenbord-/muisbediening van de Inventory modal.
-
-## 6. Architectuur voor JSON-Persistentie & Pauzemenu (v0.9.0)
-
-- **`SaveSystem.gd`:** Zuivere headless persistentiemodule met `SAVE_VERSION = 1` en `DEFAULT_SAVE_PATH = "user://savegame.json"`. Levert `write_json_file`, `read_json_file` (met `JSON.new().parse()` voor schone foutafhandeling), `peek_save_metadata`, `serialize_map`/`deserialize_map`, `serialize_action_log`/`deserialize_action_log` en `Vector2i <-> [x, y]`-hulpfuncties.
-- **`GameSession.gd` Persistentie-facade:** Biedt `to_save_dict()`, `from_save_dict(data)`, `save_to_file(path)`, `load_from_file(path)`, `load_session_from_file(path)`, `has_save_file(path)` en `delete_save_file(path)`. Synchroniseert de actieve kaart in `_maps` vóór serialisatie en delegeert subsysteemstatus naar `CharacterProgression`, `InventoryManager`, `FarmingSystem` en `BuildingSystem` (`to_dict`/`from_dict`), met behoud van `ItemFactory` UID-tellers en 64-bits `RNG`-status.
-- **UI- & Invoerintegratie:** `PauseMenuModal.gd` (`Esc` in `Main.tscn`), `F5`/`F9` quick-save/load-afhandeling met HUD-statusmeldingen in `Main.gd`, `save.wav` in `AudioManager.gd` en `TitleScreen.gd`'s `prepare_continue_session()` + `refresh_continue_button()`.
-- **Geautomatiseerde Verificatie (`tests/test_save_load.gd`):** 4 headless tests verifiëren bestandslevenscyclus & corrupte JSON-afhandeling, volledige cross-systeem round-trip gelijkheid over bovenwereld en dungeon, `Main.tscn` Pauzemenu + F5/F9 E2E en `TitleScreen.tscn` Continue E2E (44 tests totaal geslaagd, 0 gefaald).
+Alle tests richten zich op publieke gedragsgrenzen via de headless Godot CLI:
+```powershell
+Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_runner.gd
+```
+1. **Unit- & Simulatiefacade-suites (8 suites, 40 tests):**
+   - `test_game_session.gd` (3), `test_progression_vitals.gd` (5), `test_inventory_gathering.gd` (5), `test_crafting_cooking.gd` (6), `test_farming.gd` (6), `test_base_building.gd` (5), `test_dungeon_combat.gd` (6), `test_save_load.gd` (4).
+2. **Echte Scene-Tree & Volledige E2E-doorloop (2 suites, 5 tests):**
+   - `test_scenes_e2e.gd` (4): Titelscherm, Main HUD & nachttint, Karakterblad, Inventaris & verzamelen.
+   - `test_full_playthrough_e2e.gd` (1): Volledige verbonden v1.0.0 speelsessie van `TitleScreen` → Seeded New Game → Bewegen & Verzamelen → Basisbouw, Kist & Deur → Craften & Uitrusten → 3-Ingrediënten Koken & Eten → Landbouw, Slapen in Bed & Oogsten → Dungeonovergang & Solo *Elin* Gevecht (Tooltip + Auto-Combat) → Karakterblad → F5 Opslaan → F9 Laden → `TitleScreen` Continue.
+3. **Visueel Screenshot-harnas (`tests/capture_screenshots.gd`):** Legt 12 gerenderde `1280×720` PNG-screenshots vast van elk scherm en modal voor layout-, z-order-, schaal- en leesbaarheidsinspectie.

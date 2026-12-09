@@ -66,7 +66,7 @@ func _build_ui() -> void:
 	vbox.add_child(title_lbl)
 
 	var sub_lbl: Label = Label.new()
-	sub_lbl.text = "Echoes of the Wild  •  v0.9.0"
+	sub_lbl.text = "Echoes of the Wild  •  v1.0.0"
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.add_theme_color_override("font_color", Color(0.70, 0.82, 0.74, 1.0))
