@@ -2,6 +2,15 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v0.9.0] — Volledige JSON Opslaan/Laden Persistentie & Pauzemenu
+### Toegevoegd
+- `SaveSystem.gd`: zelfstandige single-slot JSON-persistentiemodule (`user://savegame.json`, met instelbaar pad voor geïsoleerde tests) met schemaversie (`save_version = 1`), metadata-lezen (`peek_save_metadata`), veilige JSON-validatie en verliesvrije `int`/`float`/`Vector2i`-normalisatie.
+- Volledige `GameSession`-serialisatie (`to_save_dict`, `from_save_dict`, `save_to_file`, `load_from_file`, `load_session_from_file`, `has_save_file`, `delete_save_file`) die elk spelsysteem opslaat en herstelt: wereld-seed, RNG-status, zowel bovenwereld- als dungeonkaarten (tegelwijzigingen, gehakte bomen/gemijnde aders, verkende tegels, schatkist, Homestead Goat en vijanden met HP/AI/status), dag-/beurtteller, spelerpositie & actieve kaart, vitale waarden & collapse-teller, 6 attributen + 8 vaardigheden (`CharacterProgression.to_dict`/`from_dict`), inventaris & uitrustingsvakken, groeiende gewassen & kwaliteitszaden, geplaatste bouwwerken & kistinhoud, auto-combat status, ItemFactory UID-teller en de Action Log.
+- `PauseMenuModal.gd` (`Esc`-toets in `Main.tscn`): volledig met toetsenbord en muis bedienbaar Pauzemenu met `Resume Game`, `Save Game [F5]`, `Load Game [F9]` (uitgeschakeld zonder opgeslagen spel), ingebouwde `Controls`-overlay en `Return to Title Screen`.
+- Quick-Save (`F5`) en Quick-Load (`F9`) in `project.godot` en `Main.gd` met HUD-statusmeldingen, zwevende `SAVED!`/`LOADED!`-popups, `[Save]`-meldingen in de Action Log en nieuwe retro `save.wav`-geluidseffecten in `tools/generate_assets.py` en `AudioManager.gd`.
+- Werkende `Continue`-knop op `TitleScreen.gd` / `TitleScreen.tscn` met opgeslagen Dag/Beurt-metadata die de opgeslagen `GameSession` in `AppState.active_session` herstelt.
+- Uitgebreide TDD-testsuite `tests/test_save_load.gd` (4 tests: bestandslevenscyclus & corrupte JSON, volledige round-trip over bovenwereld & dungeon, Pauzemenu + F5/F9 E2E en Titelscherm Continue E2E; volledige suite 44 geslaagd, 0 gefaald) en bijgewerkte tweetalige (EN/NL) documentatie.
+
 ## [v0.8.0] — Persistente Ondergrondse Dungeon & Solo Elin Gevechten
 ### Toegevoegd
 - `DungeonGenerator.gd`: deterministische `20×20` ondergrondse grot met meerdere kamers, `dungeon_stairs_up`, verhoogde `cavern_ledge`-tegels, gegarandeerde `Iron`-, `Silver`- en `Mithril`-ertsaders, een openbare schatkist (`treasure_chest`) en sterkere vijanden (`Goblin Raider`, `Cave Golem`). Zowel de bovenwereld als de dungeon behouden verkende, gemijnde, verslagen en geloote status over naadloze trapovergangen (`E` / `descend_dungeon` / `ascend_dungeon`).

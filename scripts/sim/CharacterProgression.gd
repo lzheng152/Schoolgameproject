@@ -199,3 +199,48 @@ func _apply_xp_to_entry(entry: Dictionary, base_xp: float) -> Dictionary:
 		"potential": float(entry["potential"]),
 		"level_ups": level_ups,
 	}
+
+
+func to_dict() -> Dictionary:
+	return {
+		"attributes": get_attributes(),
+		"skills": get_skills(),
+	}
+
+
+func from_dict(data: Dictionary) -> void:
+	_attributes.clear()
+	_skills.clear()
+	var raw_attrs: Variant = data.get("attributes", {})
+	if raw_attrs is Dictionary:
+		for attr_id: String in ATTRIBUTE_ORDER:
+			var raw: Variant = (raw_attrs as Dictionary).get(attr_id, {})
+			if raw is Dictionary and not (raw as Dictionary).is_empty():
+				var d: Dictionary = raw as Dictionary
+				var lv: int = maxi(1, int(d.get("level", INITIAL_LEVEL)))
+				_attributes[attr_id] = {
+					"id": String(d.get("id", attr_id)),
+					"display_name": String(d.get("display_name", attr_id.capitalize())),
+					"short_name": String(d.get("short_name", attr_id.left(3).to_upper())),
+					"level": lv,
+					"xp": float(d.get("xp", 0.0)),
+					"required_xp": int(d.get("required_xp", required_xp_for_level(lv))),
+					"potential": clampf(float(d.get("potential", INITIAL_POTENTIAL)), MIN_POTENTIAL, MAX_POTENTIAL),
+				}
+	var raw_skills: Variant = data.get("skills", {})
+	if raw_skills is Dictionary:
+		for skill_id: String in SKILL_ORDER:
+			var raw: Variant = (raw_skills as Dictionary).get(skill_id, {})
+			if raw is Dictionary and not (raw as Dictionary).is_empty():
+				var d: Dictionary = raw as Dictionary
+				var lv: int = maxi(1, int(d.get("level", INITIAL_LEVEL)))
+				_skills[skill_id] = {
+					"id": String(d.get("id", skill_id)),
+					"display_name": String(d.get("display_name", skill_id.capitalize())),
+					"parent_attribute": String(d.get("parent_attribute", "strength")),
+					"parent_short_name": String(d.get("parent_short_name", "STR")),
+					"level": lv,
+					"xp": float(d.get("xp", 0.0)),
+					"required_xp": int(d.get("required_xp", required_xp_for_level(lv))),
+					"potential": clampf(float(d.get("potential", INITIAL_POTENTIAL)), MIN_POTENTIAL, MAX_POTENTIAL),
+				}

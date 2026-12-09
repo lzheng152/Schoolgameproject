@@ -100,3 +100,16 @@
 - **Pure Combat & AI Modules (`CombatSystem.gd`, `EnemyAI.gd`):** Keeping combat math and AI decisions stateless and RNG-injected made every *Elin* formula (80% DV cap, asymptotic+flat PV with Pen bypass, post-hit max-die crits, elevation modifiers, and companion hook stages) directly testable with deterministic unit and behavioral assertions.
 - **Persistent Multi-Map Dictionary in `GameSession`:** Storing `_maps["overworld"]` and `_maps["dungeon"]` as full map records allows seamless stair transitions and guarantees depleted ore veins, slain enemies, explored tiles, and looted chests persist across visits — and ensures collapse in the dungeon safely returns the player to the overworld Homestead Camp.
 - **Additive HUD Controls for Parallel Merge Hygiene:** Constructing the Auto-Combat buttons and Hover Tooltip panel cleanly in `Main.gd` avoided invasive `.tscn` diffs while delivering full keyboard (`F`/`G`) and mouse (right-click enemy, hover tile) ergonomics.
+
+---
+
+## Milestone v0.9.0: Full JSON Save/Load Persistence & Pause Menu (Ticket #9)
+
+### Goals
+- Deliver complete single-slot JSON save/load persistence (`user://savegame.json` with configurable test path) preserving every simulation system across both the overworld and underground dungeon maps with exact fidelity.
+- Build the `Esc` Pause Menu (`PauseMenuModal.gd`) with Resume, Save Game (`F5`), Load Game (`F9`), Controls overlay, and Return to Title Screen, plus a working `Continue` button on `TitleScreen.tscn`.
+
+### Key Engineering Decisions & Lessons
+- **Type-Safe JSON Round-Trip Normalization (`SaveSystem.gd`):** Godot's `JSON` parser deserializes all JSON numbers as `float` and does not natively represent `Vector2i`. Centralizing `Vector2i <-> [x, y]` conversion and integer-field normalization across `SaveSystem`, `CharacterProgression`, `InventoryManager`, and `FarmingSystem` guarantees that loaded state matches live state cleanly, while storing `RandomNumberGenerator.state` as a string avoids 64-bit IEEE-754 precision loss.
+- **Quiet Error Handling with `JSON.new()`:** Using an explicit `JSON.new().parse()` instance instead of `JSON.parse_string()` allows corrupt save files to fail gracefully (`ok: false, reason: "invalid_json"`) without emitting noisy engine `ERROR:` lines to stderr.
+- **Isolated Save Paths in Tests:** Exposing `set_save_file_path()` on `Main` and `TitleScreen` and an optional `path` parameter on `GameSession` persistence methods keeps automated E2E tests completely isolated from the player's `user://savegame.json`.

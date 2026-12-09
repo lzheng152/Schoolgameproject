@@ -69,6 +69,12 @@
 - [x] Auto-Combat (`F` / rechtsklik vijand / HUD) met strategie-keuze, schademitigatie en Stamina Withstand (`1 HP` overleving)
 - [x] Schone `v2.0+` companion-hooks, zwevende popups, gevechts-SFX, loot drops, live Formulelog en headless tests geslaagd (`tests/test_dungeon_combat.gd`)
 
-## Komende Mijlpalen (v0.9.0 – v1.0.0)
-- [ ] Ticket #9: Ondergrondse Grot-Dungeon (`20×20`) & Overgangen (`v0.9.0`)
-- [ ] Ticket #10: Single-Slot JSON Opslaan/Laden, Volledige E2E & Afwerking (`v1.0.0`)
+## Mijlpaal v0.9.0: Volledige JSON Opslaan/Laden Persistentie & Pauzemenu (Ticket #9)
+
+- [x] Single-slot JSON-persistentie (`SaveSystem.gd`, `user://savegame.json` + instelbaar testpad) serialiseert en herstelt de volledige `GameSession` over zowel bovenwereld- als dungeonkaarten
+- [x] Exacte round-trip gelijkheid geverifieerd voor wereld-seed, RNG-status, tegelwijzigingen & uitgeputte grondstoffen, geplaatste bouwwerken & deurstatus, Opslagkist-inhoud, groeiende gewassen & kwaliteitszaden, Homestead Goat melk-cooldown, spelerpositie/kaart/vitale waarden/collapse/attributen/vaardigheden/potential/inventaris/uitrusting, actieve vijanden/AI/statussen, auto-combat status en Action Log
+- [x] Quick-Save (`F5`), Quick-Load (`F9`), `Esc` Pauzemenu (`Resume`, `Save Game`, `Load Game`, `Controls`, `Return to Title Screen` met toetsenbord + muis) en Titelscherm `Continue`-knop werken vlekkeloos met visuele feedback en `save.wav`-SFX
+- [x] Headless round-trip en echte scene-E2E-tests geslaagd (`tests/test_save_load.gd`; 44 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.9.0`
+
+## Komende Mijlpalen (v1.0.0)
+- [ ] Ticket #10: Eindsamenvoeging, Volledige E2E-doorloop, Visuele Audit & v1.0.0 Afwerking

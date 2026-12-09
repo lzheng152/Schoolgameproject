@@ -53,7 +53,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.84, 0.74, 1)
 theme_override_font_sizes/font_size = 15
-text = "2D Sandbox Survival Roguelike RPG  •  v0.3.0"
+text = "2D Sandbox Survival Roguelike RPG  •  v0.9.0"
 horizontal_alignment = 1
 
 [node name="Separator1" type="HSeparator" parent="CenterContainer/MenuPanel/Margin/VBox"]
@@ -135,11 +135,14 @@ horizontal_alignment = 1
 
 [node name="Body" type="Label" parent="ControlsOverlay/Center/ControlsCard/Margin/VBox"]
 layout_mode = 2
-text = "WASD / Arrow Keys  —  Move tile-by-tile (1 turn per step)
-Space / E          —  Wait / Rest 1 turn (recovers Stamina if fed)
-K                  —  Toggle Character Sheet (Attributes, Skills, Potential)
-R                  —  Sleep at Starter Camp Mat (100 turns)
-Esc                —  Close Modal / Return to Title Screen
+text = "WASD / Arrow Keys  —  Move / Bump to Gather, Open Chest, or Attack
+E                  —  Interact (Milk Goat, Harvest, Stairs, Doors, Chests)
+Space              —  Wait / Rest 1 turn (recovers Stamina if fed)
+I / C / B / K      —  Inventory / Craft & Cook / Build / Character Sheet
+R                  —  Sleep at Starter Camp Mat or Placed Bed (100 turns)
+F / G              —  Toggle Auto-Combat / Cycle Strategy
+F5 / F9            —  Quick-Save / Quick-Load (JSON save slot)
+Esc                —  Close Modal / Pause Menu
 
 Day/Night Cycle: 240 turns per day (Day 0–159, Night 160–239).
 World time advances strictly when you take actions."

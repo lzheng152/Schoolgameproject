@@ -16,6 +16,9 @@ const CombatSystemScript := preload("res://scripts/sim/CombatSystem.gd")
 const EnemyAIScript := preload("res://scripts/sim/EnemyAI.gd")
 const FarmingSystemScript := preload("res://scripts/sim/FarmingSystem.gd")
 const BuildingSystemScript := preload("res://scripts/sim/BuildingSystem.gd")
+const SaveSystemScript := preload("res://scripts/sim/SaveSystem.gd")
+
+const DEFAULT_SAVE_PATH: String = SaveSystemScript.DEFAULT_SAVE_PATH
 
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
@@ -2714,3 +2717,231 @@ func _is_tile_walkable_for_actor(pos: Vector2i, ignore_uid: String) -> bool:
 		if bool(e.get("blocking", false)) and e.get("pos", Vector2i(-1, -1)) == pos:
 			return false
 	return true
+
+
+# ==============================================================================
+# Single-Slot JSON Save/Load Persistence (v0.9.0)
+# ==============================================================================
+
+static func has_save_file(path: String = DEFAULT_SAVE_PATH) -> bool:
+	return SaveSystemScript.has_save_file(path)
+
+
+static func delete_save_file(path: String = DEFAULT_SAVE_PATH) -> bool:
+	return SaveSystemScript.delete_save_file(path)
+
+
+static func peek_save_metadata(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	return SaveSystemScript.peek_save_metadata(path)
+
+
+static func load_session_from_file(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	var session: Object = new()
+	var res: Dictionary = session.load_from_file(path)
+	if not bool(res.get("ok", false)):
+		return res
+	res["session"] = session
+	return res
+
+
+func to_save_dict() -> Dictionary:
+	_sync_carry_capacity()
+	_sync_carry_weight()
+	_vitals["hunger"] = int(ceil(_hunger_exact))
+
+	# Keep active map synced inside _maps before serializing both worlds
+	_maps[_active_map_id] = {
+		"width": _map_width,
+		"height": _map_height,
+		"tiles": _tiles,
+		"entities": _entities,
+	}
+
+	var serialized_maps: Dictionary = {}
+	for map_id: String in _maps.keys():
+		serialized_maps[map_id] = SaveSystemScript.serialize_map(_maps[map_id] as Dictionary)
+
+	return {
+		"save_version": SaveSystemScript.SAVE_VERSION,
+		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"summary": {
+			"world_seed": _world_seed,
+			"day": _day,
+			"turn_in_day": _turn_in_day,
+			"turns_per_day": TURNS_PER_DAY,
+			"active_map_id": _active_map_id,
+		},
+		"world": {
+			"world_seed": _world_seed,
+			"rng_state": str(_rng.state),
+			"active_map_id": _active_map_id,
+			"camp_mat_pos": SaveSystemScript.vec2i_to_array(_camp_mat_pos),
+			"dungeon_entrance_pos": SaveSystemScript.vec2i_to_array(_dungeon_entrance_pos),
+			"dungeon_stairs_up_pos": SaveSystemScript.vec2i_to_array(_dungeon_stairs_up_pos),
+			"dungeon_chest_pos": SaveSystemScript.vec2i_to_array(_dungeon_chest_pos),
+			"next_item_uid": _item_factory.get_next_uid_counter(),
+			"test_enemy_counter": _test_enemy_counter,
+		},
+		"time": {
+			"day": _day,
+			"turn_in_day": _turn_in_day,
+			"total_turns": _total_turns,
+		},
+		"player": {
+			"pos": SaveSystemScript.vec2i_to_array(_player_pos),
+			"vitals": _vitals.duplicate(true),
+			"hunger_exact": _hunger_exact,
+			"collapse_count": _collapse_count,
+			"goat_last_milked_day": _goat_last_milked_day,
+			"dazed_turns": _player_dazed_turns,
+			"asleep_turns": _player_asleep_turns,
+		},
+		"combat": {
+			"auto_combat_enabled": _auto_combat_enabled,
+			"auto_combat_style": _auto_combat_style,
+			"auto_combat_target_uid": _auto_combat_target_uid,
+		},
+		"progression": _progression.to_dict(),
+		"inventory": _inventory.to_dict(),
+		"farming": _farming.to_dict(),
+		"building": _building.to_dict(),
+		"maps": serialized_maps,
+		"action_log": SaveSystemScript.serialize_action_log(_action_log),
+	}
+
+
+func from_save_dict(data: Dictionary) -> Dictionary:
+	if not _registry.is_loaded():
+		_registry.load_all()
+	if not data.has("world") or not data.has("player") or not data.has("maps"):
+		return {"ok": false, "reason": "invalid_schema", "sfx": "bump"}
+
+	var world_data: Dictionary = data["world"] as Dictionary
+	var time_data: Dictionary = data.get("time", {}) as Dictionary
+	var player_data: Dictionary = data["player"] as Dictionary
+	var combat_data: Dictionary = data.get("combat", {}) as Dictionary
+	var raw_maps: Dictionary = data["maps"] as Dictionary
+
+	if not raw_maps.has("overworld") or not raw_maps.has("dungeon"):
+		return {"ok": false, "reason": "missing_maps", "sfx": "bump"}
+
+	_world_seed = int(world_data.get("world_seed", 1))
+	_rng.seed = _world_seed
+	var rng_state_str: String = String(world_data.get("rng_state", ""))
+	if not rng_state_str.is_empty() and rng_state_str.is_valid_int():
+		_rng.state = rng_state_str.to_int()
+
+	_camp_mat_pos = SaveSystemScript.array_to_vec2i(world_data.get("camp_mat_pos", [0, 0]))
+	_dungeon_entrance_pos = SaveSystemScript.array_to_vec2i(world_data.get("dungeon_entrance_pos", [0, 0]))
+	_dungeon_stairs_up_pos = SaveSystemScript.array_to_vec2i(world_data.get("dungeon_stairs_up_pos", [0, 0]))
+	_dungeon_chest_pos = SaveSystemScript.array_to_vec2i(world_data.get("dungeon_chest_pos", [0, 0]))
+	_item_factory.reset_uid_counter(int(world_data.get("next_item_uid", 1)))
+	_test_enemy_counter = maxi(1, int(world_data.get("test_enemy_counter", 1)))
+
+	_maps.clear()
+	for map_id: Variant in raw_maps.keys():
+		var mid: String = String(map_id)
+		_maps[mid] = SaveSystemScript.deserialize_map(raw_maps[map_id] as Dictionary)
+
+	_active_map_id = String(world_data.get("active_map_id", "overworld"))
+	if not _maps.has(_active_map_id):
+		_active_map_id = "overworld"
+	var active_map: Dictionary = _maps[_active_map_id] as Dictionary
+	_map_width = int(active_map["width"])
+	_map_height = int(active_map["height"])
+	_tiles = active_map["tiles"]
+	_entities = active_map["entities"]
+
+	_day = maxi(1, int(time_data.get("day", 1)))
+	_turn_in_day = maxi(0, int(time_data.get("turn_in_day", 0)))
+	_total_turns = maxi(0, int(time_data.get("total_turns", 0)))
+
+	_player_pos = SaveSystemScript.array_to_vec2i(player_data.get("pos", [0, 0]))
+	_hunger_exact = float(player_data.get("hunger_exact", 100.0))
+	_collapse_count = maxi(0, int(player_data.get("collapse_count", 0)))
+	_goat_last_milked_day = int(player_data.get("goat_last_milked_day", 0))
+	_player_dazed_turns = maxi(0, int(player_data.get("dazed_turns", 0)))
+	_player_asleep_turns = maxi(0, int(player_data.get("asleep_turns", 0)))
+
+	_progression.initialize_from_registry(_registry)
+	var prog_data: Variant = data.get("progression", {})
+	if prog_data is Dictionary and not (prog_data as Dictionary).is_empty():
+		_progression.from_dict(prog_data as Dictionary)
+
+	var inv_data: Variant = data.get("inventory", {})
+	if inv_data is Dictionary:
+		_inventory.from_dict(inv_data as Dictionary)
+	else:
+		_inventory.clear()
+
+	var farm_data: Variant = data.get("farming", {})
+	if farm_data is Dictionary:
+		_farming.from_dict(farm_data as Dictionary)
+	else:
+		_farming.clear()
+
+	var build_data: Variant = data.get("building", {})
+	if build_data is Dictionary:
+		_building.from_dict(build_data as Dictionary)
+	else:
+		_building.clear()
+
+	var raw_vitals: Dictionary = player_data.get("vitals", {}) as Dictionary
+	var base_str: int = _progression.get_attribute_level("strength")
+	_vitals = {
+		"hp": int(raw_vitals.get("hp", 100)),
+		"max_hp": int(raw_vitals.get("max_hp", 100)),
+		"stamina": int(raw_vitals.get("stamina", 100)),
+		"max_stamina": int(raw_vitals.get("max_stamina", 100)),
+		"hunger": int(ceil(_hunger_exact)),
+		"max_hunger": int(raw_vitals.get("max_hunger", 100)),
+		"carry_weight": _inventory.get_total_weight(),
+		"max_carry_weight": float(15 + base_str * 2),
+	}
+
+	_auto_combat_enabled = bool(combat_data.get("auto_combat_enabled", false))
+	var saved_style: String = String(combat_data.get("auto_combat_style", "balanced"))
+	_auto_combat_style = saved_style if saved_style in AUTO_COMBAT_STYLES else "balanced"
+	_auto_combat_target_uid = String(combat_data.get("auto_combat_target_uid", ""))
+
+	_action_log = SaveSystemScript.deserialize_action_log(data.get("action_log", []))
+	_floating_popups.clear()
+
+	return {
+		"ok": true,
+		"action": "load",
+		"world_seed": _world_seed,
+		"day": _day,
+		"turn_in_day": _turn_in_day,
+		"active_map_id": _active_map_id,
+		"sfx": "save",
+	}
+
+
+func save_to_file(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	_log("[Save] Game saved (Day %d, Turn %d/%d, %s)." % [_day, _turn_in_day, TURNS_PER_DAY, _active_map_id.capitalize()], "system")
+	var payload: Dictionary = to_save_dict()
+	var write_res: Dictionary = SaveSystemScript.write_json_file(payload, path)
+	if not bool(write_res.get("ok", false)):
+		_log("[Save] Failed to save game: %s." % String(write_res.get("reason", "error")), "warning")
+		write_res["sfx"] = "bump"
+		return write_res
+	_emit_popup(_player_pos, "SAVED!", Color(0.55, 0.96, 0.72, 1.0), "system")
+	write_res["action"] = "save"
+	write_res["day"] = _day
+	write_res["turn_in_day"] = _turn_in_day
+	write_res["sfx"] = "save"
+	return write_res
+
+
+func load_from_file(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	var read_res: Dictionary = SaveSystemScript.read_json_file(path)
+	if not bool(read_res.get("ok", false)):
+		read_res["sfx"] = "bump"
+		return read_res
+	var restore_res: Dictionary = from_save_dict(read_res["data"] as Dictionary)
+	if not bool(restore_res.get("ok", false)):
+		return restore_res
+	_emit_popup(_player_pos, "LOADED!", Color(0.62, 0.88, 1.0, 1.0), "system")
+	restore_res["path"] = path
+	return restore_res

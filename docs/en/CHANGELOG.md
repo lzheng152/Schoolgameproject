@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v0.9.0] — Full JSON Save/Load Persistence & Pause Menu
+### Added
+- `SaveSystem.gd`: dedicated single-slot JSON persistence module (`user://savegame.json`, with configurable path override for isolated tests) supporting schema versioning (`save_version = 1`), metadata peeking (`peek_save_metadata`), safe JSON validation, and lossless `int`/`float`/`Vector2i` normalization.
+- Full `GameSession` serialization (`to_save_dict`, `from_save_dict`, `save_to_file`, `load_from_file`, `load_session_from_file`, `has_save_file`, `delete_save_file`) persisting and restoring every gameplay system: world seed, RNG state, both overworld and dungeon maps (tile edits, depleted trees/ores, explored flags, treasure chest, Homestead Goat, and enemies with HP/AI/status), day/turn counter, player position & active map, vitals & collapse count, 6 attributes + 8 skills (`CharacterProgression.to_dict`/`from_dict`), inventory & equipment slots, growing crops & quality-tiered seeds, placed structures & per-chest storage contents, auto-combat state, ItemFactory UID counter, and the Action Log.
+- `PauseMenuModal.gd` (`Esc` key in `Main.tscn`): full keyboard and mouse Pause Menu with `Resume Game`, `Save Game [F5]`, `Load Game [F9]` (disabled when no save exists), inline `Controls` overlay, and `Return to Title Screen`.
+- Quick-Save (`F5`) and Quick-Load (`F9`) actions in `project.godot` and `Main.gd` with HUD status toast banners, floating `SAVED!`/`LOADED!` popups, Action Log `[Save]` feedback, and new retro `save.wav` chime SFX in `tools/generate_assets.py` and `AudioManager.gd`.
+- Working `Continue` button on `TitleScreen.gd` / `TitleScreen.tscn` showing saved Day/Turn metadata and restoring the saved `GameSession` into `AppState.active_session`.
+- Comprehensive TDD test suite `tests/test_save_load.gd` (4 tests: file lifecycle & corrupt JSON handling, full cross-system round-trip equality across overworld & dungeon, Pause Menu + F5/F9 E2E, and Title Screen Continue E2E; full suite 44 passed, 0 failed) and updated bilingual (EN/NL) documentation.
+
 ## [v0.8.0] — Persistent Underground Dungeon & Solo Elin Combat
 ### Added
 - `DungeonGenerator.gd`: deterministic seeded `20×20` multi-room underground cavern with `dungeon_stairs_up`, elevated `cavern_ledge` tiles, guaranteed `Iron`, `Silver`, and `Mithril` ore veins, a lootable reward `treasure_chest`, and tougher enemies (`Goblin Raider`, `Cave Golem`). Both overworld and dungeon maps persist explored, depleted, slain, and looted states across seamless stair transitions (`E` / `descend_dungeon` / `ascend_dungeon`).

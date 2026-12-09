@@ -69,3 +69,10 @@
   - **Rotsen & Ertsaders Mijnen:** Botsen of `E` (`3` beurten, `5` stamina) — kiest automatisch het beste Pikhouweel, controleert materiaalhardheid (`tool_hardness >= min_tool_hardness`), verbruikt duurzaamheid, levert Stone/Copper/Iron/Silver/Mithril Ore en geeft `Mining` + gekoppelde `Strength` XP.
   - **Vissen:** Botsen tegen water of `E` (`3` beurten, `3` stamina) — kiest automatisch de beste Vishengel, levert `River Fish` en geeft `Fishing` + gekoppelde `Perception` XP.
   - **Plukken & Melken:** Pluk wilde `Wild Mushroom`-plekken (`1` beurt, `1` stamina, `Perception` XP); melk de `Homestead Goat` éénmaal per dag (`1` beurt, `1` stamina) voor `Fresh Milk`.
+
+## 6. Opslaan/Laden Persistentie & Pauzemenu (v0.9.0)
+
+- **Single-Slot JSON Opslaan/Laden (`user://savegame.json`):**
+  - **Quick-Save (`F5`) & Quick-Load (`F9`):** Slaat direct de volledige voortgang op of herstelt deze met HUD-statusmeldingen, zwevende `SAVED!`/`LOADED!`-popups, Action Log-bevestiging en een retro `save.wav`-geluidseffect.
+  - **Pauzemenu (`Esc`):** Drukken op `Esc` wanneer er geen spelmodal open staat opent het Pauzemenu (`Resume Game`, `Save Game [F5]`, `Load Game [F9]`, `Controls` en `Return to Title Screen`) met volledige toetsenbord- (`W`/`S`/Pijltjes + `Enter`/`Space`) en muisondersteuning.
+  - **Titelscherm `Continue`:** Detecteert automatisch een bestaand save-bestand, toont opgeslagen `Dag`- en `Beurt`-metadata op de knop en hervat exact de opgeslagen wereldstatus over bovenwereld en dungeon.

@@ -319,13 +319,36 @@ func from_dict(data: Dictionary) -> void:
 	if raw_items is Array:
 		for entry: Variant in (raw_items as Array):
 			if entry is Dictionary:
-				_items.append((entry as Dictionary).duplicate(true))
+				_items.append(normalize_item(entry as Dictionary))
 	var raw_eq: Variant = data.get("equipment", {})
 	if raw_eq is Dictionary:
 		for slot: String in EQUIPMENT_SLOTS:
 			var slot_val: Variant = (raw_eq as Dictionary).get(slot, {})
-			if slot_val is Dictionary:
-				_equipment[slot] = (slot_val as Dictionary).duplicate(true)
+			if slot_val is Dictionary and not (slot_val as Dictionary).is_empty():
+				_equipment[slot] = normalize_item(slot_val as Dictionary)
+
+
+static func normalize_item(raw: Dictionary) -> Dictionary:
+	var item: Dictionary = raw.duplicate(true)
+	for int_key: String in [
+		"hardness", "power", "dice_count", "dice_sides", "dice_bonus",
+		"dv", "pv", "pen", "durability", "max_durability", "value", "count",
+		"nutrition", "quality_tier", "yield_bonus", "nutrition_bonus",
+		"cooking_skill_used",
+	]:
+		if item.has(int_key):
+			item[int_key] = int(item[int_key])
+	for float_key: String in ["weight", "attribute_xp", "potential_restore"]:
+		if item.has(float_key):
+			item[float_key] = float(item[float_key])
+	if item.has("stackable"):
+		item["stackable"] = bool(item["stackable"])
+	if item.has("attribute_xp_map") and item["attribute_xp_map"] is Dictionary:
+		var clean_map: Dictionary = {}
+		for k: Variant in (item["attribute_xp_map"] as Dictionary).keys():
+			clean_map[String(k)] = float((item["attribute_xp_map"] as Dictionary)[k])
+		item["attribute_xp_map"] = clean_map
+	return item
 
 
 func _matches_filter(item: Dictionary, base_type_id: String, material_id: String, variant_id: String) -> bool:
