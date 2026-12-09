@@ -27,6 +27,9 @@ var _session: Object = null
 @onready var _coords_label: Label = %CoordsLabel
 @onready var _hints_label: Label = %HintsLabel
 @onready var _action_log_text: RichTextLabel = %ActionLogText
+@onready var _character_button: Button = %CharacterButton
+@onready var _sleep_button: Button = %SleepButton
+@onready var _character_sheet_modal: Control = %CharacterSheetModal
 
 
 func _ready() -> void:
@@ -40,7 +43,10 @@ func _ready() -> void:
 			app_state.set("active_session", _session)
 
 	_world_renderer.call("bind_session", _session)
-	_hints_label.text = "WASD / Arrows: Move (1t)  |  Space / E: Wait (1t)  |  Esc: Title Menu"
+	_character_button.pressed.connect(toggle_character_sheet)
+	_sleep_button.pressed.connect(func() -> void: execute_sleep())
+	_character_sheet_modal.connect("close_requested", _close_character_sheet)
+	_hints_label.text = "WASD / Arrows: Move (1t)  |  Space / E: Wait (1t)  |  K: Character  |  R: Sleep (100t)  |  Esc: Menu"
 	_sync_all_views()
 
 
@@ -48,8 +54,39 @@ func get_session() -> Object:
 	return _session
 
 
+func refresh_ui() -> void:
+	_sync_all_views()
+
+
+func toggle_character_sheet() -> void:
+	_play_sfx("ui_click")
+	_character_sheet_modal.visible = not _character_sheet_modal.visible
+	if _character_sheet_modal.visible:
+		_character_sheet_modal.call("refresh_from_session", _session)
+
+
+func _close_character_sheet() -> void:
+	if _character_sheet_modal.visible:
+		_play_sfx("ui_click")
+		_character_sheet_modal.visible = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _session == null:
+		return
+	if event.is_action_pressed("toggle_character_sheet"):
+		toggle_character_sheet()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		if _character_sheet_modal.visible:
+			_close_character_sheet()
+		else:
+			_play_sfx("ui_click")
+			get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+		get_viewport().set_input_as_handled()
+		return
+	if _character_sheet_modal.visible:
 		return
 	if event.is_action_pressed("move_up"):
 		execute_move(Vector2i(0, -1))
@@ -66,9 +103,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("wait_turn"):
 		execute_wait()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_cancel"):
-		_play_sfx("ui_click")
-		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+	elif event.is_action_pressed("sleep_camp"):
+		execute_sleep()
 		get_viewport().set_input_as_handled()
 
 
@@ -86,11 +122,20 @@ func execute_wait() -> Dictionary:
 	return result
 
 
+func execute_sleep() -> Dictionary:
+	var result: Dictionary = _session.sleep_at_camp()
+	_play_sfx(String(result.get("sfx", "")))
+	_sync_all_views()
+	return result
+
+
 func _sync_all_views() -> void:
 	_world_renderer.call("refresh")
 	_camera.position = _world_renderer.call("get_player_world_position")
 	_update_night_tint()
 	_update_hud()
+	if _character_sheet_modal != null and _character_sheet_modal.visible:
+		_character_sheet_modal.call("refresh_from_session", _session)
 
 
 func _update_night_tint() -> void:
@@ -122,7 +167,19 @@ func _update_hud() -> void:
 	_hunger_bar.value = hun
 	_hunger_label.text = "Hunger: %d / %d" % [hun, max_hun]
 
-	_weight_label.text = "Carry Weight: %.1f / %.1f kg" % [wt, max_wt]
+	var enc: Dictionary = _session.get_encumbrance_state()
+	var tier: String = String(enc.get("tier", "normal"))
+	if tier == "overburdened":
+		_weight_label.text = "Carry: %.1f / %.1f kg [Overburdened!]" % [wt, max_wt]
+		_weight_label.add_theme_color_override("font_color", Color(0.96, 0.48, 0.42, 1.0))
+	elif tier == "encumbered":
+		_weight_label.text = "Carry: %.1f / %.1f kg [Encumbered +2 Sta]" % [wt, max_wt]
+		_weight_label.add_theme_color_override("font_color", Color(0.96, 0.80, 0.44, 1.0))
+	else:
+		_weight_label.text = "Carry Weight: %.1f / %.1f kg" % [wt, max_wt]
+		_weight_label.remove_theme_color_override("font_color")
+
+	_sleep_button.disabled = not bool(_session.is_near_camp_mat())
 
 	var t: Dictionary = _session.get_time_state()
 	_day_turn_label.text = "Day %d  •  Turn %d/%d  •  %s" % [
@@ -154,6 +211,14 @@ func _update_hud() -> void:
 				color_hex = "#f29a8a"
 			"interact":
 				color_hex = "#d6b4fc"
+			"xp":
+				color_hex = "#7ce6e0"
+			"level_up":
+				color_hex = "#ffd866"
+			"warning":
+				color_hex = "#ff9f66"
+			"collapse":
+				color_hex = "#ff6b6b"
 			_:
 				color_hex = "#d8e2d8"
 		lines.append("[color=#90a098][D%d T%d][/color] [color=%s]%s[/color]" % [

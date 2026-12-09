@@ -14,9 +14,20 @@
 - [x] Geautomatiseerde headless testsuite (`tests/test_runner.gd`) geslaagd voor `GameSession` en echte Godot-scenes (`TitleScreen` + `Main`)
 - [x] Initiële Engelse en Nederlandse schooldocumentatie (GDD, TDD, Ontwikkellogboek, Checklist, Changelog)
 
-## Komende Mijlpalen (v0.3.0 – v1.0.0)
+## Mijlpaal v0.3.0: Karakterprogressie, Vitale Overlevingswaarden & Character Sheet (Ticket #3)
 
-- [ ] Ticket #3: Faalregels Vitale Waarden & Attribuut-/Vaardigheids-/Potential-progressie (`v0.3.0`)
+- [x] 6 attributen en 8 vaardigheden geïnitialiseerd op Level 1 met `100%` Potential (begrensd `20%–300%`)
+- [x] XP-formule `base_xp * (potential / 100.0)` en level-drempel `round(50 * level^1.35)`
+- [x] Potential-daling van `-15%` bij level-up (min `20%`) en `50%` gekoppelde vaardigheids-XP naar het hoofdattribuut
+- [x] Stamina-uitputting bij `0` blokkeert fysieke acties met waarschuwing; Honger bij `0` verlaagt HP en blokkeert passief herstel
+- [x] Dynamische draagcapaciteit `15 + Strength * 2` kg met tweetraps encumbrance (`100%–150%` `+2` stamina; `>150%` blokkeert beweging)
+- [x] Slapen op de Starter Camp Mat (`R` / HUD-knop) spoelt `100` beurten vooruit, herstelt volledige Stamina en gedeeltelijke HP, en verbruikt beperkt Honger
+- [x] HP = `0` activeert zachte roguelike recovery bij het startkamp de volgende ochtend (`50%` HP/Stamina) met behoud van alle voortgang
+- [x] Character Sheet modal (`K` / HUD-knop) toont alle 6 attributen, 8 vaardigheden, XP-voortgang en Potential %, en Action Log toont live XP/Potential-formules
+- [x] Headless `GameSession`- en scene-E2E-tests geslaagd (11 geslaagd, 0 gefaald); EN & NL documentatie bijgewerkt voor `v0.3.0`
+
+## Komende Mijlpalen (v0.4.0 – v1.0.0)
+
 - [ ] Ticket #4: Grondstoffen Verzamelen, Inventaris & Uitrusting (`v0.4.0`)
 - [ ] Ticket #5: Modulair Materiaal-Craften & Werkstations (`v0.5.0`)
 - [ ] Ticket #6: Koken & Landbouwsystemen (`v0.6.0`)

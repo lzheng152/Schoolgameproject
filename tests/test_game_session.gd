@@ -138,8 +138,8 @@ func test_03_day_night_240_turn_cycle_and_vitals(_tree: SceneTree) -> String:
 		return "Expected 100/100 HP at start"
 	if int(vitals.get("stamina", 0)) != 100 or int(vitals.get("hunger", 0)) != 100:
 		return "Expected 100 stamina and 100 hunger at start"
-	if not is_equal_approx(float(vitals.get("max_carry_weight", 0.0)), 35.0):
-		return "Expected max_carry_weight 35.0 at base Strength 10"
+	if not is_equal_approx(float(vitals.get("max_carry_weight", 0.0)), 17.0):
+		return "Expected max_carry_weight 17.0 at Level 1 Strength (15 + 1*2)"
 
 	# Advance 159 turns -> still Day
 	for _i: int in range(159):

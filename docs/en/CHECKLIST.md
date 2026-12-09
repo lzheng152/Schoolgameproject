@@ -14,9 +14,20 @@
 - [x] Automated headless test suite (`tests/test_runner.gd`) passing for `GameSession` and real Godot scenes (`TitleScreen` + `Main`)
 - [x] Initial English and Dutch school documentation (GDD, TDD, Development Log, Checklist, Changelog)
 
-## Upcoming Milestones (v0.3.0 – v1.0.0)
+## Milestone v0.3.0: Character Progression, Survival Vitals & Character Sheet (Ticket #3)
 
-- [ ] Ticket #3: Vitals Failure Rules & Attribute/Skill/Potential Progression (`v0.3.0`)
+- [x] 6 attributes and 8 skills initialized at Level 1 with `100%` Potential (clamped `20%–300%`)
+- [x] XP formula `base_xp * (potential / 100.0)` and level threshold `round(50 * level^1.35)`
+- [x] Level-up Potential decay `-15%` (min `20%`) and `50%` linked skill XP to parent attribute
+- [x] Stamina exhaustion at `0` blocks physical actions with clear warning; Hunger at `0` drains HP and blocks passive recovery
+- [x] Dynamic carry capacity `15 + Strength * 2` kg with two-tier encumbrance (`100%–150%` `+2` stamina cost; `>150%` blocks movement)
+- [x] Sleeping at Starter Camp Mat (`R` / HUD button) advances `100` turns, restores full Stamina and partial HP, and consumes modest Hunger
+- [x] HP reaching `0` triggers soft roguelike recovery at Homestead Camp next morning (`50%` HP/Stamina) without deleting progress
+- [x] Character Sheet modal (`K` / HUD button) displays all 6 attributes, 8 skills, XP progress, and Potential %, and Action Log prints live XP/Potential formulas
+- [x] Headless `GameSession` and real-scene E2E tests pass (11 passed, 0 failed); EN & NL docs updated for `v0.3.0`
+
+## Upcoming Milestones (v0.4.0 – v1.0.0)
+
 - [ ] Ticket #4: Resource Gathering, Inventory & Equipment (`v0.4.0`)
 - [ ] Ticket #5: Modular Material Crafting & Stations (`v0.5.0`)
 - [ ] Ticket #6: Cooking & Farming Systems (`v0.6.0`)

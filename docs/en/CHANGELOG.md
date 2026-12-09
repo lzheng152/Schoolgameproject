@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v0.3.0] — Character Progression, Survival Vitals & Character Sheet
+### Added
+- `CharacterProgression.gd` simulation module implementing all 6 attributes and 8 skills starting at Level 1 with `100%` Potential (clamped `20%–300%`), `base_xp * (potential / 100.0)` XP gain, `round(50 * level^1.35)` level thresholds, `-15%` Potential decay on level-up (floor `20%`), and `50%` linked XP to each skill's parent attribute.
+- Survival vitals mechanics in `GameSession.gd`: Stamina exhaustion blocking movement and physical actions, Hunger drain & starvation HP loss blocking passive recovery, dynamic carry capacity (`15 + Strength * 2` kg) with two-tier encumbrance (`100%–150%` `+2` stamina cost, `>150%` blocks movement), `100`-turn Starter Camp Mat sleep (`R`), and forgiving soft roguelike collapse on HP=0 (wake at Homestead Camp next morning at `50%` HP/Stamina with all progress preserved).
+- `CharacterSheetModal.gd` (`K` key and clickable `[K] Character Sheet` HUD button) showing all 6 attributes, 8 skills, XP progress bars, color-coded Potential %, carry capacity formula, and vitals summary, plus clickable `[R] Sleep at Camp (100t)` HUD button and color-coded live XP/Potential formula breakdowns in the Action Log.
+- Behavioral test suite `tests/test_progression_vitals.gd`, expanded `tests/test_scenes_e2e.gd`, and updated visual verification captures (`character_sheet.png`, `hud_progression_log.png`).
+- Updated bilingual (EN/NL) school documentation for `v0.3.0`.
+
 ## [v0.2.0] — Walking Skeleton: Title Screen & Seeded Overworld
 ### Added
 - `GameSession` headless simulation facade and `OverworldGenerator` deterministic `30×30` two-biome world generator (Lush Meadow & Forest + Rocky Highlands with per-tile elevation, water pond, starter Camp Mat, Homestead Goat, and Dungeon Entrance).
