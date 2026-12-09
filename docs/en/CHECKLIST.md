@@ -54,6 +54,12 @@
 
 ## Upcoming Milestones (v0.7.0 – v1.0.0)
 - [ ] Ticket #7: Base Building, Storage Chest & Sleeping (`v0.7.0`)
-- [ ] Ticket #8: Solo *Elin*-Style Turn-Based Combat & Enemy AI (`v0.8.0`)
+- [x] Ticket #8: Persistent Underground Dungeon (`20×20`) & Solo *Elin* Combat (`v0.8.0`)
+  - [x] Seeded `20×20` multi-room cavern with Iron/Silver/Mithril veins, elevated ledges, enemies, reward chest, and persistent overworld↔dungeon transitions
+  - [x] 3 JSON-defined enemies (`Forest Slime` Predator, `Goblin Raider` Thief, `Cave Golem` Warrior) with distinct AI patterns
+  - [x] Tabletop dice (`XdY+Z`), To-Hit vs. DV (`80%` dodge cap), PV asymptotic+flat mitigation with Pen, post-hit crits (max die, Perception, `+25%` Dazed, `100%` Asleep), Swordsmanship & Evasion XP
+  - [x] Tile elevation Height Adjustment (`Higher Ground` / `Lower Ground`) applied in combat and shown in hover tooltips
+  - [x] Auto-Combat (`F` / right-click enemy / HUD) with selectable style, damage mitigation, and Stamina Withstand (`1 HP` survival)
+  - [x] Clean `v2.0+` companion hooks, floating popups, combat SFX, loot drops, live Formula Log, and headless tests passing (23 passed, 0 failed)
 - [ ] Ticket #9: Underground Cavern Dungeon (`20×20`) & Transitions (`v0.9.0`)
 - [ ] Ticket #10: Single-Slot JSON Save/Load, Full E2E & Polish (`v1.0.0`)

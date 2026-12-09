@@ -74,3 +74,16 @@
 - **Geïsoleerde `FarmingSystem.gd`-module:** Door akkerstatus, groeivoortgang en veredelingswiskunde onder te brengen in `FarmingSystem.gd` blijven wijzigingen in `GameSession.gd` minimaal en staan `to_dict()`/`from_dict()`-hooks klaar voor `v1.0` JSON-opslag.
 - **Kwaliteitsgestapelde Zaden:** Via `ItemFactory`'s `stack_key = "seed::quality:crop_id"` stapelen Normal-, Fine-, Superior- en Masterwork-zaden netjes gescheiden met behoud van `quality_tier`, `yield_bonus` en `nutrition_bonus`.
 - **Visuele Duidelijkheid:** 12 `32×32` geploegde akker- en groeifasetegels toegevoegd aan `tools/generate_assets.py` plus oogstranden en kwaliteitsmarkeringen in `WorldRenderer.gd`, geverifieerd met `farming_homestead.png`.
+
+---
+
+## Mijlpaal v0.8.0: Persistente Ondergrondse Dungeon & Solo Elin Gevechten (Ticket #8)
+
+### Doelen
+- Een deterministische `20×20` ondergrondse grot-dungeon (`DungeonGenerator.gd`) bouwen met Iron-/Silver-/Mithril-aders, verhoogde richels, vijanden en een schatkist, waarbij beide kaarten hun volledige status behouden.
+- De volledige solo *Elin*-gevechtspijplijn (`CombatSystem.gd`), drie JSON-gedreven vijandtypes (`data/enemies.json`, `EnemyAI.gd`), tegelhoogte-modifiers met hover-tooltips, Auto-Combat met Stamina Withstand, zwevende popups, loot drops en live Formulelog opleveren met schone `v2.0+` companion-hooks.
+
+### Belangrijke Technische Keuzes & Lessen
+- **Zuivere Gevechts- & AI-modules (`CombatSystem.gd`, `EnemyAI.gd`):** Door gevechtsformules en AI-beslissingen zuiver en RNG-geïnjecteerd te houden, is elke *Elin*-formule (80% DV-limiet, asymptotische+vlakke PV met Pen, post-hit max-die crits, hoogte-modifiers en companion-hooks) deterministisch en betrouwbaar getest.
+- **Persistente Multi-Map-opslag in `GameSession`:** Door `_maps["overworld"]` en `_maps["dungeon"]` volledig bij te houden blijven gemijnde aders, verslagen vijanden, verkende tegels en geopende schatkisten behouden over trapovergangen, en keert de speler bij collapse in de dungeon veilig terug naar het startkamp in de bovenwereld.
+- **Additieve HUD-bediening voor Parallelle Merge-hygiëne:** Het dynamisch aanmaken van de Auto-Combat-knoppen en Hover-tooltip in `Main.gd` voorkomt conflicten in `Main.tscn` terwijl zowel toetsenbord (`F`/`G`) als muis (rechtsklik op vijand, hover) direct werken.

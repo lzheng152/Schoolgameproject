@@ -54,6 +54,12 @@
 
 ## Komende Mijlpalen (v0.7.0 – v1.0.0)
 - [ ] Ticket #7: Basisbouw, Opslagkist & Slapen (`v0.7.0`)
-- [ ] Ticket #8: Solo *Elin*-stijl Beurtgebaseerde Gevechten & Vijand-AI (`v0.8.0`)
+- [x] Ticket #8: Persistente Ondergrondse Dungeon (`20×20`) & Solo *Elin* Gevechten (`v0.8.0`)
+  - [x] Deterministische `20×20` grot met Iron-/Silver-/Mithril-aders, verhoogde richels, vijanden, schatkist en persistente bovenwereld↔dungeon overgangen
+  - [x] 3 vijanden in JSON (`Forest Slime` Predator, `Goblin Raider` Thief, `Cave Golem` Warrior) met eigen AI-patronen
+  - [x] Dobbelsteenschade (`XdY+Z`), To-Hit vs. DV (`80%` ontwijklimiet), asymptotische+vlakke PV-mitigatie met Pen, post-hit crits (max die, Perception, `+25%` Dazed, `100%` Asleep), Swordsmanship & Evasion XP
+  - [x] Tegelhoogte-modifiers (`Higher Ground` / `Lower Ground`) in gevechten en zichtbaar in hover-tooltips
+  - [x] Auto-Combat (`F` / rechtsklik vijand / HUD) met strategie-keuze, schademitigatie en Stamina Withstand (`1 HP` overleving)
+  - [x] Schone `v2.0+` companion-hooks, zwevende popups, gevechts-SFX, loot drops, live Formulelog en headless tests geslaagd (23 geslaagd, 0 gefaald)
 - [ ] Ticket #9: Ondergrondse Grot-Dungeon (`20×20`) & Overgangen (`v0.9.0`)
 - [ ] Ticket #10: Single-Slot JSON Opslaan/Laden, Volledige E2E & Afwerking (`v1.0.0`)

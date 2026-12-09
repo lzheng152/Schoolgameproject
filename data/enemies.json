@@ -1,0 +1,78 @@
+{
+  "enemies": [
+    {
+      "id": "forest_slime",
+      "display_name": "Forest Slime",
+      "ai_type": "predator",
+      "max_hp": 24,
+      "dice_count": 1,
+      "dice_sides": 6,
+      "dice_bonus": 1,
+      "to_hit": 12,
+      "dv": 6,
+      "pv": 2,
+      "pen": 0,
+      "perception": 4,
+      "aggro_range": 6,
+      "daze_chance": 0.0,
+      "steal_chance": 0.0,
+      "xp_reward": 20.0,
+      "sprite": "res://assets/sprites/forest_slime.png",
+      "description": "A relentless emerald ooze that hunts prey with Predator instincts.",
+      "loot_table": [
+        { "kind": "ingredient", "ingredient_id": "mushroom", "count": 1, "chance": 0.7 },
+        { "kind": "ingredient", "ingredient_id": "meat", "count": 1, "chance": 0.5 }
+      ]
+    },
+    {
+      "id": "goblin_raider",
+      "display_name": "Goblin Raider",
+      "ai_type": "thief",
+      "max_hp": 34,
+      "dice_count": 1,
+      "dice_sides": 8,
+      "dice_bonus": 2,
+      "to_hit": 16,
+      "dv": 11,
+      "pv": 4,
+      "pen": 3,
+      "perception": 9,
+      "aggro_range": 7,
+      "daze_chance": 0.0,
+      "steal_chance": 0.45,
+      "retreat_hp_ratio": 0.4,
+      "xp_reward": 32.0,
+      "sprite": "res://assets/sprites/goblin_raider.png",
+      "description": "A nimble cavern scavenger with Thief AI that pilfers supplies and darts back when wounded.",
+      "loot_table": [
+        { "kind": "item", "base_type_id": "ore", "material_id": "iron", "quality_id": "normal", "count": 1, "chance": 0.75 },
+        { "kind": "item", "base_type_id": "dagger", "material_id": "copper", "quality_id": "normal", "count": 1, "chance": 0.35 }
+      ]
+    },
+    {
+      "id": "cave_golem",
+      "display_name": "Cave Golem",
+      "ai_type": "warrior",
+      "max_hp": 58,
+      "dice_count": 2,
+      "dice_sides": 6,
+      "dice_bonus": 3,
+      "to_hit": 15,
+      "dv": 5,
+      "pv": 14,
+      "pen": 4,
+      "perception": 6,
+      "aggro_range": 6,
+      "daze_chance": 0.45,
+      "heavy_attack_cooldown": 3,
+      "steal_chance": 0.0,
+      "xp_reward": 50.0,
+      "sprite": "res://assets/sprites/cave_golem.png",
+      "description": "An armored stone sentinel with Warrior AI that delivers heavy Daze-inflicting blows.",
+      "loot_table": [
+        { "kind": "item", "base_type_id": "ore", "material_id": "silver", "quality_id": "normal", "count": 1, "chance": 0.8 },
+        { "kind": "item", "base_type_id": "ore", "material_id": "mithril", "quality_id": "normal", "count": 1, "chance": 0.35 }
+      ]
+    }
+  ]
+}

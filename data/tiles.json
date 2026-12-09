@@ -77,6 +77,42 @@
       "display_name": "Cavern Dungeon Entrance",
       "walkable": true,
       "texture": "res://assets/tiles/dungeon_entrance.png"
+    },
+    {
+      "id": "cavern_floor",
+      "display_name": "Cavern Floor",
+      "walkable": true,
+      "texture": "res://assets/tiles/cavern_floor.png"
+    },
+    {
+      "id": "cavern_ledge",
+      "display_name": "Cavern High Ledge",
+      "walkable": true,
+      "texture": "res://assets/tiles/cavern_ledge.png"
+    },
+    {
+      "id": "cavern_wall",
+      "display_name": "Cavern Wall",
+      "walkable": false,
+      "texture": "res://assets/tiles/cavern_wall.png"
+    },
+    {
+      "id": "dungeon_stairs_up",
+      "display_name": "Cavern Stairs Up",
+      "walkable": true,
+      "texture": "res://assets/tiles/dungeon_stairs_up.png"
+    },
+    {
+      "id": "treasure_chest",
+      "display_name": "Ancient Treasure Chest",
+      "walkable": false,
+      "texture": "res://assets/tiles/treasure_chest.png"
+    },
+    {
+      "id": "treasure_chest_open",
+      "display_name": "Opened Treasure Chest",
+      "walkable": true,
+      "texture": "res://assets/tiles/treasure_chest_open.png"
     }
   ]
 }

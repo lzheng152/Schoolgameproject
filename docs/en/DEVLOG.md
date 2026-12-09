@@ -74,3 +74,16 @@
 - **Isolated `FarmingSystem.gd` Module:** Encapsulating plot storage, growth advancement, and seed breeding math in `FarmingSystem.gd` keeps `GameSession.gd` changes minimal and provides clean `to_dict()`/`from_dict()` hooks for `v1.0` JSON persistence.
 - **Quality-Tiered Seed Stacking:** Leveraging `ItemFactory`'s `stack_key = "seed::quality:crop_id"` ensures Normal, Fine, Superior, and Masterwork seeds stack cleanly without colliding and preserve their `quality_tier`, `yield_bonus`, and `nutrition_bonus` metadata in inventory.
 - **Visual Clarity:** Added 12 `32×32` furrowed-soil crop stage sprites to `tools/generate_assets.py` plus maturity border highlights and quality corner badges in `WorldRenderer.gd`, verified via `farming_homestead.png`.
+
+---
+
+## Milestone v0.8.0: Persistent Underground Dungeon & Solo Elin Combat (Ticket #8)
+
+### Goals
+- Build a deterministic `20×20` multi-room underground cavern dungeon (`DungeonGenerator.gd`) with Iron/Silver/Mithril veins, elevated ledges, enemies, and a reward treasure chest, preserving full state on both maps across transitions.
+- Deliver the complete solo *Elin* combat pipeline (`CombatSystem.gd`), three JSON-driven enemy archetypes (`data/enemies.json`, `EnemyAI.gd`), tile elevation Height Adjustment with hover tooltips, Auto-Combat with Stamina Withstand, floating combat popups, loot drops, and live Formula Log entries while reserving clean `v2.0+` companion hooks.
+
+### Key Engineering Decisions & Lessons
+- **Pure Combat & AI Modules (`CombatSystem.gd`, `EnemyAI.gd`):** Keeping combat math and AI decisions stateless and RNG-injected made every *Elin* formula (80% DV cap, asymptotic+flat PV with Pen bypass, post-hit max-die crits, elevation modifiers, and companion hook stages) directly testable with deterministic unit and behavioral assertions.
+- **Persistent Multi-Map Dictionary in `GameSession`:** Storing `_maps["overworld"]` and `_maps["dungeon"]` as full map records allows seamless stair transitions and guarantees depleted ore veins, slain enemies, explored tiles, and looted chests persist across visits — and ensures collapse in the dungeon safely returns the player to the overworld Homestead Camp.
+- **Additive HUD Controls for Parallel Merge Hygiene:** Constructing the Auto-Combat buttons and Hover Tooltip panel cleanly in `Main.gd` avoided invasive `.tscn` diffs while delivering full keyboard (`F`/`G`) and mouse (right-click enemy, hover tile) ergonomics.

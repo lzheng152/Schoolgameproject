@@ -11,6 +11,12 @@
       "display_name": "Rocky Highlands",
       "base_elevation": 1,
       "description": "Elevated stone ridges, mineral veins, and the cavern entrance."
+    },
+    {
+      "id": "underground_cavern",
+      "display_name": "Underground Cavern",
+      "base_elevation": 0,
+      "description": "A persistent subterranean multi-room cavern rich in rare ores, monsters, and ancient loot."
     }
   ]
 }
