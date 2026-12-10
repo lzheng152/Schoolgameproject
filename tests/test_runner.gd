@@ -22,6 +22,7 @@ const SUITE_PATHS: Array[String] = [
 	"res://tests/test_sprites_and_roster.gd",
 	"res://tests/test_party_companions.gd",
 	"res://tests/test_character_builds.gd",
+	"res://tests/test_character_creation_and_sprites.gd",
 	"res://tests/test_ranged_combat.gd",
 ]
 

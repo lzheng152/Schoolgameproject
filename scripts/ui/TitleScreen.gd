@@ -4,6 +4,7 @@ extends Control
 
 const GameSessionScript := preload("res://scripts/sim/GameSession.gd")
 const MAIN_SCENE_PATH: String = "res://scenes/Main.tscn"
+const CHARACTER_CREATION_SCENE_PATH: String = "res://scenes/CharacterCreation.tscn"
 
 var _save_file_path: String = GameSessionScript.DEFAULT_SAVE_PATH
 
@@ -86,10 +87,21 @@ func prepare_continue_session() -> Dictionary:
 	return load_res
 
 
+func get_new_game_target_scene() -> String:
+	return CHARACTER_CREATION_SCENE_PATH
+
+
+func prepare_character_creation() -> String:
+	var app_state: Node = get_node_or_null("/root/AppState")
+	if app_state != null:
+		app_state.set("pending_seed_text", _seed_input.text)
+	return CHARACTER_CREATION_SCENE_PATH
+
+
 func _on_new_game_pressed() -> void:
 	_play_sfx("ui_click")
-	prepare_new_game_session()
-	get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+	var next_scene: String = prepare_character_creation()
+	get_tree().change_scene_to_file(next_scene)
 
 
 func _on_continue_pressed() -> void:

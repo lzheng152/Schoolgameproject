@@ -152,6 +152,11 @@ func _preload_textures() -> void:
 		if not path.is_empty():
 			_textures[path] = _load_texture(path)
 	_textures[PLAYER_SPRITE_PATH] = _load_texture(PLAYER_SPRITE_PATH)
+	var races_dict: Dictionary = reg.get_races()
+	for rid: String in races_dict.keys():
+		var rpath: String = String((races_dict[rid] as Dictionary).get("sprite_path", ""))
+		if not rpath.is_empty():
+			_textures[rpath] = _load_texture(rpath)
 	var enemies_dict: Dictionary = reg.get_enemies()
 	for eid: String in enemies_dict.keys():
 		var epath: String = String(enemies_dict[eid].get("sprite", ""))
@@ -177,6 +182,31 @@ func _preload_textures() -> void:
 		var topen: String = String(sdef.get("texture_open", ""))
 		if not topen.is_empty():
 			_textures[topen] = _load_texture(topen)
+
+
+func get_active_player_sprite_path() -> String:
+	if _session == null:
+		return PLAYER_SPRITE_PATH
+	var build: Dictionary = _session.get_character_build()
+	var spath: String = String(build.get("sprite_path", ""))
+	if spath.is_empty():
+		var reg: Object = _session.get_registry()
+		if reg != null:
+			var rdef: Dictionary = reg.get_race(String(build.get("race_id", "human")))
+			spath = String(rdef.get("sprite_path", ""))
+	return spath if not spath.is_empty() else PLAYER_SPRITE_PATH
+
+
+func get_active_player_texture() -> Texture2D:
+	var spath: String = get_active_player_sprite_path()
+	var tex: Texture2D = _textures.get(spath, null) as Texture2D
+	if tex == null and not spath.is_empty():
+		tex = _load_texture(spath)
+		if tex != null:
+			_textures[spath] = tex
+	if tex == null:
+		tex = _textures.get(PLAYER_SPRITE_PATH, null) as Texture2D
+	return tex
 
 
 func _load_texture(res_path: String) -> Texture2D:
@@ -304,7 +334,7 @@ func _draw() -> void:
 	for item: Dictionary in draw_list:
 		if bool(item["is_player"]):
 			var player_pos: Vector2i = item["pos"] as Vector2i
-			var ptex: Texture2D = _textures.get(PLAYER_SPRITE_PATH, null) as Texture2D
+			var ptex: Texture2D = get_active_player_texture()
 			if bool(_session.is_mounted()):
 				var mount: Dictionary = _session.get_mounted_companion()
 				var mpath: String = String(mount.get("sprite", ""))
