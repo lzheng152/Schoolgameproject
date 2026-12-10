@@ -592,11 +592,144 @@ func get_character_build() -> Dictionary:
 		"character_name": _character_name,
 		"race_id": _race_id,
 		"race_name": String(race_def.get("display_name", _race_id.capitalize())),
+		"sprite_path": String(race_def.get("sprite_path", "res://assets/sprites/player.png")),
 		"class_id": _class_id,
 		"class_name": String(class_def.get("display_name", _class_id.capitalize())),
 		"run_mode": _run_mode,
 		"run_mode_name": _run_mode.capitalize(),
 		"active_feats": _active_feats.duplicate(),
+		"feats": feat_details,
+	}
+
+
+static func preview_character_build(build_config: Dictionary) -> Dictionary:
+	var reg: DataRegistryScript = DataRegistryScript.new()
+	reg.load_all()
+	var prog: CharacterProgressionScript = CharacterProgressionScript.new()
+	prog.initialize_from_registry(reg)
+	var factory: ItemFactoryScript = ItemFactoryScript.new()
+	factory.reset_uid_counter(1)
+
+	var raw_name: String = String(build_config.get("character_name", DEFAULT_CHARACTER_NAME)).strip_edges()
+	var char_name: String = raw_name if not raw_name.is_empty() else DEFAULT_CHARACTER_NAME
+
+	var req_race: String = String(build_config.get("race_id", DEFAULT_RACE_ID)).strip_edges().to_lower()
+	var race_id: String = req_race if not reg.get_race(req_race).is_empty() else DEFAULT_RACE_ID
+
+	var req_class: String = String(build_config.get("class_id", DEFAULT_CLASS_ID)).strip_edges().to_lower()
+	var class_id: String = req_class if not reg.get_class_def(req_class).is_empty() else DEFAULT_CLASS_ID
+
+	var req_mode: String = String(build_config.get("run_mode", DEFAULT_RUN_MODE)).strip_edges().to_lower()
+	var run_mode: String = req_mode if req_mode in RUN_MODES else DEFAULT_RUN_MODE
+
+	var race_def: Dictionary = reg.get_race(race_id)
+	var class_def: Dictionary = reg.get_class_def(class_id)
+
+	var feat_details: Array[Dictionary] = []
+	var seen_feats: Dictionary = {}
+	for def: Dictionary in [race_def, class_def]:
+		var attr_mods: Variant = def.get("attribute_modifiers", {})
+		if attr_mods is Dictionary:
+			for attr_id: Variant in (attr_mods as Dictionary).keys():
+				prog.apply_attribute_modifier(String(attr_id), int((attr_mods as Dictionary)[attr_id]))
+		var skill_mods: Variant = def.get("skill_modifiers", {})
+		if skill_mods is Dictionary:
+			for skill_id: Variant in (skill_mods as Dictionary).keys():
+				prog.apply_skill_modifier(String(skill_id), int((skill_mods as Dictionary)[skill_id]))
+		var attr_pot_mods: Variant = def.get("attribute_potential_modifiers", {})
+		if attr_pot_mods is Dictionary:
+			for attr_id: Variant in (attr_pot_mods as Dictionary).keys():
+				prog.modify_attribute_potential(String(attr_id), float((attr_pot_mods as Dictionary)[attr_id]))
+		var skill_pot_mods: Variant = def.get("skill_potential_modifiers", {})
+		if skill_pot_mods is Dictionary:
+			for skill_id: Variant in (skill_pot_mods as Dictionary).keys():
+				prog.modify_skill_potential(String(skill_id), float((skill_pot_mods as Dictionary)[skill_id]))
+		var raw_feats: Variant = def.get("feats", [])
+		if raw_feats is Array:
+			for fvar: Variant in (raw_feats as Array):
+				if fvar is Dictionary:
+					var fdict: Dictionary = (fvar as Dictionary).duplicate(true)
+					var fid: String = String(fdict.get("id", ""))
+					if not fid.is_empty() and not seen_feats.has(fid):
+						seen_feats[fid] = true
+						feat_details.append(fdict)
+
+	var carry_bonus: float = float(race_def.get("carry_weight_modifier", 0.0))
+	var mp_bonus: int = int(race_def.get("max_mp_modifier", 0)) + int(class_def.get("max_mp_modifier", 0))
+	var max_hp: int = maxi(30, 100 + int(race_def.get("max_hp_modifier", 0)) + int(class_def.get("max_hp_modifier", 0)))
+	var base_str: int = prog.get_attribute_level("strength")
+	var base_mag: int = prog.get_attribute_level("magic")
+	var max_mp: int = maxi(10, 20 + base_mag * 10 + mp_bonus)
+	var max_carry: float = maxf(5.0, float(15 + base_str * 2) + carry_bonus)
+
+	var starting_gear: Array[Dictionary] = []
+	var gear_var: Variant = class_def.get("starting_gear", [])
+	if gear_var is Array:
+		for gvar: Variant in (gear_var as Array):
+			if not (gvar is Dictionary):
+				continue
+			var g: Dictionary = gvar as Dictionary
+			var item_type_id: String = String(g.get("item_type_id", ""))
+			if reg.get_item_type(item_type_id).is_empty():
+				var fb: String = String(g.get("fallback_item_type_id", ""))
+				if not fb.is_empty() and not reg.get_item_type(fb).is_empty():
+					item_type_id = fb
+				else:
+					continue
+			var mat_id: String = String(g.get("material_id", "wood"))
+			var qual_id: String = String(g.get("quality_id", "normal"))
+			var cnt: int = maxi(1, int(g.get("count", 1)))
+			var item: Dictionary = factory.create_item(reg, item_type_id, mat_id, qual_id, cnt)
+			if not item.is_empty():
+				starting_gear.append({
+					"display_name": String(item.get("display_name", item_type_id.capitalize())),
+					"count": cnt,
+					"equip": bool(g.get("equip", false)),
+				})
+
+	var starting_spells: Array[String] = []
+	var spells_var: Variant = class_def.get("starting_spells", [])
+	if spells_var is Array:
+		for svar: Variant in (spells_var as Array):
+			var sid: String = String(svar)
+			if not sid.is_empty():
+				starting_spells.append(sid)
+
+	var attr_list: Array[Dictionary] = []
+	for aid: String in CharacterProgressionScript.ATTRIBUTE_ORDER:
+		var ad: Dictionary = prog.get_attribute(aid)
+		if not ad.is_empty():
+			attr_list.append(ad)
+	var skill_list: Array[Dictionary] = []
+	for skid: String in CharacterProgressionScript.SKILL_ORDER:
+		var sd: Dictionary = prog.get_skill(skid)
+		if not sd.is_empty():
+			skill_list.append(sd)
+
+	return {
+		"character_name": char_name,
+		"race_id": race_id,
+		"race_name": String(race_def.get("display_name", race_id.capitalize())),
+		"race_description": String(race_def.get("description", "")),
+		"sprite_path": String(race_def.get("sprite_path", "res://assets/sprites/player.png")),
+		"class_id": class_id,
+		"class_name": String(class_def.get("display_name", class_id.capitalize())),
+		"class_description": String(class_def.get("description", "")),
+		"run_mode": run_mode,
+		"run_mode_name": run_mode.capitalize(),
+		"vitals": {
+			"hp": max_hp,
+			"max_hp": max_hp,
+			"mp": max_mp,
+			"max_mp": max_mp,
+			"stamina": 100,
+			"max_stamina": 100,
+			"max_carry_weight": max_carry,
+		},
+		"attributes": attr_list,
+		"skills": skill_list,
+		"starting_gear": starting_gear,
+		"starting_spells": starting_spells,
 		"feats": feat_details,
 	}
 
