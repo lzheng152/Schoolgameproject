@@ -1,14 +1,16 @@
 extends Control
 
-## Crafting & Nutrition Cooking modal (C): supports keyboard and mouse selection of
+## Crafting & Nutrition Cooking Floating Window (C): supports keyboard and mouse selection of
 ## all 15 material recipes across 5 stations + hand-crafting, and 3-slot ingredient cooking
-## with live stat/quality/nutrition preview tooltips and SFX.
+## with clean, formula-free Player-Facing Stat previews and SFX.
 
 signal close_requested
 signal session_changed(sfx_name: String)
 
 const CraftingSystemScript := preload("res://scripts/sim/CraftingSystem.gd")
 const CookingSystemScript := preload("res://scripts/sim/CookingSystem.gd")
+const MinimalistTheme := preload("res://scripts/ui/MinimalistTheme.gd")
+const FloatingWindowFrameScript := preload("res://scripts/ui/FloatingWindowFrame.gd")
 
 var _session: Object = null
 var _active_tab: String = "craft"
@@ -24,6 +26,7 @@ var _selected_ingredients: Array[String] = []
 var _selected_ing_list_idx: int = 0
 
 # Shared UI
+var _window_frame: PanelContainer = null
 var _tab_craft_btn: Button = null
 var _tab_cook_btn: Button = null
 var _stations_label: Label = null
@@ -52,84 +55,74 @@ func _ready() -> void:
 	_build_ui()
 
 
+func get_window_frame() -> PanelContainer:
+	return _window_frame
+
+
+func _style_item_list(list: ItemList) -> void:
+	var bg: StyleBoxFlat = MinimalistTheme.make_slot_style(false)
+	list.add_theme_stylebox_override("panel", bg)
+	list.add_theme_stylebox_override("focus", MinimalistTheme.make_slot_style(true))
+	list.add_theme_color_override("font_color", MinimalistTheme.COLOR_TEXT)
+	list.add_theme_color_override("font_selected_color", MinimalistTheme.COLOR_ACCENT)
+	list.add_theme_font_size_override("font_size", 12)
+
+
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var backdrop: ColorRect = ColorRect.new()
-	backdrop.color = Color(0.03, 0.05, 0.07, 0.72)
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(backdrop)
+	_window_frame = FloatingWindowFrameScript.new()
+	var root_vbox: VBoxContainer = _window_frame.setup(
+		"crafting",
+		"Crafting & Cooking",
+		Vector2(210, 82),
+		Vector2(860, 520)
+	)
+	_window_frame.close_requested.connect(func(_wid: String) -> void: close_requested.emit())
+	_window_frame.raised.connect(func(_wid: String) -> void: move_to_front())
+	add_child(_window_frame)
 
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_close_button = _window_frame.get_close_button()
+	if _close_button != null:
+		_close_button.name = "CloseCraftingButton"
+		_close_button.owner = self
+		_close_button.unique_name_in_owner = true
 
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1040, 590)
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.10, 0.13, 0.16, 0.98)
-	style.border_color = Color(0.72, 0.62, 0.42, 0.92)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	panel.add_child(margin)
-
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 10)
-	margin.add_child(root_vbox)
-
-	# Header
-	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(header)
-
-	var title_lbl: Label = Label.new()
-	title_lbl.text = "Crafting & Nutrition Cooking"
-	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_size_override("font_size", 20)
-	title_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.80, 1.0))
-	header.add_child(title_lbl)
+	# Mode tabs + nearby stations row
+	var top_bar: HBoxContainer = HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 8)
+	root_vbox.add_child(top_bar)
 
 	_tab_craft_btn = Button.new()
 	_tab_craft_btn.name = "CraftTabButton"
 	_tab_craft_btn.text = "[1] Crafting (15)"
-	_tab_craft_btn.custom_minimum_size = Vector2(145, 32)
+	_tab_craft_btn.custom_minimum_size = Vector2(138, 28)
+	MinimalistTheme.style_button(_tab_craft_btn, true)
 	_tab_craft_btn.pressed.connect(func() -> void: set_active_tab("craft"))
-	header.add_child(_tab_craft_btn)
+	top_bar.add_child(_tab_craft_btn)
 
 	_tab_cook_btn = Button.new()
 	_tab_cook_btn.name = "CookTabButton"
 	_tab_cook_btn.text = "[2] Cooking (3-Slot)"
-	_tab_cook_btn.custom_minimum_size = Vector2(160, 32)
+	_tab_cook_btn.custom_minimum_size = Vector2(150, 28)
+	MinimalistTheme.style_button(_tab_cook_btn, false)
 	_tab_cook_btn.pressed.connect(func() -> void: set_active_tab("cook"))
-	header.add_child(_tab_cook_btn)
-
-	_close_button = Button.new()
-	_close_button.name = "CloseCraftingButton"
-	_close_button.text = "Close [C / Esc]"
-	_close_button.custom_minimum_size = Vector2(130, 32)
-	_close_button.pressed.connect(func() -> void: close_requested.emit())
-	header.add_child(_close_button)
+	top_bar.add_child(_tab_cook_btn)
 
 	_stations_label = Label.new()
-	_stations_label.add_theme_font_size_override("font_size", 13)
-	_stations_label.add_theme_color_override("font_color", Color(0.68, 0.88, 0.74, 1.0))
+	_stations_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stations_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	MinimalistTheme.style_label(_stations_label, 12, "success")
 	_stations_label.text = "Nearby Stations: Hand-Craft"
-	root_vbox.add_child(_stations_label)
+	top_bar.add_child(_stations_label)
 
 	root_vbox.add_child(HSeparator.new())
 
 	# Body Stack (Crafting Tab vs Cooking Tab)
 	var body_stack: Control = Control.new()
 	body_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(body_stack)
 
 	_build_craft_tab(body_stack)
@@ -139,18 +132,17 @@ func _build_ui() -> void:
 
 	# Footer
 	var footer: HBoxContainer = HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(footer)
 
 	_footer_status_label = Label.new()
 	_footer_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_footer_status_label.add_theme_font_size_override("font_size", 13)
-	_footer_status_label.add_theme_color_override("font_color", Color(0.94, 0.88, 0.65, 1.0))
+	MinimalistTheme.style_label(_footer_status_label, 12, "accent")
 	footer.add_child(_footer_status_label)
 
 	var keys_lbl: Label = Label.new()
-	keys_lbl.text = "Tab/1/2: Mode  |  Up/Down: Select  |  Left/Right: Material  |  Enter: Craft/Add  |  C/Esc: Close"
-	keys_lbl.add_theme_font_size_override("font_size", 12)
-	keys_lbl.add_theme_color_override("font_color", Color(0.72, 0.80, 0.84, 1.0))
+	keys_lbl.text = "Tab/1/2: Mode  |  Arrows: Select  |  Enter: Craft/Add  |  C/Esc: Close"
+	MinimalistTheme.style_label(keys_lbl, 11, "text_muted")
 	footer.add_child(keys_lbl)
 
 	_apply_tab_visibility()
@@ -159,25 +151,25 @@ func _build_ui() -> void:
 func _build_craft_tab(parent: Control) -> void:
 	_craft_container = HBoxContainer.new()
 	_craft_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_craft_container.add_theme_constant_override("separation", 16)
+	_craft_container.add_theme_constant_override("separation", 12)
 	parent.add_child(_craft_container)
 
 	# Left: Recipe List + Material Selector + Craft Button
 	var left_col: VBoxContainer = VBoxContainer.new()
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 8)
+	left_col.add_theme_constant_override("separation", 6)
 	_craft_container.add_child(left_col)
 
 	var rec_hdr: Label = Label.new()
-	rec_hdr.text = "RECIPES (HAND + 4 CRAFTING STATIONS)"
-	rec_hdr.add_theme_font_size_override("font_size", 14)
-	rec_hdr.add_theme_color_override("font_color", Color(0.76, 0.88, 0.96, 1.0))
+	rec_hdr.text = "RECIPES"
+	MinimalistTheme.style_label(rec_hdr, 12, "accent")
 	left_col.add_child(rec_hdr)
 
 	_recipe_list = ItemList.new()
 	_recipe_list.name = "RecipeList"
 	_recipe_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_recipe_list.allow_reselect = true
+	_style_item_list(_recipe_list)
 	_recipe_list.item_selected.connect(_on_recipe_selected)
 	_recipe_list.item_activated.connect(_on_recipe_activated)
 	left_col.add_child(_recipe_list)
@@ -188,74 +180,75 @@ func _build_craft_tab(parent: Control) -> void:
 
 	var mat_lbl: Label = Label.new()
 	mat_lbl.text = "Material:"
-	mat_lbl.add_theme_font_size_override("font_size", 13)
+	MinimalistTheme.style_label(mat_lbl, 12, "text_muted")
 	mat_row.add_child(mat_lbl)
 
 	_material_option = OptionButton.new()
 	_material_option.name = "MaterialOption"
 	_material_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MinimalistTheme.style_button(_material_option, false)
 	_material_option.item_selected.connect(_on_material_selected)
 	mat_row.add_child(_material_option)
 
 	_craft_button = Button.new()
 	_craft_button.name = "CraftButton"
 	_craft_button.text = "Craft Item [Enter]"
-	_craft_button.custom_minimum_size = Vector2(180, 34)
+	_craft_button.custom_minimum_size = Vector2(150, 30)
+	MinimalistTheme.style_button(_craft_button, true)
 	_craft_button.pressed.connect(func() -> void: craft_selected())
 	mat_row.add_child(_craft_button)
 
 	_craft_container.add_child(VSeparator.new())
 
-	# Right: Recipe Preview Tooltip Panel
+	# Right: Recipe Preview Panel
 	var right_col: VBoxContainer = VBoxContainer.new()
-	right_col.custom_minimum_size = Vector2(410, 0)
-	right_col.add_theme_constant_override("separation", 8)
+	right_col.custom_minimum_size = Vector2(340, 0)
+	right_col.add_theme_constant_override("separation", 6)
 	_craft_container.add_child(right_col)
 
 	var prev_hdr: Label = Label.new()
-	prev_hdr.text = "RECIPE & QUALITY PREVIEW"
-	prev_hdr.add_theme_font_size_override("font_size", 14)
-	prev_hdr.add_theme_color_override("font_color", Color(0.95, 0.86, 0.62, 1.0))
+	prev_hdr.text = "ITEM PREVIEW"
+	MinimalistTheme.style_label(prev_hdr, 12, "accent")
 	right_col.add_child(prev_hdr)
 
 	var prev_panel: PanelContainer = _make_preview_panel()
 	right_col.add_child(prev_panel)
 
 	var pm: MarginContainer = MarginContainer.new()
-	pm.add_theme_constant_override("margin_left", 12)
-	pm.add_theme_constant_override("margin_top", 10)
-	pm.add_theme_constant_override("margin_right", 12)
-	pm.add_theme_constant_override("margin_bottom", 10)
+	pm.add_theme_constant_override("margin_left", 10)
+	pm.add_theme_constant_override("margin_top", 8)
+	pm.add_theme_constant_override("margin_right", 10)
+	pm.add_theme_constant_override("margin_bottom", 8)
 	prev_panel.add_child(pm)
 
 	_craft_preview_label = Label.new()
 	_craft_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_craft_preview_label.add_theme_font_size_override("font_size", 13)
+	MinimalistTheme.style_label(_craft_preview_label, 12, "text")
 	pm.add_child(_craft_preview_label)
 
 
 func _build_cook_tab(parent: Control) -> void:
 	_cook_container = HBoxContainer.new()
 	_cook_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_cook_container.add_theme_constant_override("separation", 16)
+	_cook_container.add_theme_constant_override("separation", 12)
 	parent.add_child(_cook_container)
 
 	# Left: 7 Ingredients list
 	var ing_col: VBoxContainer = VBoxContainer.new()
-	ing_col.custom_minimum_size = Vector2(310, 0)
-	ing_col.add_theme_constant_override("separation", 8)
+	ing_col.custom_minimum_size = Vector2(260, 0)
+	ing_col.add_theme_constant_override("separation", 6)
 	_cook_container.add_child(ing_col)
 
 	var ing_hdr: Label = Label.new()
-	ing_hdr.text = "INGREDIENTS (7 TYPES)"
-	ing_hdr.add_theme_font_size_override("font_size", 14)
-	ing_hdr.add_theme_color_override("font_color", Color(0.76, 0.92, 0.72, 1.0))
+	ing_hdr.text = "INGREDIENTS"
+	MinimalistTheme.style_label(ing_hdr, 12, "accent")
 	ing_col.add_child(ing_hdr)
 
 	_ingredient_list = ItemList.new()
 	_ingredient_list.name = "IngredientList"
 	_ingredient_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_ingredient_list.allow_reselect = true
+	_style_item_list(_ingredient_list)
 	_ingredient_list.item_selected.connect(func(idx: int) -> void: _selected_ing_list_idx = idx)
 	_ingredient_list.item_activated.connect(_on_ingredient_activated)
 	ing_col.add_child(_ingredient_list)
@@ -263,6 +256,7 @@ func _build_cook_tab(parent: Control) -> void:
 	_add_ing_button = Button.new()
 	_add_ing_button.name = "AddIngredientButton"
 	_add_ing_button.text = "Add to Cooking Pot [Enter]"
+	MinimalistTheme.style_button(_add_ing_button, false)
 	_add_ing_button.pressed.connect(_on_add_selected_ingredient)
 	ing_col.add_child(_add_ing_button)
 
@@ -270,14 +264,13 @@ func _build_cook_tab(parent: Control) -> void:
 
 	# Middle: 3 Cooking Slots + Cook Button
 	var pot_col: VBoxContainer = VBoxContainer.new()
-	pot_col.custom_minimum_size = Vector2(240, 0)
-	pot_col.add_theme_constant_override("separation", 10)
+	pot_col.custom_minimum_size = Vector2(210, 0)
+	pot_col.add_theme_constant_override("separation", 8)
 	_cook_container.add_child(pot_col)
 
 	var pot_hdr: Label = Label.new()
 	pot_hdr.text = "COOKING POT (1-3 SLOTS)"
-	pot_hdr.add_theme_font_size_override("font_size", 14)
-	pot_hdr.add_theme_color_override("font_color", Color(0.95, 0.80, 0.56, 1.0))
+	MinimalistTheme.style_label(pot_hdr, 12, "accent")
 	pot_col.add_child(pot_hdr)
 
 	_slot_buttons.clear()
@@ -285,15 +278,15 @@ func _build_cook_tab(parent: Control) -> void:
 		var sbtn: Button = Button.new()
 		sbtn.name = "CookSlotButton%d" % (i + 1)
 		sbtn.text = "Slot %d: (Empty)" % (i + 1)
-		sbtn.custom_minimum_size = Vector2(0, 44)
+		sbtn.custom_minimum_size = Vector2(0, 38)
+		MinimalistTheme.style_button(sbtn, false)
 		sbtn.pressed.connect(func() -> void: clear_cooking_slot(i))
 		pot_col.add_child(sbtn)
 		_slot_buttons.append(sbtn)
 
 	var slot_hint: Label = Label.new()
 	slot_hint.text = "Click a filled slot to remove it."
-	slot_hint.add_theme_font_size_override("font_size", 12)
-	slot_hint.add_theme_color_override("font_color", Color(0.70, 0.76, 0.80, 1.0))
+	MinimalistTheme.style_label(slot_hint, 11, "text_muted")
 	pot_col.add_child(slot_hint)
 
 	var spacer: Control = Control.new()
@@ -303,13 +296,15 @@ func _build_cook_tab(parent: Control) -> void:
 	_clear_slots_button = Button.new()
 	_clear_slots_button.name = "ClearSlotsButton"
 	_clear_slots_button.text = "Clear Pot [X]"
+	MinimalistTheme.style_button(_clear_slots_button, false)
 	_clear_slots_button.pressed.connect(_clear_all_slots)
 	pot_col.add_child(_clear_slots_button)
 
 	_cook_button = Button.new()
 	_cook_button.name = "CookMealButton"
-	_cook_button.text = "Cook Meal (5t, 2 Sta)"
-	_cook_button.custom_minimum_size = Vector2(0, 40)
+	_cook_button.text = "Cook Meal"
+	_cook_button.custom_minimum_size = Vector2(0, 34)
+	MinimalistTheme.style_button(_cook_button, true)
 	_cook_button.pressed.connect(func() -> void: cook_selected())
 	pot_col.add_child(_cook_button)
 
@@ -318,40 +313,34 @@ func _build_cook_tab(parent: Control) -> void:
 	# Right: Meal Nutrition Preview
 	var mprev_col: VBoxContainer = VBoxContainer.new()
 	mprev_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mprev_col.add_theme_constant_override("separation", 8)
+	mprev_col.add_theme_constant_override("separation", 6)
 	_cook_container.add_child(mprev_col)
 
 	var mprev_hdr: Label = Label.new()
-	mprev_hdr.text = "MEAL NUTRITION & POTENTIAL PREVIEW"
-	mprev_hdr.add_theme_font_size_override("font_size", 14)
-	mprev_hdr.add_theme_color_override("font_color", Color(0.95, 0.86, 0.62, 1.0))
+	mprev_hdr.text = "MEAL PREVIEW"
+	MinimalistTheme.style_label(mprev_hdr, 12, "accent")
 	mprev_col.add_child(mprev_hdr)
 
 	var mprev_panel: PanelContainer = _make_preview_panel()
 	mprev_col.add_child(mprev_panel)
 
 	var mm: MarginContainer = MarginContainer.new()
-	mm.add_theme_constant_override("margin_left", 12)
-	mm.add_theme_constant_override("margin_top", 10)
-	mm.add_theme_constant_override("margin_right", 12)
-	mm.add_theme_constant_override("margin_bottom", 10)
+	mm.add_theme_constant_override("margin_left", 10)
+	mm.add_theme_constant_override("margin_top", 8)
+	mm.add_theme_constant_override("margin_right", 10)
+	mm.add_theme_constant_override("margin_bottom", 8)
 	mprev_panel.add_child(mm)
 
 	_cook_preview_label = Label.new()
 	_cook_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_cook_preview_label.add_theme_font_size_override("font_size", 13)
+	MinimalistTheme.style_label(_cook_preview_label, 12, "text")
 	mm.add_child(_cook_preview_label)
 
 
 func _make_preview_panel() -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var st: StyleBoxFlat = StyleBoxFlat.new()
-	st.bg_color = Color(0.08, 0.10, 0.13, 0.95)
-	st.border_color = Color(0.30, 0.38, 0.42, 0.8)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(4)
-	p.add_theme_stylebox_override("panel", st)
+	p.add_theme_stylebox_override("panel", MinimalistTheme.make_slot_style(false))
 	return p
 
 
@@ -374,6 +363,8 @@ func _apply_tab_visibility() -> void:
 	_cook_container.visible = not is_craft
 	_tab_craft_btn.disabled = is_craft
 	_tab_cook_btn.disabled = not is_craft
+	MinimalistTheme.style_button(_tab_craft_btn, is_craft)
+	MinimalistTheme.style_button(_tab_cook_btn, not is_craft)
 
 
 func refresh_from_session(session: Object) -> void:
@@ -588,14 +579,15 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 	if not visible or _session == null:
 		return false
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
-		var kc: Key = (event as InputEventKey).physical_keycode
-		if kc == KEY_TAB:
+		var kev: InputEventKey = event as InputEventKey
+		var kc: Key = kev.keycode if kev.keycode != KEY_NONE else kev.physical_keycode
+		if kc == KEY_TAB or kev.physical_keycode == KEY_TAB:
 			set_active_tab("cook" if _active_tab == "craft" else "craft")
 			return true
-		if kc == KEY_1:
+		if kc == KEY_1 or kev.physical_keycode == KEY_1:
 			set_active_tab("craft")
 			return true
-		if kc == KEY_2:
+		if kc == KEY_2 or kev.physical_keycode == KEY_2:
 			set_active_tab("cook")
 			return true
 

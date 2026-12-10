@@ -1,12 +1,13 @@
 extends SceneTree
 
-## Comprehensive visual verification screenshot harness for Echoes of the Wild (v1.0.0).
-## Captures all key game screens and modals for layout, scaling, and legibility audit.
+## Comprehensive visual verification screenshot harness for Echoes of the Wild (Variant E UI).
+## Captures all key game screens, Variant E HUD Widgets, and Floating Windows for layout, scaling, and legibility audit.
 ## Run without --headless:
-##   $env:SCREENSHOT_OUT_DIR = "<dir>"; Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/capture_screenshots.gd
+##   $env:SCREENSHOT_OUT_DIR = "./screenshots"; Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/capture_screenshots.gd
 
 const GameSessionScript := preload("res://scripts/sim/GameSession.gd")
 const CAPTURE_SAVE_PATH: String = "user://capture_v1_preview_save.json"
+const CAPTURE_LAYOUT_PATH: String = "user://capture_ui_layout.json"
 
 
 func _init() -> void:
@@ -39,7 +40,9 @@ func _capture() -> void:
 	title.queue_free()
 	await _wait_frames(2)
 
-	# 2. Boot Main Overworld (Day + Formula Log)
+	# 2. Boot Main Overworld (Day + Variant E Minimalist Edge HUD)
+	if FileAccess.file_exists(CAPTURE_LAYOUT_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAPTURE_LAYOUT_PATH))
 	var session: Object = GameSessionScript.new()
 	session.start_new_game(12345)
 	var app_state: Node = root.get_node_or_null("AppState")
@@ -51,6 +54,7 @@ func _capture() -> void:
 	root.add_child(main_scene)
 	await _wait_frames(4)
 	main_scene.call("set_save_file_path", CAPTURE_SAVE_PATH)
+	main_scene.call("set_layout_file_path", CAPTURE_LAYOUT_PATH)
 
 	session.gain_skill_xp("mining", 50.0, "Iron Vein")
 	session.gain_skill_xp("woodcutting", 30.0, "Oak Timber")
@@ -82,7 +86,20 @@ func _capture() -> void:
 	main_scene.call("toggle_inventory")
 	await _wait_frames(4)
 	_save_viewport(out_dir.path_join("05_inventory_equipment.png"))
+
+	# 4b. Side-by-Side Floating Windows (Character Sheet + Inventory open together)
+	main_scene.call("toggle_character_sheet")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("13_side_by_side_windows.png"))
+	main_scene.call("toggle_character_sheet")
 	main_scene.call("toggle_inventory")
+	await _wait_frames(2)
+
+	# 4c. Widget Manager Floating Window (Tab)
+	main_scene.call("open_widget_manager")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("14_widget_manager.png"))
+	main_scene.call("close_widget_manager")
 	await _wait_frames(2)
 
 	# 5. Build Menu Modal (B)
@@ -182,9 +199,11 @@ func _capture() -> void:
 	_save_viewport(out_dir.path_join("11_dungeon_combat.png"))
 
 	GameSessionScript.delete_save_file(CAPTURE_SAVE_PATH)
+	if FileAccess.file_exists(CAPTURE_LAYOUT_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAPTURE_LAYOUT_PATH))
 	main_scene.queue_free()
 	await _wait_frames(2)
-	print("All 12 v1.0.0 screenshots captured to: %s" % out_dir)
+	print("All 14 Variant E UI screenshots captured to: %s" % out_dir)
 	quit(0)
 
 

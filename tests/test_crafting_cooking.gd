@@ -290,17 +290,17 @@ func test_05_eating_cooked_meal_hunger_attribute_xp_potential_and_log(_tree: Sce
 	if skill_pot_gain < 10.0 or skill_pot_gain > 30.0:
 		return "Expected linked Mining skill Potential restoration in [10, 30], got %.1f" % skill_pot_gain
 
-	# Verify meal was consumed and Action Log recorded the [Eat] formula breakdown
+	# Verify meal was consumed and Action Log recorded eating prose
 	if session.get_item_count("meal") != 0:
 		return "Meal was not consumed from inventory"
 	var found_log: bool = false
 	for entry: Dictionary in session.get_action_log():
 		var txt: String = String(entry.get("text", ""))
-		if txt.contains("[Eat]") and txt.contains("Hunger") and txt.contains("Pot"):
+		if txt.contains("eat") and txt.contains("Hunger") and txt.to_lower().contains("potential"):
 			found_log = true
 			break
 	if not found_log:
-		return "Action Log missing [Eat] nutrition/potential formula entry"
+		return "Action Log missing clean eating nutrition/potential prose entry"
 
 	return "OK"
 

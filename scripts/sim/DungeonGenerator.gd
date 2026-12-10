@@ -173,8 +173,11 @@ static func generate(world_seed: int, registry: Object) -> Dictionary:
 	var spawn_plan: Array[Dictionary] = [
 		{"enemy_id": "forest_slime", "room": 1, "offset": Vector2i(0, 1)},
 		{"enemy_id": "goblin_raider", "room": 1, "offset": Vector2i(1, 0)},
+		{"enemy_id": "cave_bat", "room": 1, "offset": Vector2i(-1, 1)},
 		{"enemy_id": "goblin_raider", "room": 2, "offset": Vector2i(0, 0)},
+		{"enemy_id": "dungeon_skeleton", "room": 2, "offset": Vector2i(-1, 0)},
 		{"enemy_id": "cave_golem", "room": 2, "offset": Vector2i(1, 1)},
+		{"enemy_id": "dungeon_skeleton", "room": 3, "offset": Vector2i(1, 1)},
 		{"enemy_id": "cave_golem", "room": 3, "offset": Vector2i(-1, 0)},
 	]
 	var occupied: Dictionary = {stairs_up_pos: true, chest_pos: true}

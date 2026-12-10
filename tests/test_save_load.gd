@@ -437,10 +437,10 @@ func test_03_pause_menu_f5_quick_save_f9_quick_load_e2e(tree: SceneTree) -> Stri
 		main_scene.queue_free()
 		_cleanup_file(TEST_SAVE_MAIN_E2E)
 		return "Main.execute_quick_save failed: %s" % str(save_res)
-	if not log_box.text.contains("[Save]"):
+	if not log_box.text.contains("Game saved"):
 		main_scene.queue_free()
 		_cleanup_file(TEST_SAVE_MAIN_E2E)
-		return "ActionLogText should display [Save] feedback after quick-save"
+		return "ActionLogText should display save feedback after quick-save"
 
 	# Mutate state after save
 	main_scene.call("execute_move", Vector2i(0, 1))

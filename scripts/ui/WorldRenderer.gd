@@ -4,6 +4,11 @@ extends Node2D
 
 const TILE_SIZE: int = 32
 const PLAYER_SPRITE_PATH: String = "res://assets/sprites/player.png"
+const PLAYER_VIS_KEY: String = "__player__"
+const MOVE_ANIM_DURATION: float = 0.14
+const LUNGE_ANIM_DURATION: float = 0.16
+const HOP_HEIGHT_PX: float = 5.0
+const LUNGE_DIST_PX: float = 6.0
 
 var _session: Object = null
 var _textures: Dictionary = {}
@@ -13,6 +18,9 @@ var _build_preview_active: bool = false
 var _build_preview_structure_id: String = ""
 var _build_preview_pos: Vector2i = Vector2i.ZERO
 var _build_preview_valid: bool = false
+var _anim_time: float = 0.0
+var _last_in_dungeon: bool = false
+var _entity_visuals: Dictionary = {}
 
 
 func _ready() -> void:
@@ -20,15 +28,22 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _active_popups.is_empty():
-		return
-	var kept: Array[Dictionary] = []
-	for p: Dictionary in _active_popups:
-		p["age"] = float(p.get("age", 0.0)) + delta
-		if float(p["age"]) < float(p.get("duration", 0.95)):
-			kept.append(p)
-	_active_popups = kept
-	queue_redraw()
+	_anim_time += delta
+	if not _active_popups.is_empty():
+		var kept: Array[Dictionary] = []
+		for p: Dictionary in _active_popups:
+			p["age"] = float(p.get("age", 0.0)) + delta
+			if float(p["age"]) < float(p.get("duration", 0.95)):
+				kept.append(p)
+		_active_popups = kept
+	for key: Variant in _entity_visuals.keys():
+		var st: Dictionary = _entity_visuals[key] as Dictionary
+		if float(st.get("move_t", 1.0)) < 1.0:
+			st["move_t"] = minf(1.0, float(st["move_t"]) + delta / MOVE_ANIM_DURATION)
+		if float(st.get("lunge_t", 1.0)) < 1.0:
+			st["lunge_t"] = minf(1.0, float(st["lunge_t"]) + delta / LUNGE_ANIM_DURATION)
+	if _session != null:
+		queue_redraw()
 
 
 func set_hovered_tile(pos: Vector2i) -> void:
@@ -53,6 +68,7 @@ func add_popups(popups: Array) -> void:
 			entry["duration"] = 0.95
 			_active_popups.append(entry)
 	if not popups.is_empty():
+		_trigger_combat_lunges(popups)
 		queue_redraw()
 
 
@@ -62,11 +78,15 @@ func world_to_tile(world_pos: Vector2) -> Vector2i:
 
 func bind_session(session: Object) -> void:
 	_session = session
+	_entity_visuals.clear()
+	_last_in_dungeon = bool(_session.is_in_dungeon()) if _session != null else false
 	_preload_textures()
+	_sync_entity_visuals(true)
 	queue_redraw()
 
 
 func refresh() -> void:
+	_sync_entity_visuals(false)
 	queue_redraw()
 
 
@@ -212,40 +232,85 @@ func _draw() -> void:
 			else:
 				draw_rect(orect.grow(-3.0), Color(0.65, 0.45, 0.25, 1.0))
 
-	# Draw entities (e.g., Homestead Goat, enemies)
+	# Sync visual animation states (hop, facing, dungeon switch) and draw Y-sorted entities + player
+	_sync_entity_visuals(false)
 	var auto_state: Dictionary = _session.get_auto_combat_state()
 	var auto_target_uid: String = String(auto_state.get("target_uid", "")) if bool(auto_state.get("enabled", false)) else ""
+	var draw_list: Array[Dictionary] = []
 	for ent: Dictionary in _session.get_entities():
 		var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
-		var erect: Rect2 = Rect2(Vector2(float(epos.x * TILE_SIZE), float(epos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
-		var spath: String = String(ent.get("sprite", ""))
-		var stex: Texture2D = _textures.get(spath, null) as Texture2D
-		if stex == null and not spath.is_empty():
-			stex = _load_texture(spath)
-			_textures[spath] = stex
-		if stex != null:
-			draw_texture_rect(stex, erect, false)
-		else:
-			draw_rect(erect.grow(-4.0), Color(0.95, 0.92, 0.85, 1.0))
-
-		if String(ent.get("kind", "")) == "enemy":
-			var ehp: int = int(ent.get("hp", 0))
-			var emax: int = maxi(1, int(ent.get("max_hp", 1)))
-			var ratio: float = clampf(float(ehp) / float(emax), 0.0, 1.0)
-			var bar_bg: Rect2 = Rect2(erect.position + Vector2(3.0, -4.0), Vector2(float(TILE_SIZE) - 6.0, 4.0))
-			draw_rect(bar_bg, Color(0.12, 0.08, 0.08, 0.85))
-			draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * ratio, bar_bg.size.y)), Color(0.92, 0.28, 0.24, 1.0))
-			if not auto_target_uid.is_empty() and String(ent.get("uid", "")) == auto_target_uid:
-				draw_rect(erect.grow(-1.0), Color(1.0, 0.84, 0.25, 0.9), false, 1.5)
-
-	# Draw player
+		draw_list.append({
+			"is_player": false,
+			"y": epos.y,
+			"x": epos.x,
+			"ent": ent,
+		})
 	var ppos: Vector2i = _session.get_player_pos()
-	var prect: Rect2 = Rect2(Vector2(float(ppos.x * TILE_SIZE), float(ppos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
-	var ptex: Texture2D = _textures.get(PLAYER_SPRITE_PATH, null) as Texture2D
-	if ptex != null:
-		draw_texture_rect(ptex, prect, false)
-	else:
-		draw_rect(prect.grow(-4.0), Color(0.25, 0.65, 0.95, 1.0))
+	draw_list.append({
+		"is_player": true,
+		"y": ppos.y,
+		"x": ppos.x,
+		"pos": ppos,
+	})
+	draw_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ay: int = int(a["y"])
+		var by: int = int(b["y"])
+		if ay != by:
+			return ay < by
+		var a_is_p: bool = bool(a["is_player"])
+		var b_is_p: bool = bool(b["is_player"])
+		if a_is_p != b_is_p:
+			return not a_is_p
+		return int(a["x"]) < int(b["x"])
+	)
+
+	for item: Dictionary in draw_list:
+		if bool(item["is_player"]):
+			var player_pos: Vector2i = item["pos"] as Vector2i
+			var ptex: Texture2D = _textures.get(PLAYER_SPRITE_PATH, null) as Texture2D
+			if bool(_session.is_mounted()):
+				var mount: Dictionary = _session.get_mounted_companion()
+				var mpath: String = String(mount.get("sprite", ""))
+				var mtex: Texture2D = _textures.get(mpath, null) as Texture2D
+				if mtex == null and not mpath.is_empty():
+					mtex = _load_texture(mpath)
+					_textures[mpath] = mtex
+				_draw_entity_sprite(PLAYER_VIS_KEY, player_pos, mtex, Color(0.85, 0.78, 0.65, 1.0), 0.0, true, Color.WHITE)
+				_draw_entity_sprite(PLAYER_VIS_KEY, player_pos, ptex, Color(0.25, 0.65, 0.95, 1.0), -6.0, false, Color.WHITE)
+			else:
+				_draw_entity_sprite(PLAYER_VIS_KEY, player_pos, ptex, Color(0.25, 0.65, 0.95, 1.0))
+		else:
+			var ent: Dictionary = item["ent"] as Dictionary
+			var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
+			var vis_key: String = _entity_vis_key(ent)
+			var spath: String = String(ent.get("sprite", ""))
+			var stex: Texture2D = _textures.get(spath, null) as Texture2D
+			if stex == null and not spath.is_empty():
+				stex = _load_texture(spath)
+				_textures[spath] = stex
+			var ent_kind: String = String(ent.get("kind", ""))
+			var ent_modulate: Color = Color(0.55, 0.55, 0.62, 0.72) if (ent_kind == "party_companion" and bool(ent.get("downed", false))) else Color.WHITE
+			var draw_origin: Vector2 = _draw_entity_sprite(vis_key, epos, stex, Color(0.95, 0.92, 0.85, 1.0), 0.0, true, ent_modulate)
+
+			if ent_kind == "enemy":
+				var erect: Rect2 = Rect2(draw_origin, Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+				var ehp: int = int(ent.get("hp", 0))
+				var emax: int = maxi(1, int(ent.get("max_hp", 1)))
+				var ratio: float = clampf(float(ehp) / float(emax), 0.0, 1.0)
+				var bar_bg: Rect2 = Rect2(erect.position + Vector2(3.0, -4.0), Vector2(float(TILE_SIZE) - 6.0, 4.0))
+				draw_rect(bar_bg, Color(0.12, 0.08, 0.08, 0.85))
+				draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * ratio, bar_bg.size.y)), Color(0.92, 0.28, 0.24, 1.0))
+				if not auto_target_uid.is_empty() and String(ent.get("uid", "")) == auto_target_uid:
+					draw_rect(erect.grow(-1.0), Color(1.0, 0.84, 0.25, 0.9), false, 1.5)
+			elif ent_kind == "party_companion":
+				var crect: Rect2 = Rect2(draw_origin, Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+				var chp: int = int(ent.get("hp", 0))
+				var cmax: int = maxi(1, int(ent.get("max_hp", 1)))
+				var cratio: float = clampf(float(chp) / float(cmax), 0.0, 1.0)
+				var cbar_bg: Rect2 = Rect2(crect.position + Vector2(3.0, -4.0), Vector2(float(TILE_SIZE) - 6.0, 4.0))
+				draw_rect(cbar_bg, Color(0.08, 0.12, 0.14, 0.85))
+				var cbar_col: Color = Color(0.55, 0.55, 0.62, 1.0) if bool(ent.get("downed", false)) else Color(0.32, 0.86, 0.68, 1.0)
+				draw_rect(Rect2(cbar_bg.position, Vector2(cbar_bg.size.x * cratio, cbar_bg.size.y)), cbar_col)
 
 	# Draw hovered tile outline
 	if _hovered_tile.x >= 0 and _session.is_in_bounds(_hovered_tile):
@@ -283,3 +348,187 @@ func _draw() -> void:
 			)
 			draw_string(font, draw_pos + Vector2(1.0, 1.0), String(pop.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.05, 0.05, 0.08, alpha))
 			draw_string(font, draw_pos, String(pop.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
+
+
+func _entity_vis_key(ent: Dictionary) -> String:
+	var uid: String = String(ent.get("uid", ""))
+	if not uid.is_empty():
+		return uid
+	var eid: String = String(ent.get("id", ent.get("name", "entity")))
+	var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
+	return "%s_%d_%d" % [eid, epos.x, epos.y]
+
+
+func _sync_entity_visuals(snap: bool) -> void:
+	if _session == null:
+		return
+	var cur_dungeon: bool = bool(_session.is_in_dungeon())
+	if cur_dungeon != _last_in_dungeon:
+		_last_in_dungeon = cur_dungeon
+		_entity_visuals.clear()
+		snap = true
+
+	var seen: Dictionary = {}
+	var ppos: Vector2i = _session.get_player_pos()
+	_update_single_visual(PLAYER_VIS_KEY, ppos, snap)
+	seen[PLAYER_VIS_KEY] = true
+
+	for ent: Dictionary in _session.get_entities():
+		var key: String = _entity_vis_key(ent)
+		var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
+		_update_single_visual(key, epos, snap)
+		seen[key] = true
+
+	var stale: Array[String] = []
+	for k: Variant in _entity_visuals.keys():
+		if not seen.has(k):
+			stale.append(String(k))
+	for k: String in stale:
+		_entity_visuals.erase(k)
+
+
+func _update_single_visual(key: String, tile_pos: Vector2i, snap: bool) -> void:
+	var world_origin: Vector2 = Vector2(float(tile_pos.x * TILE_SIZE), float(tile_pos.y * TILE_SIZE))
+	if not _entity_visuals.has(key) or snap:
+		var phase: float = float(abs(key.hash()) % 628) / 100.0
+		_entity_visuals[key] = {
+			"tile": tile_pos,
+			"from": world_origin,
+			"to": world_origin,
+			"move_t": 1.0,
+			"lunge_dir": Vector2.ZERO,
+			"lunge_t": 1.0,
+			"facing_left": false,
+			"phase": phase,
+		}
+		return
+
+	var st: Dictionary = _entity_visuals[key] as Dictionary
+	var prev_tile: Vector2i = st.get("tile", tile_pos)
+	if prev_tile == tile_pos:
+		return
+	var dx: int = tile_pos.x - prev_tile.x
+	var dy: int = tile_pos.y - prev_tile.y
+	if dx < 0:
+		st["facing_left"] = true
+	elif dx > 0:
+		st["facing_left"] = false
+
+	st["tile"] = tile_pos
+	if abs(dx) + abs(dy) <= 2:
+		st["from"] = Vector2(float(prev_tile.x * TILE_SIZE), float(prev_tile.y * TILE_SIZE))
+		st["to"] = world_origin
+		st["move_t"] = 0.0
+	else:
+		st["from"] = world_origin
+		st["to"] = world_origin
+		st["move_t"] = 1.0
+
+
+func _trigger_combat_lunges(popups: Array) -> void:
+	if _session == null:
+		return
+	var ppos: Vector2i = _session.get_player_pos()
+	var entities: Array = _session.get_entities()
+	for p: Variant in popups:
+		if not (p is Dictionary):
+			continue
+		var target_pos: Vector2i = (p as Dictionary).get("pos", Vector2i(-999, -999))
+		if target_pos == ppos:
+			# An adjacent enemy struck the player: lunge the nearest adjacent enemy toward the player
+			for ent: Dictionary in entities:
+				if String(ent.get("kind", "")) != "enemy":
+					continue
+				var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
+				if abs(epos.x - ppos.x) <= 1 and abs(epos.y - ppos.y) <= 1 and epos != ppos:
+					_start_lunge(_entity_vis_key(ent), Vector2(float(ppos.x - epos.x), float(ppos.y - epos.y)))
+					break
+		elif abs(target_pos.x - ppos.x) <= 1 and abs(target_pos.y - ppos.y) <= 1 and target_pos != ppos:
+			# Player struck an adjacent tile: lunge the player toward the target
+			_start_lunge(PLAYER_VIS_KEY, Vector2(float(target_pos.x - ppos.x), float(target_pos.y - ppos.y)))
+
+
+func _start_lunge(key: String, dir: Vector2) -> void:
+	if not _entity_visuals.has(key) or dir.length_squared() <= 0.0001:
+		return
+	var st: Dictionary = _entity_visuals[key] as Dictionary
+	var norm_dir: Vector2 = dir.normalized()
+	st["lunge_dir"] = norm_dir
+	st["lunge_t"] = 0.0
+	if norm_dir.x < -0.1:
+		st["facing_left"] = true
+	elif norm_dir.x > 0.1:
+		st["facing_left"] = false
+
+
+func _draw_entity_sprite(
+	key: String,
+	tile_pos: Vector2i,
+	tex: Texture2D,
+	fallback_color: Color,
+	y_lift: float = 0.0,
+	draw_shadow: bool = true,
+	modulate: Color = Color.WHITE
+) -> Vector2:
+	var base_origin: Vector2 = Vector2(float(tile_pos.x * TILE_SIZE), float(tile_pos.y * TILE_SIZE))
+	var st: Dictionary = _entity_visuals.get(key, {}) as Dictionary
+	var move_t: float = clampf(float(st.get("move_t", 1.0)), 0.0, 1.0)
+	var lunge_t: float = clampf(float(st.get("lunge_t", 1.0)), 0.0, 1.0)
+	var facing_left: bool = bool(st.get("facing_left", false))
+	var phase: float = float(st.get("phase", 0.0))
+
+	var interp_origin: Vector2 = base_origin
+	var hop_offset: float = 0.0
+	var sx: float = 1.0
+	var sy: float = 1.0
+
+	if move_t < 1.0:
+		var from_v: Vector2 = st.get("from", base_origin)
+		var to_v: Vector2 = st.get("to", base_origin)
+		interp_origin = from_v.lerp(to_v, move_t)
+		var hop_arc: float = sin(move_t * PI)
+		hop_offset = -hop_arc * HOP_HEIGHT_PX
+		# Crisp Elin-style squash-and-stretch on hop
+		sy = 1.0 + hop_arc * 0.08 - (1.0 - hop_arc) * 0.05
+		sx = 1.0 - hop_arc * 0.05 + (1.0 - hop_arc) * 0.04
+	else:
+		# Subtle idle breathing bob
+		var breathe: float = sin(_anim_time * 3.2 + phase)
+		sy = 1.0 + breathe * 0.025
+		sx = 1.0 - breathe * 0.015
+
+	var lunge_offset: Vector2 = Vector2.ZERO
+	if lunge_t < 1.0:
+		var ldir: Vector2 = st.get("lunge_dir", Vector2.ZERO)
+		lunge_offset = ldir * (sin(lunge_t * PI) * LUNGE_DIST_PX)
+
+	# 1. Grounded contact shadow (stays on floor while sprite hops)
+	if draw_shadow:
+		var hop_ratio: float = clampf(-hop_offset / maxf(1.0, HOP_HEIGHT_PX), 0.0, 1.0)
+		var shadow_center: Vector2 = interp_origin + Vector2(float(TILE_SIZE) * 0.5, float(TILE_SIZE) - 3.5) + lunge_offset * 0.45
+		var shadow_rx: float = 8.5 * (1.0 - hop_ratio * 0.20)
+		var shadow_ry: float = 3.2 * (1.0 - hop_ratio * 0.20)
+		_draw_ellipse_shadow(shadow_center, shadow_rx, shadow_ry, Color(0.04, 0.06, 0.08, 0.38))
+
+	# 2. Sprite drawn around foot pivot with flip_h + hop + squash-and-stretch
+	var foot_pivot: Vector2 = interp_origin + Vector2(float(TILE_SIZE) * 0.5, float(TILE_SIZE) - 3.0) + Vector2(0.0, hop_offset + y_lift) + lunge_offset
+	var scale_x: float = -sx if facing_left else sx
+	draw_set_transform(foot_pivot, 0.0, Vector2(scale_x, sy))
+	var local_rect: Rect2 = Rect2(Vector2(-float(TILE_SIZE) * 0.5, -(float(TILE_SIZE) - 3.0)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+	if tex != null:
+		draw_texture_rect(tex, local_rect, false, modulate)
+	else:
+		draw_rect(local_rect.grow(-4.0), fallback_color * modulate)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	return interp_origin + lunge_offset
+
+
+func _draw_ellipse_shadow(center: Vector2, rx: float, ry: float, color: Color) -> void:
+	const SEGMENTS: int = 16
+	var pts: PackedVector2Array = PackedVector2Array()
+	pts.resize(SEGMENTS)
+	for i: int in range(SEGMENTS):
+		var ang: float = (float(i) / float(SEGMENTS)) * TAU
+		pts[i] = center + Vector2(cos(ang) * rx, sin(ang) * ry)
+	draw_colored_polygon(pts, color)

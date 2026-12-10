@@ -83,11 +83,11 @@ func test_02_main_scene_hud_movement_wait_and_night_tint(tree: SceneTree) -> Str
 	var vitals_label: Label = main_scene.get_node_or_null("%WeightLabel") as Label
 	var day_turn_label: Label = main_scene.get_node_or_null("%DayTurnLabel") as Label
 	var biome_label: Label = main_scene.get_node_or_null("%BiomeLabel") as Label
-	var hints_label: Label = main_scene.get_node_or_null("%HintsLabel") as Label
+	var hover_label: Label = main_scene.get_node_or_null("%HoverTooltipLabel") as Label
 	var log_box: RichTextLabel = main_scene.get_node_or_null("%ActionLogText") as RichTextLabel
 	var night_modulate: CanvasModulate = main_scene.get_node_or_null("%NightModulate") as CanvasModulate
 
-	if vitals_label == null or day_turn_label == null or biome_label == null or hints_label == null or log_box == null or night_modulate == null:
+	if vitals_label == null or day_turn_label == null or biome_label == null or hover_label == null or log_box == null or night_modulate == null:
 		main_scene.queue_free()
 		return "Missing required Main scene HUD or NightModulate nodes"
 
@@ -173,9 +173,9 @@ func test_03_character_sheet_modal_hud_vitals_and_sleep(tree: SceneTree) -> Stri
 		main_scene.queue_free()
 		return "Expected HUD WeightLabel to display Encumbered state at 17.0/17.0 kg, got: %s" % weight_label.text
 
-	if not log_box.text.contains("Mining") or not log_box.text.contains("100%") or not log_box.text.contains("Strength"):
+	if not log_box.text.contains("Mining") or not log_box.text.contains("Strength"):
 		main_scene.queue_free()
-		return "Expected ActionLogText to display live XP/Potential formula breakdown"
+		return "Expected ActionLogText to display live progression prose for Mining and Strength"
 
 	# Open Character Sheet via mouse button click
 	char_btn.emit_signal("pressed")

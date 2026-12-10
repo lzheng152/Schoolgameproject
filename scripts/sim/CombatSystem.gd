@@ -99,18 +99,25 @@ static func resolve_attack(
 	var dodge_chance: float = compute_dodge_chance(effective_hit, effective_dv)
 	var hit_chance: float = 1.0 - dodge_chance
 
-	var elev_str: String = " %s" % String(elev_mod["label"]) if not String(elev_mod["label"]).is_empty() else ""
+	var elev_diff: int = int(elev_mod["diff"])
+	var elev_phrase: String = ""
+	if elev_diff > 0:
+		elev_phrase = " from higher ground"
+	elif elev_diff < 0:
+		elev_phrase = " from lower ground"
+	var is_heavy: bool = bool(atk.get("is_heavy", false)) or float(atk.get("heavy_mult", 1.0)) > 1.0
+	var heavy_adj: String = " heavy" if is_heavy else ""
 
 	# Roll To-Hit vs DV
 	var hit_roll: float = rng.randf()
 	if hit_roll < dodge_chance:
-		var miss_formula: String = "[Combat] %s -> %s: DODGED! (Hit %.0f%% vs DV %d%s)" % [
-			atk_name,
-			def_name,
-			hit_chance * 100.0,
-			effective_dv,
-			elev_str,
-		]
+		var miss_prose: String = ""
+		if atk_name == "Player":
+			miss_prose = "The %s dodges your attack%s." % [def_name, elev_phrase]
+		elif def_name == "Player":
+			miss_prose = "You dodge the %s's%s attack%s." % [atk_name, heavy_adj, elev_phrase]
+		else:
+			miss_prose = "%s dodges %s's%s attack%s." % [def_name, atk_name, heavy_adj, elev_phrase]
 		return {
 			"hit": false,
 			"dodged": true,
@@ -125,7 +132,12 @@ static func resolve_attack(
 			"effective_pv": int(defn.get("pv", 0)),
 			"final_damage": 0,
 			"absorbed_by_hook": 0,
-			"formula_text": miss_formula,
+			"absorber_id": "",
+			"absorber_name": "",
+			"defender_name": def_name,
+			"defender_companion_id": String(defn.get("companion_id", "")),
+			"hook_reason": String(defn.get("hook_reason", "")),
+			"formula_text": miss_prose,
 		}
 
 	# Post-hit Critical Check
@@ -167,7 +179,8 @@ static func resolve_attack(
 
 	# v2.0+ Companion Hook Stage 3: Ally Damage Absorption (Flesh Wall / Blood Bond / Knight Spirit)
 	var absorbed_by_hook: int = 0
-	var hook_note: String = ""
+	var absorber_id: String = ""
+	var absorber_name: String = ""
 	if hooks.has("post_mitigation_absorb") and hooks["post_mitigation_absorb"] is Callable:
 		var abs_res: Variant = (hooks["post_mitigation_absorb"] as Callable).call(final_damage, atk, defn)
 		if abs_res is Dictionary:
@@ -175,30 +188,27 @@ static func resolve_attack(
 			if abs_dict.has("damage"):
 				final_damage = maxi(0, int(abs_dict["damage"]))
 			absorbed_by_hook = int(abs_dict.get("absorbed", 0))
-			hook_note = String(abs_dict.get("note", ""))
+			absorber_id = String(abs_dict.get("absorber_id", ""))
+			absorber_name = String(abs_dict.get("absorber_name", ""))
 
-	var dice_spec: String = "%dd%d+%d" % [dice_count, dice_sides, dice_bonus + damage_bonus]
-	var crit_tag: String = " CRIT! (Max Die, %.0f%%)" % (crit_chance * 100.0) if is_crit else ""
-	var auto_tag: String = " | AutoMit -%.0f%%" % (auto_mit * 100.0) if auto_mit > 0.0 else ""
-	var hook_tag: String = " | %s -%d" % [hook_note, absorbed_by_hook] if absorbed_by_hook > 0 else ""
-
-	var formula_text: String = "[Combat] %s -> %s: HIT (%.0f%%%s)%s | %s=%d -> PV %d (Pen %d => EffPV %d, x%.2f -%d)%s%s => %d dmg" % [
-		atk_name,
-		def_name,
-		hit_chance * 100.0,
-		elev_str,
-		crit_tag,
-		dice_spec,
-		raw_damage,
-		defender_pv,
-		attacker_pen,
-		int(mit["effective_pv"]),
-		float(mit["asymp_mult"]),
-		int(mit["flat_mit"]),
-		auto_tag,
-		hook_tag,
-		final_damage,
-	]
+	var absorb_phrase: String = " (%d absorbed)" % absorbed_by_hook if absorbed_by_hook > 0 else ""
+	var heavy_phrase: String = " with a heavy blow" if is_heavy else ""
+	var formula_text: String = ""
+	if atk_name == "Player":
+		if is_crit:
+			formula_text = "Critical hit! You strike the %s%s for %d damage%s." % [def_name, elev_phrase, final_damage, absorb_phrase]
+		else:
+			formula_text = "You strike the %s%s for %d damage%s." % [def_name, elev_phrase, final_damage, absorb_phrase]
+	elif def_name == "Player":
+		if is_crit:
+			formula_text = "Critical hit! The %s strikes you%s%s for %d damage%s." % [atk_name, heavy_phrase, elev_phrase, final_damage, absorb_phrase]
+		else:
+			formula_text = "The %s strikes you%s%s for %d damage%s." % [atk_name, heavy_phrase, elev_phrase, final_damage, absorb_phrase]
+	else:
+		if is_crit:
+			formula_text = "Critical hit! %s strikes %s%s%s for %d damage%s." % [atk_name, def_name, heavy_phrase, elev_phrase, final_damage, absorb_phrase]
+		else:
+			formula_text = "%s strikes %s%s%s for %d damage%s." % [atk_name, def_name, heavy_phrase, elev_phrase, final_damage, absorb_phrase]
 
 	return {
 		"hit": true,
@@ -217,5 +227,10 @@ static func resolve_attack(
 		"flat_mit": int(mit["flat_mit"]),
 		"final_damage": final_damage,
 		"absorbed_by_hook": absorbed_by_hook,
+		"absorber_id": absorber_id,
+		"absorber_name": absorber_name,
+		"defender_name": def_name,
+		"defender_companion_id": String(defn.get("companion_id", "")),
+		"hook_reason": String(defn.get("hook_reason", "")),
 		"formula_text": formula_text,
 	}

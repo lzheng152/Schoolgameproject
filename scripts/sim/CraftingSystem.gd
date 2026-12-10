@@ -218,10 +218,9 @@ static func build_preview(
 	var req_station: String = String(recipe.get("station", "hand"))
 	var st_ok: bool = (req_station == "hand" or req_station.is_empty() or req_station in nearby_stations)
 	lines.append("Station: %s [%s]" % [get_station_display_name(req_station), "Ready" if st_ok else "Required Nearby"])
-	lines.append("Cost: %d Turns  |  %d Stamina  |  +%.0f Crafting XP" % [
+	lines.append("Cost: %d Turns  |  %d Stamina" % [
 		int(recipe.get("turns", DEFAULT_CRAFT_TURNS)),
 		int(recipe.get("stamina_cost", DEFAULT_CRAFT_STAMINA)),
-		float(recipe.get("base_xp", DEFAULT_CRAFT_XP)),
 	])
 	lines.append("")
 	lines.append("Ingredients Required:")
@@ -231,7 +230,7 @@ static func build_preview(
 
 	if not sample_item.is_empty():
 		lines.append("")
-		lines.append("Output Preview (Normal, Crafting Lv.%d):" % crafting_level)
+		lines.append("Expected Output:")
 		lines.append("  %s%s" % [String(sample_item.get("display_name", "")), " x%d" % out_count if out_count > 1 else ""])
 		if not String(sample_item.get("equip_slot", "")).is_empty():
 			var dice_txt: String = String(sample_item.get("dice_str", ""))
@@ -249,13 +248,7 @@ static func build_preview(
 
 	if rolls_qual:
 		lines.append("")
-		lines.append("Quality Roll Chances (Crafting Lv.%d):" % crafting_level)
-		lines.append("  Normal %.0f%% | Fine %.0f%% | Superior %.0f%% | Masterwork %.0f%%" % [
-			float(chances["normal"]) * 100.0,
-			float(chances["fine"]) * 100.0,
-			float(chances["superior"]) * 100.0,
-			float(chances["masterwork"]) * 100.0,
-		])
+		lines.append("Quality: Scales with your Crafting skill.")
 
 	var desc: String = String(recipe.get("description", ""))
 	if not desc.is_empty():

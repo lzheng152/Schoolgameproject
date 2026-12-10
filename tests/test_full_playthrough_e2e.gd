@@ -324,9 +324,9 @@ func test_01_complete_v1_connected_playthrough_e2e(tree: SceneTree) -> String:
 	await tree.process_frame
 
 	var log_box: RichTextLabel = main_scene.get_node_or_null("%ActionLogText") as RichTextLabel
-	if log_box == null or not log_box.text.contains("[Combat]"):
+	if log_box == null or not log_box.text.contains("Forest Slime"):
 		main_scene.queue_free()
-		return "Expected live [Combat] formula breakdown in HUD Action Log"
+		return "Expected live combat prose for Forest Slime in HUD Action Log"
 
 	# Verify Character Sheet modal opens cleanly with accumulated progression
 	main_scene.call("toggle_character_sheet")

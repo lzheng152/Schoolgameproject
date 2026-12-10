@@ -8,6 +8,7 @@ Run from the repository root:
 
 from __future__ import annotations
 
+import argparse
 import math
 import os
 import struct
@@ -716,7 +717,7 @@ def gen_crop_berry_bush(stage: int) -> List[List[Color]]:
     return c
 
 
-def generate_all() -> None:
+def generate_all(include_sprites: bool = False) -> None:
     tiles: Dict[str, List[List[Color]]] = {
         "grass.png": gen_grass(),
         "meadow_flower.png": gen_meadow_flower(),
@@ -771,8 +772,11 @@ def generate_all() -> None:
         "goblin_raider.png": gen_goblin_raider(),
         "cave_golem.png": gen_cave_golem(),
     }
-    for name, pixels in sprites.items():
-        write_png(SPRITES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
+    written_sprites = 0
+    if include_sprites:
+        for name, pixels in sprites.items():
+            write_png(SPRITES_DIR / name, TILE_SIZE, TILE_SIZE, pixels)
+            written_sprites += 1
 
     sfx: Dict[str, List[float]] = {
         "step.wav": synth_tone(0.055, 210.0, 140.0, "triangle", 0.22),
@@ -858,9 +862,16 @@ def generate_all() -> None:
         write_wav(AUDIO_DIR / name, samples)
 
     print(
-        f"Generated {len(tiles)} tiles, {len(sprites)} sprites, and {len(sfx)} audio files."
+        f"Generated {len(tiles)} tiles, {written_sprites} sprites (skipped hand-crafted sprites={not include_sprites}), and {len(sfx)} audio files."
     )
 
 
 if __name__ == "__main__":
-    generate_all()
+    parser = argparse.ArgumentParser(description="Generate pixel-art tiles and retro SFX.")
+    parser.add_argument(
+        "--include-sprites",
+        action="store_true",
+        help="Also overwrite assets/sprites/ with legacy procedural placeholders.",
+    )
+    args = parser.parse_args()
+    generate_all(include_sprites=args.include_sprites)

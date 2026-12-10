@@ -73,6 +73,78 @@
         { "kind": "item", "base_type_id": "ore", "material_id": "silver", "quality_id": "normal", "count": 1, "chance": 0.8 },
         { "kind": "item", "base_type_id": "ore", "material_id": "mithril", "quality_id": "normal", "count": 1, "chance": 0.35 }
       ]
+    },
+    {
+      "id": "wild_wolf",
+      "display_name": "Wild Wolf",
+      "ai_type": "predator",
+      "max_hp": 30,
+      "dice_count": 1,
+      "dice_sides": 7,
+      "dice_bonus": 2,
+      "to_hit": 15,
+      "dv": 10,
+      "pv": 3,
+      "pen": 2,
+      "perception": 8,
+      "aggro_range": 7,
+      "daze_chance": 0.0,
+      "steal_chance": 0.0,
+      "xp_reward": 28.0,
+      "sprite": "res://assets/sprites/wild_wolf.png",
+      "description": "A swift woodland hunter that stalks clearings with keen Predator senses.",
+      "loot_table": [
+        { "kind": "ingredient", "ingredient_id": "meat", "count": 1, "chance": 0.85 }
+      ]
+    },
+    {
+      "id": "cave_bat",
+      "display_name": "Cave Bat",
+      "ai_type": "thief",
+      "max_hp": 20,
+      "dice_count": 1,
+      "dice_sides": 5,
+      "dice_bonus": 1,
+      "to_hit": 15,
+      "dv": 14,
+      "pv": 1,
+      "pen": 1,
+      "perception": 9,
+      "aggro_range": 6,
+      "daze_chance": 0.0,
+      "steal_chance": 0.25,
+      "retreat_hp_ratio": 0.35,
+      "xp_reward": 22.0,
+      "sprite": "res://assets/sprites/cave_bat.png",
+      "description": "A darting cavern bat that swoops out of the shadows and flits away when struck.",
+      "loot_table": [
+        { "kind": "ingredient", "ingredient_id": "mushroom", "count": 1, "chance": 0.65 }
+      ]
+    },
+    {
+      "id": "dungeon_skeleton",
+      "display_name": "Dungeon Skeleton",
+      "ai_type": "warrior",
+      "max_hp": 44,
+      "dice_count": 2,
+      "dice_sides": 5,
+      "dice_bonus": 2,
+      "to_hit": 16,
+      "dv": 8,
+      "pv": 8,
+      "pen": 4,
+      "perception": 7,
+      "aggro_range": 6,
+      "daze_chance": 0.25,
+      "heavy_attack_cooldown": 3,
+      "steal_chance": 0.0,
+      "xp_reward": 40.0,
+      "sprite": "res://assets/sprites/dungeon_skeleton.png",
+      "description": "A rattling skeletal warrior that guards the deep cavern with a chipped iron blade.",
+      "loot_table": [
+        { "kind": "item", "base_type_id": "ore", "material_id": "iron", "quality_id": "normal", "count": 1, "chance": 0.7 },
+        { "kind": "item", "base_type_id": "dagger", "material_id": "iron", "quality_id": "normal", "count": 1, "chance": 0.3 }
+      ]
     }
   ]
 }

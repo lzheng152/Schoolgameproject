@@ -153,6 +153,30 @@ static func generate(world_seed: int) -> Dictionary:
 			"blocking": true,
 			"sprite": "res://assets/sprites/homestead_goat.png",
 		},
+		{
+			"id": "homestead_chicken",
+			"display_name": "Homestead Chicken",
+			"kind": "npc_animal",
+			"pos": HOMESTEAD_CENTER + Vector2i(2, -2),
+			"blocking": true,
+			"sprite": "res://assets/sprites/homestead_chicken.png",
+		},
+		{
+			"id": "loyal_hound",
+			"display_name": "Loyal Hound",
+			"kind": "npc_companion",
+			"pos": HOMESTEAD_CENTER + Vector2i(-2, 2),
+			"blocking": true,
+			"sprite": "res://assets/sprites/loyal_hound.png",
+		},
+		{
+			"id": "putit_pet",
+			"display_name": "Putit Pet",
+			"kind": "npc_companion",
+			"pos": HOMESTEAD_CENTER + Vector2i(2, 2),
+			"blocking": true,
+			"sprite": "res://assets/sprites/putit_pet.png",
+		},
 	]
 
 	return {

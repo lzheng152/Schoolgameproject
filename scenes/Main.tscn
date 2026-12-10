@@ -28,218 +28,53 @@ position_smoothing_enabled = false
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="TopLeftVitals" type="PanelContainer" parent="HUD"]
-offset_left = 14.0
-offset_top = 14.0
-offset_right = 294.0
-offset_bottom = 180.0
-
-[node name="Margin" type="MarginContainer" parent="HUD/TopLeftVitals"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
-
-[node name="VBox" type="VBoxContainer" parent="HUD/TopLeftVitals/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="HpLabel" type="Label" parent="HUD/TopLeftVitals/Margin/VBox"]
+[node name="HudWidgetsLayer" type="Control" parent="HUD"]
 unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "HP: 100 / 100"
-
-[node name="HpBar" type="ProgressBar" parent="HUD/TopLeftVitals/Margin/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-value = 100.0
-show_percentage = false
-
-[node name="StaminaLabel" type="Label" parent="HUD/TopLeftVitals/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Stamina: 100 / 100"
-
-[node name="StaminaBar" type="ProgressBar" parent="HUD/TopLeftVitals/Margin/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-value = 100.0
-show_percentage = false
-
-[node name="HungerLabel" type="Label" parent="HUD/TopLeftVitals/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Hunger: 100 / 100"
-
-[node name="HungerBar" type="ProgressBar" parent="HUD/TopLeftVitals/Margin/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-value = 100.0
-show_percentage = false
-
-[node name="WeightLabel" type="Label" parent="HUD/TopLeftVitals/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Carry Weight: 0.0 / 17.0 kg"
-
-[node name="TopRightStatus" type="PanelContainer" parent="HUD"]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -354.0
-offset_top = 14.0
-offset_right = -14.0
-offset_bottom = 106.0
-grow_horizontal = 0
-
-[node name="Margin" type="MarginContainer" parent="HUD/TopRightStatus"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
-
-[node name="VBox" type="VBoxContainer" parent="HUD/TopRightStatus/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="DayTurnLabel" type="Label" parent="HUD/TopRightStatus/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Day 1  •  Turn 0/240  •  Day"
-horizontal_alignment = 2
-
-[node name="BiomeLabel" type="Label" parent="HUD/TopRightStatus/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Biome: Lush Meadow & Forest (Elev 0)"
-horizontal_alignment = 2
-
-[node name="CoordsLabel" type="Label" parent="HUD/TopRightStatus/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.82, 0.78, 1)
-theme_override_font_sizes/font_size = 12
-text = "Pos: (8, 12)  •  Seed: 12345"
-horizontal_alignment = 2
-
-[node name="BottomLeftHints" type="PanelContainer" parent="HUD"]
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = -88.0
-offset_right = 760.0
-offset_bottom = -14.0
-grow_vertical = 0
-
-[node name="Margin" type="MarginContainer" parent="HUD/BottomLeftHints"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
-
-[node name="VBox" type="VBoxContainer" parent="HUD/BottomLeftHints/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="ActionButtons" type="HBoxContainer" parent="HUD/BottomLeftHints/Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="InventoryButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[I] Inventory"
-
-[node name="CraftingButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[C] Craft/Cook"
-
-[node name="CharacterButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[K] Character"
-
-[node name="BuildButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[B] Build"
-
-[node name="InteractButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[E] Interact"
-
-[node name="SleepButton" type="Button" parent="HUD/BottomLeftHints/Margin/VBox/ActionButtons"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[R] Sleep (100t)"
-
-[node name="HintsLabel" type="Label" parent="HUD/BottomLeftHints/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "WASD / Arrows: Move (1t)  |  Space / E: Wait (1t)  |  K: Character  |  R: Sleep  |  Esc: Menu"
-
-[node name="BottomRightLog" type="PanelContainer" parent="HUD"]
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
+layout_mode = 3
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -454.0
-offset_top = -184.0
-offset_right = -14.0
-offset_bottom = -14.0
-grow_horizontal = 0
-grow_vertical = 0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Margin" type="MarginContainer" parent="HUD/BottomRightLog"]
+[node name="FloatingWindowsLayer" type="Control" parent="HUD"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BuildBanner" type="PanelContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 46.0
+offset_right = 280.0
+offset_bottom = 80.0
+grow_horizontal = 2
+
+[node name="Margin" type="MarginContainer" parent="HUD/BuildBanner"]
 layout_mode = 2
 theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_bottom = 4
 
-[node name="VBox" type="VBoxContainer" parent="HUD/BottomRightLog/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="LogHeader" type="Label" parent="HUD/BottomRightLog/Margin/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.9, 0.84, 1)
-theme_override_font_sizes/font_size = 13
-text = "Action Log"
-
-[node name="ActionLogText" type="RichTextLabel" parent="HUD/BottomRightLog/Margin/VBox"]
+[node name="BuildBannerLabel" type="Label" parent="HUD/BuildBanner/Margin"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_font_sizes/normal_font_size = 12
-bbcode_enabled = true
-scroll_active = true
-scroll_following = true
+theme_override_font_sizes/font_size = 12
+text = "Build Mode"
+horizontal_alignment = 1
 
-[node name="CharacterSheetModal" type="Control" parent="HUD"]
+[node name="CharacterSheetModal" type="Control" parent="HUD/FloatingWindowsLayer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -250,7 +85,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("3_charsheet")
 
-[node name="InventoryModal" type="Control" parent="HUD"]
+[node name="InventoryModal" type="Control" parent="HUD/FloatingWindowsLayer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -261,7 +96,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("4_inventory")
 
-[node name="CraftingModal" type="Control" parent="HUD"]
+[node name="CraftingModal" type="Control" parent="HUD/FloatingWindowsLayer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -272,33 +107,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("5_crafting")
 
-[node name="BuildBanner" type="PanelContainer" parent="HUD"]
-unique_name_in_owner = true
-visible = false
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -280.0
-offset_top = 14.0
-offset_right = 280.0
-offset_bottom = 52.0
-grow_horizontal = 2
-
-[node name="Margin" type="MarginContainer" parent="HUD/BuildBanner"]
-layout_mode = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 6
-
-[node name="BuildBannerLabel" type="Label" parent="HUD/BuildBanner/Margin"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Build Mode"
-horizontal_alignment = 1
-
-[node name="BuildModal" type="Control" parent="HUD"]
+[node name="BuildModal" type="Control" parent="HUD/FloatingWindowsLayer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -309,7 +118,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("6_build")
 
-[node name="ChestModal" type="Control" parent="HUD"]
+[node name="ChestModal" type="Control" parent="HUD/FloatingWindowsLayer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -320,7 +129,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("7_chest")
 
-[node name="PauseMenuModal" type="Control" parent="HUD"]
+[node name="PauseMenuModal" type="Control" parent="HUD/FloatingWindowsLayer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3

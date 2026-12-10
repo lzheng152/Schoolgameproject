@@ -14,6 +14,13 @@ const SUITE_PATHS: Array[String] = [
 	"res://tests/test_save_load.gd",
 	"res://tests/test_scenes_e2e.gd",
 	"res://tests/test_full_playthrough_e2e.gd",
+	"res://tests/test_ui_widgets.gd",
+	"res://tests/test_formula_free_prose.gd",
+	"res://tests/test_hud_layout.gd",
+	"res://tests/test_floating_char_inv.gd",
+	"res://tests/test_floating_craft_build_pause.gd",
+	"res://tests/test_sprites_and_roster.gd",
+	"res://tests/test_party_companions.gd",
 ]
 
 

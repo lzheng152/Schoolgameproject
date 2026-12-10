@@ -1,10 +1,13 @@
 extends Control
 
-## Storage Chest modal: two-column deposit/withdraw UI between Player Backpack
+## Storage Chest Floating Window: two-column deposit/withdraw UI between Player Backpack
 ## and a placed Storage Chest with live carry-weight & encumbrance recalculation.
 
 signal close_requested
 signal session_changed(sfx_name: String)
+
+const MinimalistTheme := preload("res://scripts/ui/MinimalistTheme.gd")
+const FloatingWindowFrameScript := preload("res://scripts/ui/FloatingWindowFrame.gd")
 
 var _session: Object = null
 var _chest_pos: Vector2i = Vector2i(-1, -1)
@@ -14,7 +17,7 @@ var _player_selected_idx: int = -1
 var _chest_selected_idx: int = -1
 var _active_pane: String = "player"  # "player" or "chest"
 
-var _title_label: Label = null
+var _window_frame: PanelContainer = null
 var _player_list: ItemList = null
 var _chest_list: ItemList = null
 var _deposit_one_btn: Button = null
@@ -30,84 +33,61 @@ func _ready() -> void:
 	_build_ui()
 
 
+func get_window_frame() -> PanelContainer:
+	return _window_frame
+
+
+func _style_item_list(list: ItemList) -> void:
+	list.add_theme_stylebox_override("panel", MinimalistTheme.make_slot_style(false))
+	list.add_theme_stylebox_override("focus", MinimalistTheme.make_slot_style(true))
+	list.add_theme_color_override("font_color", MinimalistTheme.COLOR_TEXT)
+	list.add_theme_color_override("font_selected_color", MinimalistTheme.COLOR_ACCENT)
+	list.add_theme_font_size_override("font_size", 12)
+
+
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var backdrop: ColorRect = ColorRect.new()
-	backdrop.color = Color(0.03, 0.05, 0.07, 0.72)
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(backdrop)
+	_window_frame = FloatingWindowFrameScript.new()
+	var root_vbox: VBoxContainer = _window_frame.setup(
+		"chest",
+		"Storage Chest",
+		Vector2(460, 96),
+		Vector2(780, 480)
+	)
+	_window_frame.close_requested.connect(func(_wid: String) -> void: close_requested.emit())
+	_window_frame.raised.connect(func(_wid: String) -> void: move_to_front())
+	add_child(_window_frame)
 
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(960, 540)
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.13, 0.15, 0.98)
-	style.border_color = Color(0.76, 0.62, 0.36, 0.94)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	panel.add_child(margin)
-
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 12)
-	margin.add_child(root_vbox)
-
-	# Header
-	var header: HBoxContainer = HBoxContainer.new()
-	root_vbox.add_child(header)
-
-	_title_label = Label.new()
-	_title_label.text = "Storage Chest"
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_label.add_theme_font_size_override("font_size", 20)
-	_title_label.add_theme_color_override("font_color", Color(0.96, 0.88, 0.66, 1.0))
-	header.add_child(_title_label)
-
-	_close_button = Button.new()
-	_close_button.name = "CloseChestButton"
-	_close_button.text = "Close [Esc]"
-	_close_button.custom_minimum_size = Vector2(120, 32)
-	_close_button.pressed.connect(func() -> void: close_requested.emit())
-	header.add_child(_close_button)
-	_close_button.owner = self
-	_close_button.unique_name_in_owner = true
-
-	root_vbox.add_child(HSeparator.new())
+	_close_button = _window_frame.get_close_button()
+	if _close_button != null:
+		_close_button.name = "CloseChestButton"
+		_close_button.owner = self
+		_close_button.unique_name_in_owner = true
 
 	# Two-column body: Player Backpack | Storage Chest
 	var body: HBoxContainer = HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 16)
+	body.add_theme_constant_override("separation", 12)
 	root_vbox.add_child(body)
 
 	# Left: Player Backpack
 	var left_col: VBoxContainer = VBoxContainer.new()
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 8)
+	left_col.add_theme_constant_override("separation", 6)
 	body.add_child(left_col)
 
 	var p_hdr: Label = Label.new()
 	p_hdr.text = "PLAYER BACKPACK (DEPOSIT)"
-	p_hdr.add_theme_font_size_override("font_size", 14)
-	p_hdr.add_theme_color_override("font_color", Color(0.68, 0.84, 0.96, 1.0))
+	MinimalistTheme.style_label(p_hdr, 12, "accent")
 	left_col.add_child(p_hdr)
 
 	_player_list = ItemList.new()
 	_player_list.name = "ChestPlayerList"
 	_player_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_player_list.allow_reselect = true
+	_style_item_list(_player_list)
 	_player_list.item_selected.connect(_on_player_item_selected)
 	_player_list.item_activated.connect(func(idx: int) -> void:
 		select_player_item_index(idx)
@@ -125,6 +105,7 @@ func _build_ui() -> void:
 	_deposit_one_btn.name = "DepositOneButton"
 	_deposit_one_btn.text = "Deposit 1 ->"
 	_deposit_one_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MinimalistTheme.style_button(_deposit_one_btn, false)
 	_deposit_one_btn.pressed.connect(func() -> void: deposit_selected(1))
 	dep_row.add_child(_deposit_one_btn)
 	_deposit_one_btn.owner = self
@@ -134,6 +115,7 @@ func _build_ui() -> void:
 	_deposit_all_btn.name = "DepositAllButton"
 	_deposit_all_btn.text = "Deposit Stack ->"
 	_deposit_all_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MinimalistTheme.style_button(_deposit_all_btn, true)
 	_deposit_all_btn.pressed.connect(func() -> void: deposit_selected(-1))
 	dep_row.add_child(_deposit_all_btn)
 	_deposit_all_btn.owner = self
@@ -144,19 +126,19 @@ func _build_ui() -> void:
 	# Right: Chest Contents
 	var right_col: VBoxContainer = VBoxContainer.new()
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_constant_override("separation", 8)
+	right_col.add_theme_constant_override("separation", 6)
 	body.add_child(right_col)
 
 	var c_hdr: Label = Label.new()
 	c_hdr.text = "CHEST STORAGE (WITHDRAW)"
-	c_hdr.add_theme_font_size_override("font_size", 14)
-	c_hdr.add_theme_color_override("font_color", Color(0.95, 0.84, 0.56, 1.0))
+	MinimalistTheme.style_label(c_hdr, 12, "accent")
 	right_col.add_child(c_hdr)
 
 	_chest_list = ItemList.new()
 	_chest_list.name = "ChestContentsList"
 	_chest_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_chest_list.allow_reselect = true
+	_style_item_list(_chest_list)
 	_chest_list.item_selected.connect(_on_chest_item_selected)
 	_chest_list.item_activated.connect(func(idx: int) -> void:
 		select_chest_item_index(idx)
@@ -174,6 +156,7 @@ func _build_ui() -> void:
 	_withdraw_one_btn.name = "WithdrawOneButton"
 	_withdraw_one_btn.text = "<- Withdraw 1"
 	_withdraw_one_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MinimalistTheme.style_button(_withdraw_one_btn, false)
 	_withdraw_one_btn.pressed.connect(func() -> void: withdraw_selected(1))
 	wd_row.add_child(_withdraw_one_btn)
 	_withdraw_one_btn.owner = self
@@ -183,6 +166,7 @@ func _build_ui() -> void:
 	_withdraw_all_btn.name = "WithdrawAllButton"
 	_withdraw_all_btn.text = "<- Withdraw Stack"
 	_withdraw_all_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MinimalistTheme.style_button(_withdraw_all_btn, true)
 	_withdraw_all_btn.pressed.connect(func() -> void: withdraw_selected(-1))
 	wd_row.add_child(_withdraw_all_btn)
 	_withdraw_all_btn.owner = self
@@ -192,21 +176,20 @@ func _build_ui() -> void:
 
 	# Footer
 	var footer: HBoxContainer = HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(footer)
 
 	_weight_label = Label.new()
 	_weight_label.name = "ChestCarryWeightLabel"
 	_weight_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_weight_label.add_theme_font_size_override("font_size", 13)
-	_weight_label.add_theme_color_override("font_color", Color(0.94, 0.88, 0.65, 1.0))
+	MinimalistTheme.style_label(_weight_label, 12, "accent")
 	footer.add_child(_weight_label)
 	_weight_label.owner = self
 	_weight_label.unique_name_in_owner = true
 
 	var keys_lbl: Label = Label.new()
 	keys_lbl.text = "Tab: Switch Side  |  Up/Down: Select  |  Enter: Transfer 1  |  Esc: Close"
-	keys_lbl.add_theme_font_size_override("font_size", 12)
-	keys_lbl.add_theme_color_override("font_color", Color(0.72, 0.80, 0.84, 1.0))
+	MinimalistTheme.style_label(keys_lbl, 11, "text_muted")
 	footer.add_child(keys_lbl)
 
 
@@ -222,7 +205,8 @@ func refresh_from_session(session: Object) -> void:
 	if _session == null or _player_list == null or _chest_list == null:
 		return
 
-	_title_label.text = "Storage Chest (%d, %d)" % [_chest_pos.x, _chest_pos.y]
+	if _window_frame != null:
+		_window_frame.set_title("Storage Chest (%d, %d)" % [_chest_pos.x, _chest_pos.y])
 	var lines: PackedStringArray = PackedStringArray()
 
 	_player_items_cache = _session.get_inventory_items()
@@ -314,7 +298,8 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 	if not visible or _session == null:
 		return false
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
-		if (event as InputEventKey).physical_keycode == KEY_TAB:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.keycode == KEY_TAB or kev.physical_keycode == KEY_TAB:
 			_active_pane = "chest" if _active_pane == "player" else "player"
 			return true
 	if event.is_action_pressed("move_up") or event.is_action_pressed("ui_up"):

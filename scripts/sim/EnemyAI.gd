@@ -43,6 +43,47 @@ static func decide_action(
 			return _decide_predator(epos, player_pos, dist, is_walkable_fn)
 
 
+static func decide_action_against_party(
+	enemy: Dictionary,
+	targets: Array[Dictionary],
+	is_walkable_fn: Callable,
+	night_aggro_bonus: int,
+	rng: RandomNumberGenerator
+) -> Dictionary:
+	if int(enemy.get("status_asleep", 0)) > 0:
+		return {"action": "idle", "reason": "asleep"}
+	if targets.is_empty():
+		return {"action": "idle", "reason": "no_targets"}
+
+	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
+	var aggro_range: int = int(enemy.get("aggro_range", 6)) + maxi(0, night_aggro_bonus)
+
+	var chosen: Dictionary = {}
+	var chosen_dist: int = 999999
+	for t: Dictionary in targets:
+		var tpos: Vector2i = t.get("pos", Vector2i.ZERO)
+		var d: int = absi(epos.x - tpos.x) + absi(epos.y - tpos.y)
+		if d > aggro_range:
+			continue
+		var is_adj_taunt: bool = d <= 1 and bool(t.get("taunt", false))
+		var chosen_is_adj_taunt: bool = not chosen.is_empty() and chosen_dist <= 1 and bool(chosen.get("taunt", false))
+		if is_adj_taunt and not chosen_is_adj_taunt:
+			chosen = t
+			chosen_dist = d
+		elif is_adj_taunt == chosen_is_adj_taunt and d < chosen_dist:
+			chosen = t
+			chosen_dist = d
+
+	if chosen.is_empty():
+		return {"action": "idle", "reason": "out_of_range"}
+
+	var target_pos: Vector2i = chosen.get("pos", Vector2i.ZERO)
+	var act: Dictionary = decide_action(enemy, target_pos, is_walkable_fn, night_aggro_bonus, rng)
+	act["target_id"] = String(chosen.get("id", "player"))
+	act["target_kind"] = String(chosen.get("kind", "player"))
+	return act
+
+
 static func _decide_predator(
 	epos: Vector2i,
 	player_pos: Vector2i,

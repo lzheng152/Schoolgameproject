@@ -425,9 +425,9 @@ func test_06_farming_scene_planting_growth_and_harvest_e2e(tree: SceneTree) -> S
 	if int(session.get_item_count("ingredient", "", "wheat")) < 2:
 		main_scene.queue_free()
 		return "Expected harvested Wheat ingredients in inventory after UI harvest"
-	if not log_box.text.contains("Farming: Harvest"):
+	if not log_box.text.contains("Harvested"):
 		main_scene.queue_free()
-		return "Expected ActionLogText to record '[Farming: Harvest]'"
+		return "Expected ActionLogText to record harvest prose"
 
 	main_scene.queue_free()
 	await tree.process_frame

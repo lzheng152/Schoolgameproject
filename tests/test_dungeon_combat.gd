@@ -163,8 +163,8 @@ func test_02_elin_combat_dice_dv_cap_pv_pen_crits_elevation_and_hooks(_tree: Sce
 		return "Expected guaranteed hit & crit vs 0-DV Asleep defender, got %s" % str(res)
 	if int(res.get("dice_roll", 0)) != 16:
 		return "Expected max weapon die roll (2*8=16) on crit, got %d" % int(res.get("dice_roll", 0))
-	if not String(res.get("formula_text", "")).contains("Higher Ground"):
-		return "Expected Formula Log to note Higher Ground modifier: %s" % String(res.get("formula_text", ""))
+	if not String(res.get("formula_text", "")).to_lower().contains("higher ground"):
+		return "Expected combat prose to note higher ground advantage: %s" % String(res.get("formula_text", ""))
 
 	# 6. Companion extension hook (v2.0+ post_mitigation_absorb) works cleanly without companions implemented
 	var hook_called: Array[bool] = [false]
@@ -465,9 +465,9 @@ func test_06_scene_e2e_dungeon_combat_tooltip_and_auto_combat(tree: SceneTree) -
 	await tree.process_frame
 
 	var log_box: RichTextLabel = main_scene.get_node_or_null("%ActionLogText") as RichTextLabel
-	if log_box == null or not log_box.text.contains("[Combat]"):
+	if log_box == null or not log_box.text.contains("Goblin Raider"):
 		main_scene.queue_free()
-		return "Expected ActionLogText to contain live [Combat] Formula Log entry"
+		return "Expected ActionLogText to contain live combat prose for Goblin Raider"
 
 	main_scene.queue_free()
 	await tree.process_frame

@@ -132,9 +132,8 @@ static func build_meal_item(
 ) -> Dictionary:
 	var stats: Dictionary = compute_meal_stats(registry, ingredient_ids, cooking_level)
 	var ing_names_str: String = ", ".join(stats["ingredient_names"])
-	var desc: String = "Cooked from %s (Cooking Lv.%d). Restores +%d Hunger and +%.0f%% Potential." % [
+	var desc: String = "Cooked from %s. Restores +%d Hunger and +%.0f%% Potential." % [
 		ing_names_str,
-		cooking_level,
 		int(stats["nutrition"]),
 		float(stats["potential_restore"]),
 	]
@@ -190,20 +189,21 @@ static func build_preview(
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append(String(stats["display_name"]))
 	lines.append("Station: Cooking Station [%s]" % ("Ready" if has_cooking_station else "Required Nearby"))
-	lines.append("Cost: %d Turns  |  %d Stamina  |  +%.0f Cooking XP" % [
+	lines.append("Cost: %d Turns  |  %d Stamina" % [
 		COOK_TURNS,
 		COOK_STAMINA_COST,
-		BASE_COOK_XP + float(ingredient_ids.size()) * PER_INGREDIENT_COOK_XP,
 	])
-	lines.append("Cooking Bonus: Lv.%d (x%.2f nutrition/XP)" % [cooking_level, float(stats["skill_mult"])])
+	lines.append("Quality: %s" % String(stats["quality_id"]).capitalize())
 	lines.append("")
 	lines.append("Nutrition: +%d Hunger" % int(stats["nutrition"]))
-	lines.append("Potential Restore: +%.0f%% (to meal attributes & linked skills)" % float(stats["potential_restore"]))
-	lines.append("")
-	lines.append("Attribute XP on Eating:")
+	lines.append("Potential Restore: +%.0f%%" % float(stats["potential_restore"]))
 	var xp_map: Dictionary = stats["attribute_xp_map"]
-	for attr_id: String in xp_map.keys():
-		lines.append("  +%0.1f %s XP" % [float(xp_map[attr_id]), attr_id.capitalize()])
+	if not xp_map.is_empty():
+		var attr_names: PackedStringArray = PackedStringArray()
+		for attr_id: String in xp_map.keys():
+			attr_names.append(attr_id.capitalize())
+		lines.append("")
+		lines.append("Nourishes: %s" % ", ".join(attr_names))
 
 	return {
 		"ok": can_cook,

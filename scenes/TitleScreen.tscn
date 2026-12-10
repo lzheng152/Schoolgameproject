@@ -138,11 +138,13 @@ layout_mode = 2
 text = "WASD / Arrow Keys  —  Move / Bump to Gather, Open Chest, or Attack
 E                  —  Interact (Milk Goat, Harvest, Stairs, Doors, Chests)
 Space              —  Wait / Rest 1 turn (recovers Stamina if fed)
+1 - 6              —  Select / Use Hotbar Slot
 I / C / B / K      —  Inventory / Craft & Cook / Build / Character Sheet
+Tab                —  Widget Manager (Toggle & Unlock HUD Widgets)
 R                  —  Sleep at Starter Camp Mat or Placed Bed (100 turns)
 F / G              —  Toggle Auto-Combat / Cycle Strategy
 F5 / F9            —  Quick-Save / Quick-Load (JSON save slot)
-Esc                —  Close Modal / Pause Menu
+Esc                —  Close Window / Pause Menu
 
 Day/Night Cycle: 240 turns per day (Day 0–159, Night 160–239).
 World time advances strictly when you take actions."

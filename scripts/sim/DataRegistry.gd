@@ -16,6 +16,7 @@ const DATA_FILES: Dictionary = {
 	"enemies": "res://data/enemies.json",
 	"crops": "res://data/crops.json",
 	"structures": "res://data/structures.json",
+	"companions": "res://data/companions.json",
 }
 
 var _biomes: Dictionary = {}
@@ -30,6 +31,7 @@ var _recipes: Dictionary = {}
 var _enemies: Dictionary = {}
 var _crops: Dictionary = {}
 var _structures: Dictionary = {}
+var _companions: Dictionary = {}
 var _loaded: bool = false
 
 
@@ -46,6 +48,7 @@ func load_all() -> bool:
 	_enemies = _load_indexed_table(DATA_FILES["enemies"], "enemies")
 	_crops = _load_indexed_table(DATA_FILES["crops"], "crops")
 	_structures = _load_indexed_table(DATA_FILES["structures"], "structures")
+	_companions = _load_indexed_table(DATA_FILES["companions"], "companions")
 	_loaded = (
 		not _biomes.is_empty()
 		and not _tiles.is_empty()
@@ -59,6 +62,7 @@ func load_all() -> bool:
 		and not _enemies.is_empty()
 		and not _crops.is_empty()
 		and not _structures.is_empty()
+		and not _companions.is_empty()
 	)
 	return _loaded
 
@@ -158,6 +162,14 @@ func get_structures() -> Dictionary:
 
 func get_structure_def(structure_id: String) -> Dictionary:
 	return _structures.get(structure_id, {}).duplicate(true)
+
+
+func get_companions() -> Dictionary:
+	return _companions.duplicate(true)
+
+
+func get_companion(companion_id: String) -> Dictionary:
+	return _companions.get(companion_id, {}).duplicate(true)
 
 
 func _load_indexed_table(path: String, root_key: String) -> Dictionary:

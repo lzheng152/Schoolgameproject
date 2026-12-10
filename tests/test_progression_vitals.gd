@@ -82,15 +82,15 @@ func test_02_potential_multiplier_clamping_decay_and_linked_attribute_xp(_tree: 
 	if not is_equal_approx(float(str_after.get("xp", -1.0)), 10.0):
 		return "Expected Strength linked XP == 10.0 (20 * 50%% * 100%%), got %s" % str(str_after.get("xp"))
 
-	# Verify Action Log contains live XP/Potential formula breakdown
-	var found_formula_log: bool = false
+	# Verify Action Log contains clean RPG progression prose for Mining and linked Strength
+	var found_prose_log: bool = false
 	for entry: Dictionary in session.get_action_log():
 		var txt: String = String(entry.get("text", ""))
-		if txt.contains("Mining") and txt.contains("150%") and txt.contains("Strength"):
-			found_formula_log = true
+		if txt.contains("Mining") and txt.contains("Strength"):
+			found_prose_log = true
 			break
-	if not found_formula_log:
-		return "Expected Action Log to include live XP/Potential formula breakdown for Mining and linked Strength"
+	if not found_prose_log:
+		return "Expected Action Log to include progression prose for Mining and linked Strength"
 
 	# Level up Woodcutting (Lv1, 100% Pot -> needs 50 XP): grant 50 base XP -> Lv2, Potential drops 100% -> 85%, req XP 127
 	session.gain_skill_xp("woodcutting", 50.0, "Chopping Timber")
