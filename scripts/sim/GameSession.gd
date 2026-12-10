@@ -57,6 +57,7 @@ const MILK_TURNS: int = 1
 const MILK_STAMINA_COST: int = 1
 
 const ATTACK_STAMINA_COST: int = 2
+const RANGED_ATTACK_STAMINA_COST: int = 2
 const WITHSTAND_STAMINA_COST: int = 15
 const HUMAN_ADAPTABLE_XP_MULT: float = 1.20
 const ELVEN_GRACE_MP_REGEN_BONUS: float = 0.5
@@ -79,6 +80,7 @@ const EAGLE_EYE_DISTANCE_PENALTY_MULT: float = 0.5
 const ARCANE_FLOW_MAX_MP_BONUS: int = 10
 const ARCANE_FLOW_SPELL_COST_MULT: float = 0.75
 const RANGED_DISTANCE_PENALTY_PER_TILE: int = 2
+const LOS_BLOCKING_TILE_IDS: Array[String] = ["tree", "rock_wall", "ore_vein", "cavern_wall"]
 const AUTO_COMBAT_STYLES: Array[String] = ["balanced", "aggressive", "defensive"]
 const RUN_MODES: Array[String] = ["standard", "permadeath"]
 const DEFAULT_CHARACTER_NAME: String = "Wanderer"
@@ -2777,6 +2779,11 @@ func step_auto_combat() -> Dictionary:
 		return {"ok": false, "reason": "no_target", "turns_spent": 0, "sfx": ""}
 
 	var tpos: Vector2i = target.get("pos", Vector2i.ZERO)
+	var ranged_info: Dictionary = get_equipped_ranged_info()
+	if bool(ranged_info.get("is_ranged", false)) and bool(ranged_info.get("has_ammo", false)):
+		var r_range: int = int(ranged_info.get("range", 0))
+		if _is_within_range(_player_pos, tpos, r_range) and has_line_of_sight(_player_pos, tpos):
+			return attack_enemy_at_range(String(target["uid"]))
 	if can_melee_attack_pos(tpos):
 		return attack_enemy(String(target["uid"]))
 
@@ -3043,6 +3050,335 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 		"ok": true,
 		"action": "attack",
 		"enemy_uid": enemy_uid,
+		"combat_result": res,
+		"enemy_defeated": defeated,
+		"loot": loot_items,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else sfx,
+	}
+
+
+func get_line_tiles(from_pos: Vector2i, to_pos: Vector2i) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	var x0: int = from_pos.x
+	var y0: int = from_pos.y
+	var x1: int = to_pos.x
+	var y1: int = to_pos.y
+	var dx: int = absi(x1 - x0)
+	var dy: int = absi(y1 - y0)
+	var sx: int = 1 if x0 < x1 else -1
+	var sy: int = 1 if y0 < y1 else -1
+	var err: int = dx - dy
+
+	while true:
+		tiles.append(Vector2i(x0, y0))
+		if x0 == x1 and y0 == y1:
+			break
+		var e2: int = err * 2
+		if e2 > -dy:
+			err -= dy
+			x0 += sx
+		if e2 < dx:
+			err += dx
+			y0 += sy
+	return tiles
+
+
+func is_tile_blocking_los(pos: Vector2i) -> bool:
+	if not is_in_bounds(pos):
+		return true
+	var tile: Dictionary = _tiles[pos.y][pos.x]
+	var tid: String = String(tile.get("tile_id", ""))
+	if tid in LOS_BLOCKING_TILE_IDS:
+		return true
+	if not is_in_dungeon():
+		var st: Dictionary = get_structure_at(pos)
+		if not st.is_empty():
+			if String(st.get("interactive", "")) == "toggle_door" and bool(st.get("is_open", false)):
+				return false
+			if not bool(st.get("walkable", true)):
+				return true
+	return false
+
+
+func has_line_of_sight(from_pos: Vector2i, to_pos: Vector2i) -> bool:
+	if not is_in_bounds(from_pos) or not is_in_bounds(to_pos):
+		return false
+	var line: Array[Vector2i] = get_line_tiles(from_pos, to_pos)
+	for i: int in range(1, line.size() - 1):
+		if is_tile_blocking_los(line[i]):
+			return false
+	return true
+
+
+func _is_within_range(from_pos: Vector2i, to_pos: Vector2i, max_range: int) -> bool:
+	if max_range <= 0 or from_pos == to_pos:
+		return false
+	var dx: int = to_pos.x - from_pos.x
+	var dy: int = to_pos.y - from_pos.y
+	return (dx * dx + dy * dy) <= (max_range * max_range)
+
+
+func get_equipped_ranged_info() -> Dictionary:
+	var weapon: Dictionary = _inventory.get_equipped_in_slot("weapon")
+	if weapon.is_empty():
+		return {
+			"is_ranged": false,
+			"weapon_type_id": "",
+			"weapon_name": "Unarmed",
+			"range": 0,
+			"ammo_type": "",
+			"ammo_count": 0,
+			"has_ammo": false,
+			"consumes_self": false,
+		}
+	var base_type: String = String(weapon.get("base_type_id", ""))
+	var is_ranged: bool = bool(weapon.get("ranged", false)) or base_type in ["bow", "throwing_knife"]
+	if not is_ranged:
+		return {
+			"is_ranged": false,
+			"weapon_type_id": base_type,
+			"weapon_name": String(weapon.get("display_name", "Weapon")),
+			"range": 0,
+			"ammo_type": "",
+			"ammo_count": 0,
+			"has_ammo": false,
+			"consumes_self": false,
+		}
+
+	var base_range: int = get_effective_weapon_range(int(weapon.get("range", 5 if base_type == "bow" else 3)))
+
+	var ammo_type: String = String(weapon.get("ammo_type", "arrows" if base_type == "bow" else ""))
+	var consumes_self: bool = bool(weapon.get("consumes_self", base_type == "throwing_knife"))
+	var ammo_count: int = 0
+	if consumes_self:
+		ammo_count = int(weapon.get("count", 0))
+	elif not ammo_type.is_empty():
+		ammo_count = _inventory.get_item_count(ammo_type)
+
+	return {
+		"is_ranged": true,
+		"weapon_type_id": base_type,
+		"weapon_name": String(weapon.get("display_name", "Ranged Weapon")),
+		"range": base_range,
+		"ammo_type": ammo_type,
+		"ammo_count": ammo_count,
+		"has_ammo": ammo_count >= 1,
+		"consumes_self": consumes_self,
+	}
+
+
+func get_ranged_tiles_in_range(max_range: int = -1) -> Array[Vector2i]:
+	var eff_range: int = max_range
+	if eff_range < 0:
+		var info: Dictionary = get_equipped_ranged_info()
+		eff_range = int(info.get("range", 0))
+	var result: Array[Vector2i] = []
+	if eff_range <= 0:
+		return result
+	for dy: int in range(-eff_range, eff_range + 1):
+		for dx: int in range(-eff_range, eff_range + 1):
+			if dx == 0 and dy == 0:
+				continue
+			var pos: Vector2i = _player_pos + Vector2i(dx, dy)
+			if is_in_bounds(pos) and _is_within_range(_player_pos, pos, eff_range) and has_line_of_sight(_player_pos, pos):
+				result.append(pos)
+	return result
+
+
+func get_targets_in_range(max_range: int = -1) -> Array[Dictionary]:
+	var eff_range: int = max_range
+	if eff_range < 0:
+		var info: Dictionary = get_equipped_ranged_info()
+		eff_range = int(info.get("range", 0))
+	var targets: Array[Dictionary] = []
+	if eff_range <= 0:
+		return targets
+	for e: Dictionary in _entities:
+		if String(e.get("kind", "")) != "enemy":
+			continue
+		var epos: Vector2i = e.get("pos", Vector2i.ZERO)
+		if _is_within_range(_player_pos, epos, eff_range) and has_line_of_sight(_player_pos, epos):
+			var copy: Dictionary = e.duplicate(true)
+			var dx: int = epos.x - _player_pos.x
+			var dy: int = epos.y - _player_pos.y
+			copy["distance_sq"] = dx * dx + dy * dy
+			targets.append(copy)
+	targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var da: int = int(a.get("distance_sq", 0))
+		var db: int = int(b.get("distance_sq", 0))
+		if da != db:
+			return da < db
+		return String(a.get("uid", "")) < String(b.get("uid", ""))
+	)
+	return targets
+
+
+func ranged_attack_tile(target_pos: Vector2i) -> Dictionary:
+	var info: Dictionary = get_equipped_ranged_info()
+	if not bool(info.get("is_ranged", false)):
+		_log("You have no ranged weapon equipped.", "warning")
+		return {"ok": false, "reason": "no_ranged_weapon", "turns_spent": 0, "sfx": "bump"}
+
+	var weapon_type: String = String(info.get("weapon_type_id", ""))
+	if not bool(info.get("has_ammo", false)):
+		if weapon_type == "bow":
+			_log("You reach for your quiver, but you are out of arrows.", "warning")
+		else:
+			_log("You have no throwing knives left to hurl.", "warning")
+		return {"ok": false, "reason": "out_of_ammo", "turns_spent": 0, "sfx": "bump"}
+
+	if not is_in_bounds(target_pos) or target_pos == _player_pos:
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+
+	var ent: Dictionary = get_entity_at(target_pos)
+	if ent.is_empty() or String(ent.get("kind", "")) != "enemy":
+		_log("There is no foe standing on that tile.", "info")
+		return {"ok": false, "reason": "no_enemy_at_tile", "turns_spent": 0, "sfx": "bump"}
+
+	return attack_enemy_at_range(String(ent.get("uid", "")))
+
+
+func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
+	var info: Dictionary = get_equipped_ranged_info()
+	if not bool(info.get("is_ranged", false)):
+		_log("You have no ranged weapon equipped.", "warning")
+		return {"ok": false, "reason": "no_ranged_weapon", "turns_spent": 0, "sfx": "bump"}
+
+	var weapon_type: String = String(info.get("weapon_type_id", ""))
+	var weapon_name: String = String(info.get("weapon_name", "Ranged Weapon"))
+	if not bool(info.get("has_ammo", false)):
+		if weapon_type == "bow":
+			_log("You reach for your quiver, but you are out of arrows.", "warning")
+		else:
+			_log("You have no throwing knives left to hurl.", "warning")
+		return {"ok": false, "reason": "out_of_ammo", "turns_spent": 0, "sfx": "bump"}
+
+	var enemy_idx: int = _find_enemy_index(enemy_uid)
+	if enemy_idx < 0:
+		return {"ok": false, "reason": "enemy_not_found", "turns_spent": 0, "sfx": "bump"}
+
+	var enemy: Dictionary = _entities[enemy_idx]
+	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
+	var max_range: int = int(info.get("range", 0))
+	if not _is_within_range(_player_pos, epos, max_range):
+		_log("That target is out of range.", "warning")
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+
+	if not has_line_of_sight(_player_pos, epos):
+		_log("Your line of sight to the %s is blocked." % String(enemy.get("display_name", "target")), "warning")
+		return {"ok": false, "reason": "los_blocked", "turns_spent": 0, "sfx": "bump"}
+
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot attack.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	# Consume stamina & ammo/stack
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = RANGED_ATTACK_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	var eq: Dictionary = _inventory.get_equipment_bonuses()
+	var ammo_remaining: int = 0
+	if bool(info.get("consumes_self", false)):
+		var cons: Dictionary = _inventory.consume_equipped_stack("weapon", 1)
+		ammo_remaining = int(cons.get("remaining", 0))
+	else:
+		var ammo_type: String = String(info.get("ammo_type", "arrows"))
+		_inventory.remove_matching_items(ammo_type, "", 1)
+		ammo_remaining = _inventory.get_item_count(ammo_type)
+	_sync_carry_weight()
+
+	var dex_lv: int = _progression.get_attribute_level("dexterity")
+	var per_lv: int = _progression.get_attribute_level("perception")
+	var arch_lv: int = _progression.get_skill_level("archery")
+	var dist_tiles: int = maxi(1, int(round(Vector2(epos - _player_pos).length())))
+	var ranged_hit_mod: int = compute_ranged_to_hit_modifier(dist_tiles)
+
+	var style_hit_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
+	var style_dmg_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
+
+	var attacker: Dictionary = {
+		"name": "Player",
+		"to_hit": maxi(1, 12 + per_lv * 2 + arch_lv * 2 + style_hit_bonus + ranged_hit_mod),
+		"dice_count": int(eq.get("weapon_dice_count", 1)),
+		"dice_sides": int(eq.get("weapon_dice_sides", 5)),
+		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
+		"damage_bonus": dex_lv + int(floor(float(arch_lv) * 0.5)) + style_dmg_bonus,
+		"pen": int(eq.get("pen", 0)),
+		"perception": per_lv,
+		"elevation": get_elevation_at(_player_pos),
+	}
+	var defender: Dictionary = {
+		"name": String(enemy.get("display_name", "Enemy")),
+		"dv": int(enemy.get("dv", 5)),
+		"pv": int(enemy.get("pv", 0)),
+		"elevation": get_elevation_at(epos),
+		"dazed": int(enemy.get("status_dazed", 0)) > 0,
+		"asleep": int(enemy.get("status_asleep", 0)) > 0,
+	}
+
+	var res: Dictionary = CombatSystemScript.resolve_attack(attacker, defender, _rng, _combat_hooks)
+	var sfx: String = "dodge"
+	var defeated: bool = false
+	var loot_items: Array[Dictionary] = []
+	var def_name: String = String(enemy.get("display_name", "Enemy"))
+	var verb: String = "loose an arrow at" if weapon_type == "bow" else ("hurl a %s at" % weapon_name)
+
+	if not bool(res["hit"]):
+		_log("The %s evades your shot." % def_name, "combat")
+		_emit_popup(epos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
+		gain_skill_xp("archery", 5.0, "Archery Miss")
+	else:
+		var dmg: int = int(res["final_damage"])
+		var is_crit: bool = bool(res["is_crit"])
+		enemy["hp"] = maxi(0, int(enemy["hp"]) - dmg)
+		if int(enemy.get("status_asleep", 0)) > 0:
+			enemy["status_asleep"] = 0
+		if is_crit:
+			_log("Critical shot! You %s the %s for %d damage." % [verb, def_name, dmg], "crit")
+			_emit_popup(epos, "CRIT! -%d" % dmg, Color(1.0, 0.85, 0.28, 1.0), "crit")
+			sfx = "crit"
+		else:
+			_log("You %s the %s for %d damage." % [verb, def_name, dmg], "combat")
+			_emit_popup(epos, "-%d" % dmg, Color(1.0, 0.42, 0.36, 1.0), "hit")
+			sfx = "hit"
+
+		var xp_gain: float = 14.0
+		if int(enemy["hp"]) <= 0:
+			defeated = true
+			sfx = "enemy_die"
+			xp_gain += float(enemy.get("xp_reward", 20.0))
+			_entities.remove_at(enemy_idx)
+			if _auto_combat_target_uid == enemy_uid:
+				_auto_combat_target_uid = ""
+			loot_items = _roll_enemy_loot(enemy)
+			var loot_names: PackedStringArray = PackedStringArray()
+			for lit: Dictionary in loot_items:
+				add_item_to_inventory(lit)
+				loot_names.append(String(lit["display_name"]))
+			var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
+			_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
+			if not loot_names.is_empty():
+				_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
+			_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+		gain_skill_xp("archery", xp_gain, "Archery")
+
+	if ammo_remaining == 0:
+		if weapon_type == "bow":
+			_log("That was your last arrow.", "warning")
+		else:
+			_log("That was your last throwing knife.", "warning")
+
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "ranged_attack",
+		"weapon_type_id": weapon_type,
+		"enemy_uid": enemy_uid,
+		"ammo_remaining": ammo_remaining,
 		"combat_result": res,
 		"enemy_defeated": defeated,
 		"loot": loot_items,

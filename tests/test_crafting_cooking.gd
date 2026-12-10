@@ -15,8 +15,8 @@ func test_01_recipes_registry_15_recipes_and_8_materials(_tree: SceneTree) -> St
 		return "DataRegistry missing get_recipes()"
 
 	var recipes: Dictionary = reg.get_recipes()
-	if recipes.size() < 17:
-		return "Expected at least 17 data-driven recipes in data/recipes.json, got %d" % recipes.size()
+	if recipes.size() < 20:
+		return "Expected at least 20 data-driven recipes in data/recipes.json, got %d" % recipes.size()
 
 	# Verify all 8 materials are reachable across recipes and hand + 4 crafting stations exist
 	var materials_covered: Dictionary = {}

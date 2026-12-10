@@ -16,8 +16,8 @@ func test_01_registry_and_seeded_overworld_generation(_tree: SceneTree) -> Strin
 		return "Expected at least 12 tile definitions in registry"
 	if reg.get_attributes().size() != 6:
 		return "Expected 6 attributes in registry"
-	if reg.get_skills().size() != 8:
-		return "Expected 8 skills in registry"
+	if reg.get_skills().size() < 9:
+		return "Expected at least 9 skills in registry, got %d" % reg.get_skills().size()
 	if reg.get_materials().size() != 8:
 		return "Expected 8 materials in registry"
 
