@@ -1,0 +1,160 @@
+{
+  "races": [
+    {
+      "id": "human",
+      "display_name": "Human",
+      "sprite_path": "res://assets/sprites/player_human.png",
+      "description": "Versatile wanderers with balanced instincts and a natural gift for mastering any discipline.",
+      "attribute_modifiers": {
+        "strength": 1,
+        "endurance": 1,
+        "dexterity": 1,
+        "perception": 1,
+        "learning": 1,
+        "magic": 1
+      },
+      "attribute_potential_modifiers": {
+        "strength": 15.0,
+        "endurance": 15.0,
+        "dexterity": 15.0,
+        "perception": 15.0,
+        "learning": 20.0,
+        "magic": 15.0
+      },
+      "skill_potential_modifiers": {
+        "swordsmanship": 10.0,
+        "crafting": 10.0,
+        "cooking": 10.0,
+        "farming": 10.0
+      },
+      "max_hp_modifier": 0,
+      "max_mp_modifier": 0,
+      "carry_weight_modifier": 0.0,
+      "feats": [
+        {
+          "id": "adaptable",
+          "display_name": "Adaptable",
+          "description": "Learns every discipline more swiftly and pivots smoothly into hybrid builds."
+        }
+      ]
+    },
+    {
+      "id": "elf",
+      "display_name": "Elf",
+      "sprite_path": "res://assets/sprites/player_elf.png",
+      "description": "Keen-eyed forest folk attuned to archery and arcane currents, though slighter in frame.",
+      "attribute_modifiers": {
+        "dexterity": 2,
+        "perception": 2,
+        "magic": 2
+      },
+      "attribute_potential_modifiers": {
+        "dexterity": 15.0,
+        "perception": 15.0,
+        "magic": 20.0
+      },
+      "skill_potential_modifiers": {
+        "evasion": 15.0,
+        "archery": 20.0,
+        "casting": 20.0
+      },
+      "max_hp_modifier": -15,
+      "max_mp_modifier": 15,
+      "carry_weight_modifier": -3.0,
+      "feats": [
+        {
+          "id": "elven_grace",
+          "display_name": "Elven Grace",
+          "description": "Guides ranged shots and spells with keen precision and recovers Mana faster over time."
+        }
+      ]
+    },
+    {
+      "id": "dwarf",
+      "display_name": "Dwarf",
+      "sprite_path": "res://assets/sprites/player_dwarf.png",
+      "description": "Stout Delvers forged by stone and hearth, shrugging off heavy packs and punishing blows.",
+      "attribute_modifiers": {
+        "strength": 2,
+        "endurance": 3,
+        "learning": 1
+      },
+      "attribute_potential_modifiers": {
+        "strength": 15.0,
+        "endurance": 20.0
+      },
+      "skill_potential_modifiers": {
+        "mining": 25.0,
+        "crafting": 25.0
+      },
+      "max_hp_modifier": 25,
+      "max_mp_modifier": -5,
+      "carry_weight_modifier": 8.0,
+      "feats": [
+        {
+          "id": "stout_frame",
+          "display_name": "Stout Frame",
+          "description": "Hardens your guard against blows and eases the burden of heavy loads while boosting mining and forging."
+        }
+      ]
+    },
+    {
+      "id": "beastkin",
+      "display_name": "Beastkin",
+      "sprite_path": "res://assets/sprites/player_beastkin.png",
+      "description": "Fierce wild-blooded hunters whose strength and reflexes surge in the heat of close combat.",
+      "attribute_modifiers": {
+        "strength": 2,
+        "dexterity": 2,
+        "endurance": 1
+      },
+      "attribute_potential_modifiers": {
+        "strength": 15.0,
+        "dexterity": 15.0
+      },
+      "skill_potential_modifiers": {
+        "swordsmanship": 15.0,
+        "evasion": 10.0
+      },
+      "max_hp_modifier": 5,
+      "max_mp_modifier": -5,
+      "carry_weight_modifier": 2.0,
+      "feats": [
+        {
+          "id": "ferocity",
+          "display_name": "Ferocity",
+          "description": "Delivers savage melee criticals and strikes harder when badly wounded, though hunger builds more quickly."
+        }
+      ]
+    },
+    {
+      "id": "fairy",
+      "display_name": "Fairy",
+      "sprite_path": "res://assets/sprites/player_fairy.png",
+      "description": "Gossamer-winged sprites brimming with arcane resonance and uncanny agility, yet fragile in body.",
+      "attribute_modifiers": {
+        "magic": 3,
+        "dexterity": 3,
+        "perception": 1
+      },
+      "attribute_potential_modifiers": {
+        "dexterity": 20.0,
+        "magic": 25.0
+      },
+      "skill_potential_modifiers": {
+        "evasion": 25.0,
+        "casting": 25.0
+      },
+      "max_hp_modifier": -40,
+      "max_mp_modifier": 25,
+      "carry_weight_modifier": -6.0,
+      "feats": [
+        {
+          "id": "fey_nimbleness",
+          "display_name": "Fey Nimbleness",
+          "description": "Dances past incoming attacks with natural evasion, but cannot equip weapons or armor heavier than 2.5 kg."
+        }
+      ]
+    }
+  ]
+}

@@ -17,6 +17,8 @@ const DATA_FILES: Dictionary = {
 	"crops": "res://data/crops.json",
 	"structures": "res://data/structures.json",
 	"companions": "res://data/companions.json",
+	"races": "res://data/races.json",
+	"classes": "res://data/classes.json",
 }
 
 var _biomes: Dictionary = {}
@@ -32,6 +34,9 @@ var _enemies: Dictionary = {}
 var _crops: Dictionary = {}
 var _structures: Dictionary = {}
 var _companions: Dictionary = {}
+var _races: Dictionary = {}
+var _classes: Dictionary = {}
+var _feats: Dictionary = {}
 var _loaded: bool = false
 
 
@@ -49,6 +54,9 @@ func load_all() -> bool:
 	_crops = _load_indexed_table(DATA_FILES["crops"], "crops")
 	_structures = _load_indexed_table(DATA_FILES["structures"], "structures")
 	_companions = _load_indexed_table(DATA_FILES["companions"], "companions")
+	_races = _load_indexed_table(DATA_FILES["races"], "races")
+	_classes = _load_indexed_table(DATA_FILES["classes"], "classes")
+	_index_feats_from_catalogs()
 	_loaded = (
 		not _biomes.is_empty()
 		and not _tiles.is_empty()
@@ -63,6 +71,8 @@ func load_all() -> bool:
 		and not _crops.is_empty()
 		and not _structures.is_empty()
 		and not _companions.is_empty()
+		and not _races.is_empty()
+		and not _classes.is_empty()
 	)
 	return _loaded
 
@@ -170,6 +180,45 @@ func get_companions() -> Dictionary:
 
 func get_companion(companion_id: String) -> Dictionary:
 	return _companions.get(companion_id, {}).duplicate(true)
+
+
+func get_races() -> Dictionary:
+	return _races.duplicate(true)
+
+
+func get_race(race_id: String) -> Dictionary:
+	return _races.get(race_id, {}).duplicate(true)
+
+
+func get_classes() -> Dictionary:
+	return _classes.duplicate(true)
+
+
+func get_class_def(class_id: String) -> Dictionary:
+	return _classes.get(class_id, {}).duplicate(true)
+
+
+func get_feats() -> Dictionary:
+	return _feats.duplicate(true)
+
+
+func get_feat_def(feat_id: String) -> Dictionary:
+	return _feats.get(feat_id, {}).duplicate(true)
+
+
+func _index_feats_from_catalogs() -> void:
+	_feats.clear()
+	for source_table: Dictionary in [_races, _classes]:
+		for entry_var: Variant in source_table.values():
+			if not (entry_var is Dictionary):
+				continue
+			var feats_var: Variant = (entry_var as Dictionary).get("feats", [])
+			if not (feats_var is Array):
+				continue
+			for feat_var: Variant in (feats_var as Array):
+				if feat_var is Dictionary and (feat_var as Dictionary).has("id"):
+					var fdict: Dictionary = (feat_var as Dictionary).duplicate(true)
+					_feats[String(fdict["id"])] = fdict
 
 
 func _load_indexed_table(path: String, root_key: String) -> Dictionary:

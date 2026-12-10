@@ -1,0 +1,224 @@
+{
+  "classes": [
+    {
+      "id": "warrior",
+      "display_name": "Warrior",
+      "description": "Front-line stalwart trained in steel, armor, and holding firm against overwhelming odds.",
+      "attribute_modifiers": {
+        "strength": 2,
+        "endurance": 2
+      },
+      "skill_modifiers": {
+        "swordsmanship": 2
+      },
+      "skill_potential_modifiers": {
+        "swordsmanship": 25.0,
+        "crafting": 10.0
+      },
+      "max_hp_modifier": 15,
+      "max_mp_modifier": 0,
+      "starting_gear": [
+        {
+          "item_type_id": "sword",
+          "material_id": "copper",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        },
+        {
+          "item_type_id": "armor",
+          "material_id": "wood",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        }
+      ],
+      "starting_spells": [],
+      "feats": [
+        {
+          "id": "bulwark",
+          "display_name": "Bulwark",
+          "description": "Reinforces your guard with extra protection and lowers the toll of withstanding fatal blows."
+        }
+      ]
+    },
+    {
+      "id": "rogue",
+      "display_name": "Rogue",
+      "description": "Fleet-footed skirmisher who strikes vital openings before foes can raise a guard.",
+      "attribute_modifiers": {
+        "dexterity": 2,
+        "perception": 2
+      },
+      "skill_modifiers": {
+        "evasion": 2,
+        "swordsmanship": 1
+      },
+      "skill_potential_modifiers": {
+        "evasion": 25.0,
+        "swordsmanship": 15.0
+      },
+      "max_hp_modifier": 0,
+      "max_mp_modifier": 0,
+      "starting_gear": [
+        {
+          "item_type_id": "dagger",
+          "material_id": "copper",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        },
+        {
+          "item_type_id": "throwing_knife",
+          "material_id": "copper",
+          "quality_id": "normal",
+          "count": 8,
+          "equip": false
+        }
+      ],
+      "starting_spells": [],
+      "feats": [
+        {
+          "id": "ambush",
+          "display_name": "Ambush",
+          "description": "Sharpens critical precision and deals vicious bonus damage on your first strike against an unwounded foe."
+        }
+      ]
+    },
+    {
+      "id": "ranger",
+      "display_name": "Ranger",
+      "description": "Wilderness tracker who controls the battlefield from afar with steady aim and fieldcraft.",
+      "attribute_modifiers": {
+        "dexterity": 2,
+        "perception": 2
+      },
+      "skill_modifiers": {
+        "archery": 2,
+        "evasion": 1,
+        "fishing": 1
+      },
+      "skill_potential_modifiers": {
+        "archery": 25.0,
+        "evasion": 15.0,
+        "farming": 10.0,
+        "fishing": 15.0
+      },
+      "max_hp_modifier": 5,
+      "max_mp_modifier": 5,
+      "starting_gear": [
+        {
+          "item_type_id": "bow",
+          "fallback_item_type_id": "spear",
+          "material_id": "wood",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        },
+        {
+          "item_type_id": "arrows",
+          "material_id": "wood",
+          "quality_id": "normal",
+          "count": 20,
+          "equip": false
+        }
+      ],
+      "starting_spells": [],
+      "feats": [
+        {
+          "id": "eagle_eye",
+          "display_name": "Eagle Eye",
+          "description": "Extends your ranged reach and keeps distant shots accurate across open ground."
+        }
+      ]
+    },
+    {
+      "id": "mage",
+      "display_name": "Mage",
+      "description": "Scholar of the weave who commands offensive blasts and restorative wards from the first turn.",
+      "attribute_modifiers": {
+        "magic": 3,
+        "learning": 2
+      },
+      "skill_modifiers": {
+        "casting": 2,
+        "cooking": 1
+      },
+      "skill_potential_modifiers": {
+        "casting": 30.0,
+        "cooking": 10.0
+      },
+      "max_hp_modifier": -10,
+      "max_mp_modifier": 25,
+      "starting_gear": [
+        {
+          "item_type_id": "staff",
+          "fallback_item_type_id": "dagger",
+          "material_id": "wood",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        },
+        {
+          "item_type_id": "ring",
+          "material_id": "copper",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        }
+      ],
+      "starting_spells": [
+        "arcane_bolt",
+        "ember_burst",
+        "mend"
+      ],
+      "feats": [
+        {
+          "id": "arcane_flow",
+          "display_name": "Arcane Flow",
+          "description": "Expands your Mana reserve and eases the Mana cost of every spell you cast."
+        }
+      ]
+    },
+    {
+      "id": "executioner",
+      "display_name": "Executioner",
+      "description": "Reckless battlemage who wades into melee with heavy steel and bends Mana to defy death.",
+      "attribute_modifiers": {
+        "strength": 2,
+        "magic": 2
+      },
+      "skill_modifiers": {
+        "swordsmanship": 2,
+        "casting": 1
+      },
+      "skill_potential_modifiers": {
+        "swordsmanship": 20.0,
+        "casting": 20.0
+      },
+      "max_hp_modifier": 5,
+      "max_mp_modifier": 15,
+      "starting_gear": [
+        {
+          "item_type_id": "greataxe",
+          "fallback_item_type_id": "sword",
+          "material_id": "copper",
+          "quality_id": "normal",
+          "count": 1,
+          "equip": true
+        }
+      ],
+      "starting_spells": [
+        "arcane_bolt",
+        "phase_step"
+      ],
+      "feats": [
+        {
+          "id": "mana_body",
+          "display_name": "Mana Body",
+          "description": "Channels lethal overflow damage into your Mana pool instead of letting you fall at zero health."
+        }
+      ]
+    }
+  ]
+}
