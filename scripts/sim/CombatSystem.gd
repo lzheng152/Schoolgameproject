@@ -48,7 +48,7 @@ static func compute_crit_chance(
 	if defender_asleep:
 		return 1.0
 	var base: float = clampf(BASE_CRIT_CHANCE + float(maxi(0, attacker_perception)) * CRIT_PER_PERCEPTION, BASE_CRIT_CHANCE, MAX_BASE_CRIT_CHANCE)
-	var total: float = base + maxf(0.0, crit_bonus)
+	var total: float = clampf(base + maxf(0.0, crit_bonus), BASE_CRIT_CHANCE, 0.85) if crit_bonus > 0.0 else base
 	if defender_dazed:
 		total += DAZED_CRIT_BONUS
 	return clampf(total, BASE_CRIT_CHANCE, 0.95)
@@ -148,9 +148,9 @@ static func resolve_attack(
 
 	# Post-hit Critical Check
 	var perception: int = int(atk.get("perception", 1))
+	var crit_bonus: float = float(atk.get("crit_bonus", 0.0))
 	var def_dazed: bool = bool(defn.get("dazed", false))
 	var def_asleep: bool = bool(defn.get("asleep", false))
-	var crit_bonus: float = float(atk.get("crit_bonus", 0.0))
 	var crit_chance: float = compute_crit_chance(perception, def_dazed, def_asleep, crit_bonus)
 	var crit_roll: float = rng.randf()
 	var is_crit: bool = crit_roll < crit_chance

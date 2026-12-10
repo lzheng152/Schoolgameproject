@@ -1113,6 +1113,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				execute_toggle_auto_combat(String(ent.get("uid", "")))
 				get_viewport().set_input_as_handled()
 				return
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var world_pos: Vector2 = get_global_mouse_position()
+			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+			var ent: Dictionary = _session.get_entity_at(tile_pos)
+			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy" and bool(_session.can_melee_attack_pos(tile_pos)):
+				execute_attack_enemy(String(ent.get("uid", "")))
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
 		if key_ev.pressed and not key_ev.echo:
@@ -1164,6 +1172,13 @@ func execute_move(dir: Vector2i) -> Dictionary:
 	_play_sfx(String(result.get("sfx", "")))
 	if String(result.get("action", "")) == "open_chest":
 		open_chest_modal(result["pos"] as Vector2i)
+	_sync_all_views()
+	return result
+
+
+func execute_attack_enemy(enemy_uid: String) -> Dictionary:
+	var result: Dictionary = _session.attack_enemy(enemy_uid)
+	_play_sfx(String(result.get("sfx", "")))
 	_sync_all_views()
 	return result
 

@@ -2777,8 +2777,7 @@ func step_auto_combat() -> Dictionary:
 		return {"ok": false, "reason": "no_target", "turns_spent": 0, "sfx": ""}
 
 	var tpos: Vector2i = target.get("pos", Vector2i.ZERO)
-	var dist: int = absi(tpos.x - _player_pos.x) + absi(tpos.y - _player_pos.y)
-	if dist <= 1:
+	if can_melee_attack_pos(tpos):
 		return attack_enemy(String(target["uid"]))
 
 	# Step toward target enemy
@@ -2884,6 +2883,53 @@ func get_tile_hover_tooltip(pos: Vector2i) -> String:
 	return "  |  ".join(parts)
 
 
+func get_melee_reach() -> int:
+	var eq: Dictionary = _inventory.get_equipment_bonuses()
+	return maxi(1, int(eq.get("weapon_reach", 1)))
+
+
+func _is_tile_blocking_melee_path(pos: Vector2i) -> bool:
+	if not is_in_bounds(pos):
+		return true
+	var tile: Dictionary = _tiles[pos.y][pos.x]
+	if not _registry.is_tile_walkable(String(tile.get("tile_id", ""))):
+		return true
+	if not is_in_dungeon() and _building.is_tile_blocked(pos):
+		return true
+	var ent: Dictionary = get_entity_at(pos)
+	if not ent.is_empty() and bool(ent.get("blocking", false)):
+		return true
+	return false
+
+
+func has_clear_melee_path(from_pos: Vector2i, to_pos: Vector2i) -> bool:
+	var dx: int = to_pos.x - from_pos.x
+	var dy: int = to_pos.y - from_pos.y
+	var dist: int = absi(dx) + absi(dy)
+	if dist <= 0:
+		return false
+	if dist == 1:
+		return true
+	if dist == 2:
+		if dx == 0 or dy == 0:
+			var mid: Vector2i = from_pos + Vector2i(signi(dx), signi(dy))
+			return not _is_tile_blocking_melee_path(mid)
+		var corner_a: Vector2i = Vector2i(from_pos.x + dx, from_pos.y)
+		var corner_b: Vector2i = Vector2i(from_pos.x, from_pos.y + dy)
+		return not _is_tile_blocking_melee_path(corner_a) and not _is_tile_blocking_melee_path(corner_b)
+	return false
+
+
+func can_melee_attack_pos(target_pos: Vector2i) -> bool:
+	var reach: int = get_melee_reach()
+	var dist: int = absi(target_pos.x - _player_pos.x) + absi(target_pos.y - _player_pos.y)
+	if dist <= 0 or dist > reach:
+		return false
+	if dist == 1:
+		return true
+	return has_clear_melee_path(_player_pos, target_pos)
+
+
 func attack_enemy(enemy_uid: String) -> Dictionary:
 	var enemy_idx: int = _find_enemy_index(enemy_uid)
 	if enemy_idx < 0:
@@ -2891,8 +2937,12 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 
 	var enemy: Dictionary = _entities[enemy_idx]
 	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
-	if absi(epos.x - _player_pos.x) + absi(epos.y - _player_pos.y) > 1:
+	var reach: int = get_melee_reach()
+	var dist: int = absi(epos.x - _player_pos.x) + absi(epos.y - _player_pos.y)
+	if dist <= 0 or dist > reach:
 		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	if dist > 1 and not has_clear_melee_path(_player_pos, epos):
+		return {"ok": false, "reason": "blocked", "turns_spent": 0, "sfx": "bump"}
 
 	if int(_vitals["stamina"]) <= 0:
 		_log("Exhausted! Stamina is 0 — cannot attack.", "warning")
@@ -2912,17 +2962,21 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 	var style_dmg_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
 	var enemy_undamaged: bool = int(enemy.get("hp", 0)) >= int(enemy.get("max_hp", 1)) and not bool(enemy.get("ambushed", false))
 	var feat_mods: Dictionary = get_melee_feat_modifiers(enemy_undamaged)
+	var weapon_scaling: String = String(eq.get("weapon_scaling_attribute", "strength"))
+	var weapon_crit_bonus: float = float(eq.get("weapon_crit_bonus", 0.0))
+	var hit_dex_mult: int = 3 if weapon_scaling == "dexterity" else 2
+	var dmg_stat_lv: int = dex_lv if weapon_scaling == "dexterity" else str_lv
 
 	var attacker: Dictionary = {
 		"name": "Player",
-		"to_hit": 12 + dex_lv * 2 + sword_lv * 2 + style_hit_bonus,
+		"to_hit": 12 + dex_lv * hit_dex_mult + sword_lv * 2 + style_hit_bonus,
 		"dice_count": int(eq.get("weapon_dice_count", 1)),
 		"dice_sides": int(eq.get("weapon_dice_sides", 4)),
 		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
-		"damage_bonus": str_lv + int(floor(float(sword_lv) * 0.5)) + style_dmg_bonus + int(feat_mods.get("damage_bonus", 0)),
+		"damage_bonus": dmg_stat_lv + int(floor(float(sword_lv) * 0.5)) + style_dmg_bonus + int(feat_mods.get("damage_bonus", 0)),
 		"pen": int(eq.get("pen", 0)),
 		"perception": per_lv,
-		"crit_bonus": float(feat_mods.get("crit_bonus", 0.0)),
+		"crit_bonus": weapon_crit_bonus + float(feat_mods.get("crit_bonus", 0.0)),
 		"elevation": get_elevation_at(_player_pos),
 	}
 	var defender: Dictionary = {
