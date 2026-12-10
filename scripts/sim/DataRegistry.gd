@@ -19,6 +19,7 @@ const DATA_FILES: Dictionary = {
 	"companions": "res://data/companions.json",
 	"races": "res://data/races.json",
 	"classes": "res://data/classes.json",
+	"spells": "res://data/spells.json",
 }
 
 var _biomes: Dictionary = {}
@@ -36,6 +37,7 @@ var _structures: Dictionary = {}
 var _companions: Dictionary = {}
 var _races: Dictionary = {}
 var _classes: Dictionary = {}
+var _spells: Dictionary = {}
 var _feats: Dictionary = {}
 var _loaded: bool = false
 
@@ -56,6 +58,7 @@ func load_all() -> bool:
 	_companions = _load_indexed_table(DATA_FILES["companions"], "companions")
 	_races = _load_indexed_table(DATA_FILES["races"], "races")
 	_classes = _load_indexed_table(DATA_FILES["classes"], "classes")
+	_spells = _load_indexed_table(DATA_FILES["spells"], "spells")
 	_index_feats_from_catalogs()
 	_loaded = (
 		not _biomes.is_empty()
@@ -73,6 +76,7 @@ func load_all() -> bool:
 		and not _companions.is_empty()
 		and not _races.is_empty()
 		and not _classes.is_empty()
+		and not _spells.is_empty()
 	)
 	return _loaded
 
@@ -204,6 +208,14 @@ func get_feats() -> Dictionary:
 
 func get_feat_def(feat_id: String) -> Dictionary:
 	return _feats.get(feat_id, {}).duplicate(true)
+
+
+func get_spells() -> Dictionary:
+	return _spells.duplicate(true)
+
+
+func get_spell(spell_id: String) -> Dictionary:
+	return _spells.get(spell_id, {}).duplicate(true)
 
 
 func _index_feats_from_catalogs() -> void:

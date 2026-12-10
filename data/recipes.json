@@ -198,6 +198,101 @@
       "description": "Bundle of ten fletched arrows crafted at the workbench for bow combat."
     },
     {
+      "id": "workbench_staff",
+      "display_name": "Crafted Staff",
+      "station": "workbench",
+      "output_type_id": "staff",
+      "output_count": 1,
+      "allowed_materials": ["wood", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "wood",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 20.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "material_inputs": {
+        "wood": [
+          { "base_type_id": "ingot", "material_id": "wood", "count": 3 }
+        ]
+      },
+      "description": "Carved arcane focus staff that amplifies Spell power and channels basic Arcane Bolts."
+    },
+    {
+      "id": "workbench_spellbook_arcane_bolt",
+      "display_name": "Spellbook: Arcane Bolt",
+      "station": "workbench",
+      "output_type_id": "spellbook_arcane_bolt",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": false,
+      "turns": 6,
+      "stamina_cost": 4,
+      "base_xp": 20.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "copper", "count": 1 }
+      ],
+      "description": "Inscribe a readable Spellbook that permanently teaches Arcane Bolt."
+    },
+    {
+      "id": "workbench_spellbook_ember_burst",
+      "display_name": "Spellbook: Ember Burst",
+      "station": "workbench",
+      "output_type_id": "spellbook_ember_burst",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": false,
+      "turns": 6,
+      "stamina_cost": 4,
+      "base_xp": 24.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "iron", "count": 1 }
+      ],
+      "description": "Inscribe a readable Spellbook that permanently teaches Ember Burst."
+    },
+    {
+      "id": "workbench_spellbook_mend",
+      "display_name": "Spellbook: Mend",
+      "station": "workbench",
+      "output_type_id": "spellbook_mend",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": false,
+      "turns": 6,
+      "stamina_cost": 4,
+      "base_xp": 22.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "copper", "count": 1 }
+      ],
+      "description": "Inscribe a readable Spellbook that permanently teaches Mend."
+    },
+    {
+      "id": "workbench_spellbook_phase_step",
+      "display_name": "Spellbook: Phase Step",
+      "station": "workbench",
+      "output_type_id": "spellbook_phase_step",
+      "output_count": 1,
+      "allowed_materials": ["wood"],
+      "default_material": "wood",
+      "rolls_quality": false,
+      "turns": 6,
+      "stamina_cost": 4,
+      "base_xp": 22.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "silver", "count": 1 }
+      ],
+      "description": "Inscribe a readable Spellbook that permanently teaches Phase Step."
+    },
+    {
       "id": "furnace_smelt_ingot",
       "display_name": "Smelt Metal Ingot",
       "station": "furnace",

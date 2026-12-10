@@ -191,6 +191,7 @@ func get_equipment_bonuses() -> Dictionary:
 	var total_pv: int = 0
 	var total_pen: int = 0
 	var total_power: int = 0
+	var total_spell_power: int = 0
 	var weapon: Dictionary = _equipment.get("weapon", {})
 
 	for slot: String in EQUIPMENT_SLOTS:
@@ -201,12 +202,14 @@ func get_equipment_bonuses() -> Dictionary:
 		total_pv += int(eq.get("pv", 0))
 		total_pen += int(eq.get("pen", 0))
 		total_power += int(eq.get("power", 0))
+		total_spell_power += int(eq.get("spell_power", 0))
 
 	return {
 		"dv": total_dv,
 		"pv": total_pv,
 		"pen": total_pen,
 		"power": total_power,
+		"spell_power": total_spell_power,
 		"weapon_base_type_id": String(weapon.get("base_type_id", "")),
 		"weapon_dice_count": int(weapon.get("dice_count", 1)),
 		"weapon_dice_sides": int(weapon.get("dice_sides", 4)),
@@ -358,7 +361,7 @@ func from_dict(data: Dictionary) -> void:
 static func normalize_item(raw: Dictionary) -> Dictionary:
 	var item: Dictionary = raw.duplicate(true)
 	for int_key: String in [
-		"hardness", "power", "dice_count", "dice_sides", "dice_bonus",
+		"hardness", "power", "spell_power", "dice_count", "dice_sides", "dice_bonus",
 		"dv", "pv", "pen", "reach", "durability", "max_durability", "value", "count",
 		"nutrition", "quality_tier", "yield_bonus", "nutrition_bonus",
 		"cooking_skill_used", "range",

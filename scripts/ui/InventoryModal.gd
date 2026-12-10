@@ -27,6 +27,7 @@ var _item_list: ItemList = null
 var _equip_button: Button = null
 var _eat_button: Button = null
 var _plant_button: Button = null
+var _read_button: Button = null
 var _drop_one_button: Button = null
 var _drop_all_button: Button = null
 var _inspector_label: Label = null
@@ -193,6 +194,17 @@ func _build_ui() -> void:
 	_plant_button.owner = self
 	_plant_button.unique_name_in_owner = true
 
+	_read_button = Button.new()
+	_read_button.name = "ReadButton"
+	_read_button.text = "Read [R]"
+	_read_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_read_button.add_theme_font_size_override("font_size", 11)
+	MinimalistTheme.style_button(_read_button, false)
+	_read_button.pressed.connect(func() -> void: read_selected())
+	btn_row.add_child(_read_button)
+	_read_button.owner = self
+	_read_button.unique_name_in_owner = true
+
 	_drop_one_button = Button.new()
 	_drop_one_button.name = "DropOneButton"
 	_drop_one_button.text = "Drop 1"
@@ -254,7 +266,7 @@ func _build_ui() -> void:
 	footer.add_child(_footer_weight_label)
 
 	var keys_lbl: Label = Label.new()
-	keys_lbl.text = "Enter: Equip/Plant | E: Eat | P: Plant | X: Drop"
+	keys_lbl.text = "Enter: Use | E: Eat | P: Plant | R: Read | X: Drop"
 	MinimalistTheme.style_label(keys_lbl, 10, "text_muted")
 	footer.add_child(keys_lbl)
 
@@ -395,6 +407,18 @@ func plant_selected() -> Dictionary:
 	return res
 
 
+func read_selected() -> Dictionary:
+	if _session == null or _selected_index < 0 or _selected_index >= _items_cache.size():
+		return {"ok": false, "reason": "no_selection"}
+	var item: Dictionary = _items_cache[_selected_index]
+	if String(item.get("category", "")) != "spellbook":
+		return {"ok": false, "reason": "not_a_spellbook"}
+	var res: Dictionary = _session.read_spellbook(String(item.get("uid", "")))
+	refresh_from_session(_session)
+	session_changed.emit(String(res.get("sfx", "chest" if bool(res.get("ok", false)) else "bump")))
+	return res
+
+
 func drop_selected(count: int = 1) -> Dictionary:
 	if _session == null or _selected_index < 0 or _selected_index >= _items_cache.size():
 		return {"ok": false, "reason": "no_selection"}
@@ -422,10 +446,14 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 			select_item_index(next_idx)
 		return true
 	if event.is_action_pressed("ui_accept"):
-		if _selected_index >= 0 and _selected_index < _items_cache.size() and String(_items_cache[_selected_index].get("base_type_id", "")) == "seed":
-			plant_selected()
-		else:
-			equip_selected()
+		if _selected_index >= 0 and _selected_index < _items_cache.size():
+			var sel_it: Dictionary = _items_cache[_selected_index]
+			if String(sel_it.get("base_type_id", "")) == "seed":
+				plant_selected()
+			elif String(sel_it.get("category", "")) == "spellbook":
+				read_selected()
+			else:
+				equip_selected()
 		return true
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var kc: Key = (event as InputEventKey).physical_keycode
@@ -434,6 +462,9 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 			return true
 		if kc == KEY_P:
 			plant_selected()
+			return true
+		if kc == KEY_R:
+			read_selected()
 			return true
 		if kc == KEY_X or kc == KEY_DELETE:
 			drop_selected(1)
@@ -450,10 +481,14 @@ func _on_item_selected(index: int) -> void:
 func _on_item_activated(index: int) -> void:
 	_selected_slot = ""
 	_selected_index = index
-	if _selected_index >= 0 and _selected_index < _items_cache.size() and String(_items_cache[_selected_index].get("base_type_id", "")) == "seed":
-		plant_selected()
-	else:
-		equip_selected()
+	if _selected_index >= 0 and _selected_index < _items_cache.size():
+		var act_it: Dictionary = _items_cache[_selected_index]
+		if String(act_it.get("base_type_id", "")) == "seed":
+			plant_selected()
+		elif String(act_it.get("category", "")) == "spellbook":
+			read_selected()
+		else:
+			equip_selected()
 
 
 func _on_inspect_slot(slot: String) -> void:
@@ -481,6 +516,8 @@ func _update_inspector_and_buttons() -> void:
 		_equip_button.disabled = true
 		_eat_button.disabled = true
 		_plant_button.disabled = true
+		if _read_button != null:
+			_read_button.disabled = true
 		_drop_one_button.disabled = true
 		_drop_all_button.disabled = true
 		return
@@ -491,9 +528,12 @@ func _update_inspector_and_buttons() -> void:
 		var can_equip: bool = not String(it.get("equip_slot", "")).is_empty()
 		var can_eat: bool = String(it.get("base_type_id", "")) in ["meal", "ingredient"]
 		var is_seed: bool = String(it.get("base_type_id", "")) == "seed"
+		var is_book: bool = String(it.get("category", "")) == "spellbook"
 		_equip_button.disabled = not can_equip
 		_eat_button.disabled = not can_eat
 		_plant_button.disabled = not is_seed
+		if _read_button != null:
+			_read_button.disabled = not is_book
 		_drop_one_button.disabled = false
 		_drop_all_button.disabled = int(it.get("count", 1)) <= 1
 	else:
@@ -501,5 +541,7 @@ func _update_inspector_and_buttons() -> void:
 		_equip_button.disabled = true
 		_eat_button.disabled = true
 		_plant_button.disabled = true
+		if _read_button != null:
+			_read_button.disabled = true
 		_drop_one_button.disabled = true
 		_drop_all_button.disabled = true

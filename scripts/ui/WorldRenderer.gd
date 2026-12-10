@@ -21,6 +21,7 @@ var _build_preview_valid: bool = false
 var _targeting_active: bool = false
 var _targeting_range_tiles: Array[Vector2i] = []
 var _targeting_los_tiles: Array[Vector2i] = []
+var _targeting_aoe_tiles: Array[Vector2i] = []
 var _targeting_target_pos: Vector2i = Vector2i(-1, -1)
 var _targeting_los_clear: bool = true
 var _anim_time: float = 0.0
@@ -115,16 +116,20 @@ func set_targeting_overlay(
 	range_tiles: Array[Vector2i] = [],
 	los_tiles: Array[Vector2i] = [],
 	target_pos: Vector2i = Vector2i(-1, -1),
-	los_clear: bool = true
+	los_clear: bool = true,
+	aoe_tiles: Array[Vector2i] = []
 ) -> void:
 	_targeting_active = active
 	_targeting_range_tiles.clear()
 	_targeting_los_tiles.clear()
+	_targeting_aoe_tiles.clear()
 	if active:
 		for rt: Vector2i in range_tiles:
 			_targeting_range_tiles.append(rt)
 		for lt: Vector2i in los_tiles:
 			_targeting_los_tiles.append(lt)
+		for at: Vector2i in aoe_tiles:
+			_targeting_aoe_tiles.append(at)
 		_targeting_target_pos = target_pos
 	else:
 		_targeting_target_pos = Vector2i(-1, -1)
@@ -137,6 +142,7 @@ func get_targeting_overlay_state() -> Dictionary:
 		"active": _targeting_active,
 		"range_tiles": _targeting_range_tiles.duplicate(),
 		"los_tiles": _targeting_los_tiles.duplicate(),
+		"aoe_tiles": _targeting_aoe_tiles.duplicate(),
 		"target_pos": _targeting_target_pos,
 		"los_clear": _targeting_los_clear,
 	}
@@ -400,6 +406,12 @@ func _draw() -> void:
 			var lrect: Rect2 = Rect2(Vector2(float(lpos.x * TILE_SIZE), float(lpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 			draw_rect(lrect.grow(-3.0), los_fill, true)
 			draw_rect(lrect.grow(-3.0), los_border, false, 1.2)
+		for apos: Vector2i in _targeting_aoe_tiles:
+			if not _session.is_in_bounds(apos):
+				continue
+			var arect: Rect2 = Rect2(Vector2(float(apos.x * TILE_SIZE), float(apos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+			draw_rect(arect.grow(-1.0), Color(1.0, 0.42, 0.14, 0.34), true)
+			draw_rect(arect.grow(-1.0), Color(1.0, 0.65, 0.22, 0.88), false, 1.5)
 		if _targeting_target_pos.x >= 0 and _session.is_in_bounds(_targeting_target_pos):
 			var trect: Rect2 = Rect2(Vector2(float(_targeting_target_pos.x * TILE_SIZE), float(_targeting_target_pos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 			var ret_col: Color = Color(1.0, 0.88, 0.28, 0.98) if _targeting_los_clear else Color(1.0, 0.32, 0.30, 0.98)

@@ -1,0 +1,59 @@
+{
+  "spells": [
+    {
+      "id": "arcane_bolt",
+      "display_name": "Arcane Bolt",
+      "mp_cost": 4,
+      "min_range": 1,
+      "range": 4,
+      "target_type": "enemy",
+      "aoe_radius": 0,
+      "base_power": 9,
+      "dice_count": 1,
+      "dice_sides": 8,
+      "dice_bonus": 2,
+      "pen": 4,
+      "base_xp": 14.0,
+      "description": "Hurls a focused bolt of pure arcane energy at a single foe within medium range."
+    },
+    {
+      "id": "ember_burst",
+      "display_name": "Ember Burst",
+      "mp_cost": 10,
+      "min_range": 1,
+      "range": 4,
+      "target_type": "aoe",
+      "aoe_radius": 1,
+      "base_power": 11,
+      "dice_count": 2,
+      "dice_sides": 6,
+      "dice_bonus": 2,
+      "pen": 3,
+      "base_xp": 18.0,
+      "description": "Ignites a blazing ring of fire on a target tile, scorching every foe caught in the blast."
+    },
+    {
+      "id": "mend",
+      "display_name": "Mend",
+      "mp_cost": 8,
+      "min_range": 0,
+      "range": 0,
+      "target_type": "self",
+      "aoe_radius": 0,
+      "base_heal": 24,
+      "base_xp": 14.0,
+      "description": "Weaves restorative magic around yourself to knit wounds and recover health."
+    },
+    {
+      "id": "phase_step",
+      "display_name": "Phase Step",
+      "mp_cost": 6,
+      "min_range": 2,
+      "range": 3,
+      "target_type": "teleport",
+      "aoe_radius": 0,
+      "base_xp": 14.0,
+      "description": "Bends space to blink instantly to a clear, unobstructed tile a short distance away."
+    }
+  ]
+}

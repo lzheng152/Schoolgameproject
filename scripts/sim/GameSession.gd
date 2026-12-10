@@ -139,6 +139,7 @@ var _race_id: String = DEFAULT_RACE_ID
 var _class_id: String = DEFAULT_CLASS_ID
 var _run_mode: String = DEFAULT_RUN_MODE
 var _active_feats: Array[String] = []
+var _known_spells: Array[String] = []
 var _carry_weight_race_bonus: float = 0.0
 var _max_mp_build_bonus: int = 0
 var _mp_regen_accum: float = 0.0
@@ -224,6 +225,7 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_class_id = DEFAULT_CLASS_ID
 	_run_mode = DEFAULT_RUN_MODE
 	_active_feats = _collect_feats_for_build(_race_id, _class_id)
+	_known_spells.clear()
 	_carry_weight_race_bonus = 0.0
 	_max_mp_build_bonus = 0
 	_mp_regen_accum = 0.0
@@ -824,6 +826,85 @@ func has_feat(feat_id: String) -> bool:
 	return _active_feats.has(feat_id)
 
 
+func get_known_spells() -> Array[String]:
+	return _known_spells.duplicate()
+
+
+func knows_spell(spell_id: String) -> bool:
+	return _known_spells.has(spell_id)
+
+
+func learn_spell(spell_id: String, silent: bool = false) -> Dictionary:
+	var sdef: Dictionary = _registry.get_spell(spell_id)
+	if sdef.is_empty():
+		return {"ok": false, "reason": "unknown_spell", "spell_id": spell_id}
+	if _known_spells.has(spell_id):
+		if not silent:
+			_log("You already know the %s spell." % String(sdef.get("display_name", spell_id)), "info")
+		return {"ok": false, "reason": "already_known", "spell_id": spell_id}
+	_known_spells.append(spell_id)
+	if not silent:
+		_log("You learn the %s spell!" % String(sdef.get("display_name", spell_id)), "level_up")
+	return {"ok": true, "spell_id": spell_id, "display_name": String(sdef.get("display_name", spell_id))}
+
+
+func read_spellbook(uid_or_index: Variant) -> Dictionary:
+	var item: Dictionary = {}
+	if uid_or_index is int:
+		var idx: int = int(uid_or_index)
+		var items: Array[Dictionary] = _inventory.get_items()
+		if idx >= 0 and idx < items.size():
+			item = items[idx]
+	else:
+		var uid_str: String = String(uid_or_index)
+		if not uid_str.is_empty():
+			item = _inventory.get_item_by_uid(uid_str)
+	if item.is_empty():
+		return {"ok": false, "reason": "not_found", "turns_spent": 0, "sfx": "bump"}
+
+	var spell_id: String = String(item.get("spell_id", ""))
+	if String(item.get("category", "")) != "spellbook" or spell_id.is_empty():
+		return {"ok": false, "reason": "not_a_spellbook", "turns_spent": 0, "sfx": "bump"}
+
+	var sdef: Dictionary = _registry.get_spell(spell_id)
+	if sdef.is_empty():
+		return {"ok": false, "reason": "unknown_spell", "turns_spent": 0, "sfx": "bump"}
+
+	var spell_name: String = String(sdef.get("display_name", spell_id.capitalize()))
+	var book_name: String = String(item.get("display_name", "Spellbook"))
+	if knows_spell(spell_id):
+		_log("You already know %s, so you keep the %s unread." % [spell_name, book_name], "info")
+		return {
+			"ok": false,
+			"reason": "already_known",
+			"spell_id": spell_id,
+			"display_name": spell_name,
+			"turns_spent": 0,
+			"sfx": "bump",
+		}
+
+	var rem: Dictionary = _inventory.remove_item(String(item.get("uid", "")), 1)
+	if not bool(rem.get("ok", false)):
+		return {"ok": false, "reason": "consume_failed", "turns_spent": 0, "sfx": "bump"}
+	_sync_carry_weight()
+
+	learn_spell(spell_id, true)
+	_log("You study the %s and permanently learn %s!" % [book_name, spell_name], "level_up")
+	_emit_popup(_player_pos, "LEARNED: %s" % spell_name, Color(0.65, 0.88, 1.0, 1.0), "loot")
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "read_spellbook",
+		"spell_id": spell_id,
+		"display_name": spell_name,
+		"consumed": true,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "chest",
+	}
+
+
 func get_ranged_reach_bonus() -> int:
 	return EAGLE_EYE_RANGE_BONUS if has_feat("eagle_eye") else 0
 
@@ -1004,6 +1085,13 @@ func _apply_character_build(build_config: Dictionary) -> int:
 			_inventory.add_item(item)
 			if bool(g.get("equip", false)) and bool(can_equip_item(item).get("ok", false)):
 				_inventory.equip_item(String(item.get("uid", "")))
+
+	var start_spells_var: Variant = class_def.get("starting_spells", [])
+	if start_spells_var is Array:
+		for svar: Variant in (start_spells_var as Array):
+			var sid: String = String(svar).strip_edges()
+			if not sid.is_empty():
+				learn_spell(sid, true)
 
 	return max_hp
 
@@ -2708,10 +2796,18 @@ func open_treasure_chest(target_pos: Vector2i) -> Dictionary:
 	tile["tile_id"] = "treasure_chest_open"
 	tile["chest_looted"] = true
 
+	var spellbook_pool: Array[String] = [
+		"spellbook_arcane_bolt",
+		"spellbook_ember_burst",
+		"spellbook_mend",
+		"spellbook_phase_step",
+	]
+	var rolled_book_id: String = spellbook_pool[_rng.randi_range(0, spellbook_pool.size() - 1)]
 	var rewards: Array[Dictionary] = [
 		create_item("sword", "silver", "fine", 1),
 		create_item("ore", "mithril", "normal", 2),
 		create_item("ingot", "iron", "normal", 2),
+		create_item(rolled_book_id, "", "normal", 1),
 	]
 	var reward_names: PackedStringArray = PackedStringArray()
 	for it: Dictionary in rewards:
@@ -3135,10 +3231,12 @@ func get_equipped_ranged_info() -> Dictionary:
 			"consumes_self": false,
 		}
 	var base_type: String = String(weapon.get("base_type_id", ""))
-	var is_ranged: bool = bool(weapon.get("ranged", false)) or base_type in ["bow", "throwing_knife"]
+	var is_staff: bool = (base_type == "staff")
+	var is_ranged: bool = bool(weapon.get("ranged", false)) or base_type in ["bow", "throwing_knife", "staff"]
 	if not is_ranged:
 		return {
 			"is_ranged": false,
+			"is_staff": false,
 			"weapon_type_id": base_type,
 			"weapon_name": String(weapon.get("display_name", "Weapon")),
 			"range": 0,
@@ -3148,24 +3246,32 @@ func get_equipped_ranged_info() -> Dictionary:
 			"consumes_self": false,
 		}
 
-	var base_range: int = get_effective_weapon_range(int(weapon.get("range", 5 if base_type == "bow" else 3)))
+	var raw_range: int = int(weapon.get("range", 4 if is_staff else (5 if base_type == "bow" else 3)))
+	var base_range: int = raw_range if is_staff else get_effective_weapon_range(raw_range)
 
 	var ammo_type: String = String(weapon.get("ammo_type", "arrows" if base_type == "bow" else ""))
 	var consumes_self: bool = bool(weapon.get("consumes_self", base_type == "throwing_knife"))
 	var ammo_count: int = 0
-	if consumes_self:
+	var has_ammo: bool = false
+	if is_staff:
+		has_ammo = true
+		ammo_count = -1
+	elif consumes_self:
 		ammo_count = int(weapon.get("count", 0))
+		has_ammo = ammo_count >= 1
 	elif not ammo_type.is_empty():
 		ammo_count = _inventory.get_item_count(ammo_type)
+		has_ammo = ammo_count >= 1
 
 	return {
 		"is_ranged": true,
+		"is_staff": is_staff,
 		"weapon_type_id": base_type,
 		"weapon_name": String(weapon.get("display_name", "Ranged Weapon")),
 		"range": base_range,
 		"ammo_type": ammo_type,
 		"ammo_count": ammo_count,
-		"has_ammo": ammo_count >= 1,
+		"has_ammo": has_ammo,
 		"consumes_self": consumes_self,
 	}
 
@@ -3281,32 +3387,45 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 	consume_stamina(sta_cost)
 
 	var eq: Dictionary = _inventory.get_equipment_bonuses()
-	var ammo_remaining: int = 0
-	if bool(info.get("consumes_self", false)):
-		var cons: Dictionary = _inventory.consume_equipped_stack("weapon", 1)
-		ammo_remaining = int(cons.get("remaining", 0))
-	else:
-		var ammo_type: String = String(info.get("ammo_type", "arrows"))
-		_inventory.remove_matching_items(ammo_type, "", 1)
-		ammo_remaining = _inventory.get_item_count(ammo_type)
-	_sync_carry_weight()
+	var is_staff: bool = bool(info.get("is_staff", weapon_type == "staff"))
+	var ammo_remaining: int = -1
+	if not is_staff:
+		if bool(info.get("consumes_self", false)):
+			var cons: Dictionary = _inventory.consume_equipped_stack("weapon", 1)
+			ammo_remaining = int(cons.get("remaining", 0))
+		else:
+			var ammo_type: String = String(info.get("ammo_type", "arrows"))
+			_inventory.remove_matching_items(ammo_type, "", 1)
+			ammo_remaining = _inventory.get_item_count(ammo_type)
+		_sync_carry_weight()
 
 	var dex_lv: int = _progression.get_attribute_level("dexterity")
 	var per_lv: int = _progression.get_attribute_level("perception")
+	var mag_lv: int = _progression.get_attribute_level("magic")
 	var arch_lv: int = _progression.get_skill_level("archery")
+	var cast_lv: int = _progression.get_skill_level("casting")
 	var dist_tiles: int = maxi(1, int(round(Vector2(epos - _player_pos).length())))
-	var ranged_hit_mod: int = compute_ranged_to_hit_modifier(dist_tiles)
 
 	var style_hit_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
 	var style_dmg_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
 
+	var to_hit_val: int = 0
+	var dmg_bonus_val: int = 0
+	if is_staff:
+		to_hit_val = maxi(1, 13 + mag_lv * 2 + cast_lv * 2 + style_hit_bonus + compute_magic_to_hit_modifier())
+		dmg_bonus_val = mag_lv + int(floor(float(cast_lv) * 0.5)) + int(eq.get("spell_power", 0)) + style_dmg_bonus
+	else:
+		var ranged_hit_mod: int = compute_ranged_to_hit_modifier(dist_tiles)
+		to_hit_val = maxi(1, 12 + per_lv * 2 + arch_lv * 2 + style_hit_bonus + ranged_hit_mod)
+		dmg_bonus_val = dex_lv + int(floor(float(arch_lv) * 0.5)) + style_dmg_bonus
+
 	var attacker: Dictionary = {
 		"name": "Player",
-		"to_hit": maxi(1, 12 + per_lv * 2 + arch_lv * 2 + style_hit_bonus + ranged_hit_mod),
+		"to_hit": to_hit_val,
 		"dice_count": int(eq.get("weapon_dice_count", 1)),
 		"dice_sides": int(eq.get("weapon_dice_sides", 5)),
 		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
-		"damage_bonus": dex_lv + int(floor(float(arch_lv) * 0.5)) + style_dmg_bonus,
+		"damage_bonus": dmg_bonus_val,
 		"pen": int(eq.get("pen", 0)),
 		"perception": per_lv,
 		"elevation": get_elevation_at(_player_pos),
@@ -3325,12 +3444,16 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 	var defeated: bool = false
 	var loot_items: Array[Dictionary] = []
 	var def_name: String = String(enemy.get("display_name", "Enemy"))
-	var verb: String = "loose an arrow at" if weapon_type == "bow" else ("hurl a %s at" % weapon_name)
+	var verb: String = "channel an Arcane Bolt at" if is_staff else ("loose an arrow at" if weapon_type == "bow" else ("hurl a %s at" % weapon_name))
+	var train_skill: String = "casting" if is_staff else "archery"
 
 	if not bool(res["hit"]):
-		_log("The %s evades your shot." % def_name, "combat")
+		if is_staff:
+			_log("The %s evades your Arcane Bolt." % def_name, "combat")
+		else:
+			_log("The %s evades your shot." % def_name, "combat")
 		_emit_popup(epos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
-		gain_skill_xp("archery", 5.0, "Archery Miss")
+		gain_skill_xp(train_skill, 5.0, "Casting Miss" if is_staff else "Archery Miss")
 	else:
 		var dmg: int = int(res["final_damage"])
 		var is_crit: bool = bool(res["is_crit"])
@@ -3338,12 +3461,13 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 		if int(enemy.get("status_asleep", 0)) > 0:
 			enemy["status_asleep"] = 0
 		if is_crit:
-			_log("Critical shot! You %s the %s for %d damage." % [verb, def_name, dmg], "crit")
+			var crit_prefix: String = "Critical surge!" if is_staff else "Critical shot!"
+			_log("%s You %s the %s for %d damage." % [crit_prefix, verb, def_name, dmg], "crit")
 			_emit_popup(epos, "CRIT! -%d" % dmg, Color(1.0, 0.85, 0.28, 1.0), "crit")
 			sfx = "crit"
 		else:
 			_log("You %s the %s for %d damage." % [verb, def_name, dmg], "combat")
-			_emit_popup(epos, "-%d" % dmg, Color(1.0, 0.42, 0.36, 1.0), "hit")
+			_emit_popup(epos, "-%d" % dmg, Color(0.62, 0.78, 1.0, 1.0) if is_staff else Color(1.0, 0.42, 0.36, 1.0), "hit")
 			sfx = "hit"
 
 		var xp_gain: float = 14.0
@@ -3364,9 +3488,9 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 			if not loot_names.is_empty():
 				_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
 			_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
-		gain_skill_xp("archery", xp_gain, "Archery")
+		gain_skill_xp(train_skill, xp_gain, "Casting" if is_staff else "Archery")
 
-	if ammo_remaining == 0:
+	if not is_staff and ammo_remaining == 0:
 		if weapon_type == "bow":
 			_log("That was your last arrow.", "warning")
 		else:
@@ -3386,6 +3510,394 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 		"day_changed": bool(adv["day_changed"]),
 		"collapsed": bool(adv["collapsed"]),
 		"sfx": "day_transition" if bool(adv["day_changed"]) else sfx,
+	}
+
+
+func get_spell_mp_cost(spell_id: String) -> int:
+	var sdef: Dictionary = _registry.get_spell(spell_id)
+	if sdef.is_empty():
+		return 0
+	return get_effective_spell_mp_cost(int(sdef.get("mp_cost", 0)))
+
+
+func get_spell_power() -> int:
+	var eq: Dictionary = _inventory.get_equipment_bonuses()
+	var mag_lv: int = _progression.get_attribute_level("magic")
+	var cast_lv: int = _progression.get_skill_level("casting")
+	return int(eq.get("spell_power", 0)) + mag_lv + int(floor(float(cast_lv) * 0.5))
+
+
+func get_spell_aoe_tiles(spell_id: String, center_pos: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var sdef: Dictionary = _registry.get_spell(spell_id)
+	if sdef.is_empty():
+		return result
+	var radius: int = int(sdef.get("aoe_radius", 0))
+	if radius <= 0 or not is_in_bounds(center_pos):
+		return result
+	for dy: int in range(-radius, radius + 1):
+		for dx: int in range(-radius, radius + 1):
+			var pos: Vector2i = center_pos + Vector2i(dx, dy)
+			if is_in_bounds(pos):
+				result.append(pos)
+	return result
+
+
+func _is_valid_teleport_tile(pos: Vector2i, min_range: int, max_range: int) -> bool:
+	if not is_in_bounds(pos) or pos == _player_pos:
+		return false
+	var dx: int = pos.x - _player_pos.x
+	var dy: int = pos.y - _player_pos.y
+	var d_sq: int = dx * dx + dy * dy
+	if d_sq < min_range * min_range or d_sq > max_range * max_range:
+		return false
+	if not has_line_of_sight(_player_pos, pos):
+		return false
+	if not _is_tile_walkable_for_actor(pos, ""):
+		return false
+	if not is_in_dungeon():
+		var st: Dictionary = get_structure_at(pos)
+		if not st.is_empty() and not bool(st.get("walkable", true)):
+			return false
+	return true
+
+
+func get_spell_target_tiles(spell_id: String) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var sdef: Dictionary = _registry.get_spell(spell_id)
+	if sdef.is_empty():
+		return result
+	var target_type: String = String(sdef.get("target_type", "enemy"))
+	if target_type == "self":
+		result.append(_player_pos)
+		return result
+	var max_r: int = int(sdef.get("range", 4))
+	var min_r: int = int(sdef.get("min_range", 1))
+	for dy: int in range(-max_r, max_r + 1):
+		for dx: int in range(-max_r, max_r + 1):
+			if dx == 0 and dy == 0:
+				continue
+			var pos: Vector2i = _player_pos + Vector2i(dx, dy)
+			if not is_in_bounds(pos):
+				continue
+			if target_type == "teleport":
+				if _is_valid_teleport_tile(pos, min_r, max_r):
+					result.append(pos)
+			else:
+				if _is_within_range(_player_pos, pos, max_r) and has_line_of_sight(_player_pos, pos):
+					result.append(pos)
+	return result
+
+
+func cast_spell(spell_id: String, target_pos: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	var sdef: Dictionary = _registry.get_spell(spell_id)
+	if sdef.is_empty():
+		return {"ok": false, "reason": "unknown_spell", "turns_spent": 0, "sfx": "bump"}
+	var spell_name: String = String(sdef.get("display_name", spell_id.capitalize()))
+	if not knows_spell(spell_id):
+		_log("You have not learned %s yet." % spell_name, "warning")
+		return {"ok": false, "reason": "spell_not_known", "turns_spent": 0, "sfx": "bump"}
+
+	var mp_cost: int = get_spell_mp_cost(spell_id)
+	var cur_mp: int = int(_vitals.get("mp", 0))
+	if cur_mp < mp_cost:
+		_log("Not enough Mana to cast %s." % spell_name, "warning")
+		return {"ok": false, "reason": "insufficient_mp", "mp_cost": mp_cost, "turns_spent": 0, "sfx": "bump"}
+
+	match spell_id:
+		"mend":
+			return _cast_mend(sdef, mp_cost)
+		"arcane_bolt":
+			return _cast_arcane_bolt(sdef, mp_cost, target_pos)
+		"ember_burst":
+			return _cast_ember_burst(sdef, mp_cost, target_pos)
+		"phase_step":
+			return _cast_phase_step(sdef, mp_cost, target_pos)
+		_:
+			return {"ok": false, "reason": "unsupported_spell", "turns_spent": 0, "sfx": "bump"}
+
+
+func _cast_mend(sdef: Dictionary, mp_cost: int) -> Dictionary:
+	var base_heal: int = int(sdef.get("base_heal", 24))
+	var sp: int = get_spell_power()
+	var heal_amount: int = maxi(8, base_heal + sp * 2)
+	var cur_hp: int = int(_vitals.get("hp", 100))
+	var max_hp: int = int(_vitals.get("max_hp", 100))
+	var new_hp: int = mini(max_hp, cur_hp + heal_amount)
+	var actual_healed: int = new_hp - cur_hp
+
+	consume_mp(mp_cost)
+	_vitals["hp"] = new_hp
+	if actual_healed > 0:
+		_log("You weave Mend and restore %d health." % actual_healed, "level_up")
+		_emit_popup(_player_pos, "+%d HP" % actual_healed, Color(0.42, 0.96, 0.62, 1.0), "heal")
+	else:
+		_log("You weave Mend, bathing yourself in gentle restorative light.", "info")
+		_emit_popup(_player_pos, "MEND", Color(0.42, 0.96, 0.62, 1.0), "heal")
+	gain_skill_xp("casting", float(sdef.get("base_xp", 14.0)), "Casting")
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "cast_spell",
+		"spell_id": "mend",
+		"mp_cost": mp_cost,
+		"healed": actual_healed,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "gather",
+	}
+
+
+func _cast_arcane_bolt(sdef: Dictionary, mp_cost: int, target_pos: Vector2i) -> Dictionary:
+	var max_r: int = int(sdef.get("range", 4))
+	if not is_in_bounds(target_pos) or target_pos == _player_pos:
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+	if not _is_within_range(_player_pos, target_pos, max_r):
+		_log("That target is out of range for Arcane Bolt.", "warning")
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	if not has_line_of_sight(_player_pos, target_pos):
+		_log("Your line of sight for Arcane Bolt is blocked.", "warning")
+		return {"ok": false, "reason": "los_blocked", "turns_spent": 0, "sfx": "bump"}
+
+	var ent: Dictionary = get_entity_at(target_pos)
+	if ent.is_empty() or String(ent.get("kind", "")) != "enemy":
+		_log("There is no foe standing on that tile.", "info")
+		return {"ok": false, "reason": "no_enemy_at_tile", "turns_spent": 0, "sfx": "bump"}
+
+	var enemy_uid: String = String(ent.get("uid", ""))
+	var enemy_idx: int = _find_enemy_index(enemy_uid)
+	if enemy_idx < 0:
+		return {"ok": false, "reason": "enemy_not_found", "turns_spent": 0, "sfx": "bump"}
+
+	consume_mp(mp_cost)
+	var enemy: Dictionary = _entities[enemy_idx]
+	var def_name: String = String(enemy.get("display_name", "Enemy"))
+	var mag_lv: int = _progression.get_attribute_level("magic")
+	var per_lv: int = _progression.get_attribute_level("perception")
+	var cast_lv: int = _progression.get_skill_level("casting")
+	var sp: int = get_spell_power()
+
+	var attacker: Dictionary = {
+		"name": "Player",
+		"to_hit": maxi(1, 14 + mag_lv * 2 + cast_lv * 2 + compute_magic_to_hit_modifier()),
+		"dice_count": int(sdef.get("dice_count", 1)),
+		"dice_sides": int(sdef.get("dice_sides", 8)),
+		"dice_bonus": int(sdef.get("dice_bonus", 2)),
+		"damage_bonus": sp,
+		"pen": int(sdef.get("pen", 4)),
+		"perception": per_lv,
+		"elevation": get_elevation_at(_player_pos),
+	}
+	var defender: Dictionary = {
+		"name": def_name,
+		"dv": int(enemy.get("dv", 5)),
+		"pv": int(enemy.get("pv", 0)),
+		"elevation": get_elevation_at(target_pos),
+		"dazed": int(enemy.get("status_dazed", 0)) > 0,
+		"asleep": int(enemy.get("status_asleep", 0)) > 0,
+	}
+
+	var res: Dictionary = CombatSystemScript.resolve_attack(attacker, defender, _rng, _combat_hooks)
+	var sfx: String = "dodge"
+	var defeated: bool = false
+	var loot_items: Array[Dictionary] = []
+	var xp_gain: float = float(sdef.get("base_xp", 14.0))
+
+	if not bool(res["hit"]):
+		_log("The %s sidesteps your Arcane Bolt." % def_name, "combat")
+		_emit_popup(target_pos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
+		gain_skill_xp("casting", 6.0, "Casting Miss")
+	else:
+		var dmg: int = int(res["final_damage"])
+		var is_crit: bool = bool(res["is_crit"])
+		enemy["hp"] = maxi(0, int(enemy["hp"]) - dmg)
+		if int(enemy.get("status_asleep", 0)) > 0:
+			enemy["status_asleep"] = 0
+		if is_crit:
+			_log("Arcane surge! Your Arcane Bolt blasts the %s for %d damage." % [def_name, dmg], "crit")
+			_emit_popup(target_pos, "CRIT! -%d" % dmg, Color(0.65, 0.85, 1.0, 1.0), "crit")
+			sfx = "crit"
+		else:
+			_log("Your Arcane Bolt strikes the %s for %d damage." % [def_name, dmg], "combat")
+			_emit_popup(target_pos, "-%d" % dmg, Color(0.55, 0.82, 1.0, 1.0), "hit")
+			sfx = "hit"
+
+		if int(enemy["hp"]) <= 0:
+			defeated = true
+			sfx = "enemy_die"
+			xp_gain += float(enemy.get("xp_reward", 20.0))
+			_entities.remove_at(enemy_idx)
+			if _auto_combat_target_uid == enemy_uid:
+				_auto_combat_target_uid = ""
+			loot_items = _roll_enemy_loot(enemy)
+			var loot_names: PackedStringArray = PackedStringArray()
+			for lit: Dictionary in loot_items:
+				add_item_to_inventory(lit)
+				loot_names.append(String(lit["display_name"]))
+			var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
+			_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
+			if not loot_names.is_empty():
+				_emit_popup(target_pos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
+			_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+		gain_skill_xp("casting", xp_gain, "Casting")
+
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "cast_spell",
+		"spell_id": "arcane_bolt",
+		"mp_cost": mp_cost,
+		"enemy_uid": enemy_uid,
+		"hit": bool(res["hit"]),
+		"combat_result": res,
+		"enemy_defeated": defeated,
+		"loot": loot_items,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else sfx,
+	}
+
+
+func _cast_ember_burst(sdef: Dictionary, mp_cost: int, center_pos: Vector2i) -> Dictionary:
+	var max_r: int = int(sdef.get("range", 4))
+	if not is_in_bounds(center_pos) or center_pos == _player_pos:
+		return {"ok": false, "reason": "invalid_target", "turns_spent": 0, "sfx": "bump"}
+	if not _is_within_range(_player_pos, center_pos, max_r):
+		_log("That tile is out of range for Ember Burst.", "warning")
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	if not has_line_of_sight(_player_pos, center_pos):
+		_log("Your line of sight for Ember Burst is blocked.", "warning")
+		return {"ok": false, "reason": "los_blocked", "turns_spent": 0, "sfx": "bump"}
+
+	consume_mp(mp_cost)
+	var aoe_tiles: Array[Vector2i] = get_spell_aoe_tiles("ember_burst", center_pos)
+	var mag_lv: int = _progression.get_attribute_level("magic")
+	var per_lv: int = _progression.get_attribute_level("perception")
+	var cast_lv: int = _progression.get_skill_level("casting")
+	var sp: int = get_spell_power()
+
+	var target_uids: Array[String] = []
+	for e: Dictionary in _entities:
+		if String(e.get("kind", "")) != "enemy":
+			continue
+		var epos: Vector2i = e.get("pos", Vector2i(-1, -1))
+		if aoe_tiles.has(epos):
+			target_uids.append(String(e.get("uid", "")))
+
+	var targets_hit: Array[Dictionary] = []
+	var any_killed: bool = false
+	var xp_gain: float = float(sdef.get("base_xp", 18.0))
+	var sfx: String = "hit"
+
+	for euid: String in target_uids:
+		var idx: int = _find_enemy_index(euid)
+		if idx < 0:
+			continue
+		var enemy: Dictionary = _entities[idx]
+		var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
+		var def_name: String = String(enemy.get("display_name", "Enemy"))
+		var attacker: Dictionary = {
+			"name": "Player",
+			"to_hit": maxi(1, 16 + mag_lv * 2 + cast_lv * 2 + compute_magic_to_hit_modifier()),
+			"dice_count": int(sdef.get("dice_count", 2)),
+			"dice_sides": int(sdef.get("dice_sides", 6)),
+			"dice_bonus": int(sdef.get("dice_bonus", 2)),
+			"damage_bonus": sp,
+			"pen": int(sdef.get("pen", 3)),
+			"perception": per_lv,
+			"elevation": get_elevation_at(_player_pos),
+		}
+		var defender: Dictionary = {
+			"name": def_name,
+			"dv": maxi(0, int(enemy.get("dv", 5)) - 3),
+			"pv": int(enemy.get("pv", 0)),
+			"elevation": get_elevation_at(epos),
+			"dazed": int(enemy.get("status_dazed", 0)) > 0,
+			"asleep": int(enemy.get("status_asleep", 0)) > 0,
+		}
+		var res: Dictionary = CombatSystemScript.resolve_attack(attacker, defender, _rng, _combat_hooks)
+		if bool(res["hit"]):
+			var dmg: int = int(res["final_damage"])
+			enemy["hp"] = maxi(0, int(enemy["hp"]) - dmg)
+			if int(enemy.get("status_asleep", 0)) > 0:
+				enemy["status_asleep"] = 0
+			_emit_popup(epos, "-%d" % dmg, Color(1.0, 0.52, 0.22, 1.0), "hit")
+			var killed: bool = int(enemy["hp"]) <= 0
+			targets_hit.append({"enemy_uid": euid, "name": def_name, "damage": dmg, "defeated": killed})
+			if killed:
+				any_killed = true
+				sfx = "enemy_die"
+				xp_gain += float(enemy.get("xp_reward", 20.0))
+				_entities.remove_at(idx)
+				if _auto_combat_target_uid == euid:
+					_auto_combat_target_uid = ""
+				var loot_items: Array[Dictionary] = _roll_enemy_loot(enemy)
+				var loot_names: PackedStringArray = PackedStringArray()
+				for lit: Dictionary in loot_items:
+					add_item_to_inventory(lit)
+					loot_names.append(String(lit["display_name"]))
+				var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
+				_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
+				_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+		else:
+			_emit_popup(epos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
+
+	if targets_hit.is_empty():
+		_log("Ember Burst erupts in a roaring ring of flame, but catches no foes.", "combat")
+		_emit_popup(center_pos, "EMBER BURST", Color(1.0, 0.56, 0.20, 1.0), "hit")
+	else:
+		var hit_parts: PackedStringArray = PackedStringArray()
+		for h: Dictionary in targets_hit:
+			hit_parts.append("%s for %d damage" % [String(h["name"]), int(h["damage"])])
+		_log("Ember Burst erupts in flame, scorching %s." % ", ".join(hit_parts), "combat")
+
+	gain_skill_xp("casting", xp_gain, "Casting")
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "cast_spell",
+		"spell_id": "ember_burst",
+		"mp_cost": mp_cost,
+		"center_pos": center_pos,
+		"aoe_tiles": aoe_tiles,
+		"targets_hit": targets_hit,
+		"any_killed": any_killed,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else sfx,
+	}
+
+
+func _cast_phase_step(sdef: Dictionary, mp_cost: int, target_pos: Vector2i) -> Dictionary:
+	var min_r: int = int(sdef.get("min_range", 2))
+	var max_r: int = int(sdef.get("range", 3))
+	if not _is_valid_teleport_tile(target_pos, min_r, max_r):
+		_log("You cannot blink to that tile — choose a clear, unobstructed space nearby.", "warning")
+		return {"ok": false, "reason": "invalid_teleport_target", "turns_spent": 0, "sfx": "bump"}
+
+	consume_mp(mp_cost)
+	var old_pos: Vector2i = _player_pos
+	_player_pos = target_pos
+	_party.sync_bonded_positions(_player_pos)
+	_mark_explored_around(_player_pos, 4)
+	_log("You blink through space in a flash of arcane light.", "info")
+	_emit_popup(_player_pos, "PHASE STEP", Color(0.68, 0.72, 1.0, 1.0), "withstand")
+	gain_skill_xp("casting", float(sdef.get("base_xp", 14.0)), "Casting")
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "cast_spell",
+		"spell_id": "phase_step",
+		"mp_cost": mp_cost,
+		"from_pos": old_pos,
+		"to_pos": _player_pos,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "withstand",
 	}
 
 
@@ -3754,6 +4266,7 @@ func to_save_dict() -> Dictionary:
 			"class_id": _class_id,
 			"run_mode": _run_mode,
 			"active_feats": _active_feats.duplicate(),
+			"known_spells": _known_spells.duplicate(),
 			"max_mp_build_bonus": _max_mp_build_bonus,
 			"carry_weight_race_bonus": _carry_weight_race_bonus,
 			"mp_regen_accum": _mp_regen_accum,
@@ -3844,6 +4357,14 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 				_active_feats.append(fid)
 	else:
 		_active_feats = _collect_feats_for_build(_race_id, _class_id)
+
+	_known_spells.clear()
+	var raw_spells: Variant = player_data.get("known_spells", null)
+	if raw_spells is Array:
+		for svar: Variant in (raw_spells as Array):
+			var sid: String = String(svar).strip_edges()
+			if not sid.is_empty() and not _registry.get_spell(sid).is_empty() and not _known_spells.has(sid):
+				_known_spells.append(sid)
 
 	_max_mp_build_bonus = int(player_data.get("max_mp_build_bonus", 0))
 	_carry_weight_race_bonus = float(player_data.get("carry_weight_race_bonus", 0.0))

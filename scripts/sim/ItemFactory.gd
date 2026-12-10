@@ -52,6 +52,9 @@ func create_item(
 
 	var base_power: int = int(type_def.get("base_power", 1))
 	var power: int = maxi(1, int(round(float(base_power) * power_mult * skill_bonus_mult)))
+	var base_spell_power: int = int(type_def.get("base_spell_power", 0))
+	var spell_power: int = maxi(1, int(round(float(base_spell_power) * power_mult * skill_bonus_mult))) if base_spell_power > 0 else 0
+	var spell_id: String = String(type_def.get("spell_id", ""))
 
 	var dice_count: int = int(type_def.get("base_dice_count", 0))
 	var dice_sides: int = int(type_def.get("base_dice_sides", 0))
@@ -117,6 +120,8 @@ func create_item(
 		"tool_kind": String(type_def.get("tool_kind", "")),
 		"hardness": int(mat_def.get("hardness", 0)),
 		"power": power,
+		"spell_power": spell_power,
+		"spell_id": spell_id,
 		"dice_count": dice_count,
 		"dice_sides": dice_sides,
 		"dice_bonus": dice_bonus,
@@ -228,11 +233,16 @@ static func format_tooltip(item: Dictionary) -> String:
 		var wep_range: int = int(item.get("range", 0))
 		if wep_range > 0:
 			combat_parts.append("Range: %d" % wep_range)
+		var sp_pow: int = int(item.get("spell_power", 0))
+		if sp_pow > 0:
+			combat_parts.append("Spell Power: +%d" % sp_pow)
 		lines.append("Stats: " + "  |  ".join(combat_parts))
 		if slot == "weapon":
 			var traits: PackedStringArray = PackedStringArray()
 			if String(item.get("scaling_attribute", "")) == "dexterity":
 				traits.append("Agile (Dexterity)")
+			elif String(item.get("scaling_attribute", "")) == "magic":
+				traits.append("Arcane Focus (Magic)")
 			if float(item.get("crit_bonus", 0.0)) > 0.0:
 				traits.append("Keen Criticals")
 			if not traits.is_empty():
@@ -272,6 +282,11 @@ static func format_tooltip(item: Dictionary) -> String:
 				String(item.get("attribute_id", "")).capitalize(),
 				float(item.get("potential_restore", 0.0)),
 			])
+
+	if String(item.get("category", "")) == "spellbook" or not String(item.get("spell_id", "")).is_empty():
+		var taught_id: String = String(item.get("spell_id", ""))
+		if not taught_id.is_empty():
+			lines.append("Teaches Spell: %s (Read from Backpack or Hotbar)" % taught_id.replace("_", " ").capitalize())
 
 	if String(item.get("base_type_id", "")) == "seed":
 		var y_bonus: int = int(item.get("yield_bonus", 0))
