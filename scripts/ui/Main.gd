@@ -10,8 +10,10 @@ const WidgetLayoutStore := preload("res://scripts/ui/WidgetLayoutStore.gd")
 const WidgetManagerWindow := preload("res://scripts/ui/WidgetManagerWindow.gd")
 const MinimapWidget := preload("res://scripts/ui/MinimapWidget.gd")
 const PartyWindowScript := preload("res://scripts/ui/PartyWindow.gd")
+const RunOverOverlayScript := preload("res://scripts/ui/RunOverOverlay.gd")
 
 const TITLE_SCENE_PATH: String = "res://scenes/TitleScreen.tscn"
+const CHARACTER_CREATION_SCENE_PATH: String = "res://scenes/CharacterCreation.tscn"
 const HOTBAR_SLOT_COUNT: int = 6
 
 const DAY_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
@@ -80,6 +82,7 @@ var _save_file_path: String = GameSessionScript.DEFAULT_SAVE_PATH
 var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_timer: Timer = null
+var _run_over_overlay: Control = null
 
 @onready var _world_renderer: Node2D = %WorldRenderer
 @onready var _camera: Camera2D = %PlayerCamera
@@ -108,10 +111,14 @@ func _ready() -> void:
 			app_state.set("active_session", _session)
 
 	_world_renderer.call("bind_session", _session)
+	_session.set_save_file_path(_save_file_path)
+	if not _session.is_connected("run_over", _on_session_run_over):
+		_session.connect("run_over", _on_session_run_over)
 	_build_hud_widgets()
 	_setup_party_modal()
 	_setup_widget_manager()
 	_setup_banners_and_timers()
+	_setup_run_over_overlay()
 	_connect_modal_signals()
 	_sync_all_views()
 
@@ -496,6 +503,59 @@ func get_party_modal() -> Control:
 	return _party_modal
 
 
+func get_run_over_overlay() -> Control:
+	return _run_over_overlay
+
+
+func is_run_over_visible() -> bool:
+	return _run_over_overlay != null and _run_over_overlay.visible
+
+
+func get_new_run_target_scene() -> String:
+	return CHARACTER_CREATION_SCENE_PATH
+
+
+func get_title_screen_target_scene() -> String:
+	return TITLE_SCENE_PATH
+
+
+func _setup_run_over_overlay() -> void:
+	var hud_layer: Node = get_node_or_null("HUD")
+	if hud_layer == null:
+		return
+	_run_over_overlay = RunOverOverlayScript.new()
+	_run_over_overlay.name = "RunOverOverlay"
+	_run_over_overlay.visible = false
+	hud_layer.add_child(_run_over_overlay)
+	_run_over_overlay.connect("new_run_requested", open_new_run_from_run_over)
+	_run_over_overlay.connect("title_screen_requested", return_to_title_screen)
+
+
+func _on_session_run_over(summary: Dictionary) -> void:
+	_show_run_over_screen(summary)
+
+
+func _show_run_over_screen(summary: Dictionary) -> void:
+	cancel_build_placement()
+	_close_all_modals()
+	if _auto_combat_timer != null:
+		_auto_combat_timer.stop()
+	if _run_over_overlay != null:
+		_run_over_overlay.call("show_summary", summary)
+		_run_over_overlay.move_to_front()
+	_update_hud()
+
+
+func open_new_run_from_run_over() -> void:
+	_play_sfx("ui_click")
+	if _auto_combat_timer != null:
+		_auto_combat_timer.stop()
+	var app_state: Node = get_node_or_null("/root/AppState")
+	if app_state != null:
+		app_state.set("active_session", null)
+	get_tree().change_scene_to_file(CHARACTER_CREATION_SCENE_PATH)
+
+
 func get_hud_widget(widget_id: String) -> PanelContainer:
 	if _hud_widgets.has(widget_id):
 		return _hud_widgets[widget_id] as PanelContainer
@@ -779,6 +839,8 @@ func _close_floating_window(win: Control) -> void:
 
 func set_save_file_path(path: String) -> void:
 	_save_file_path = path if not path.is_empty() else GameSessionScript.DEFAULT_SAVE_PATH
+	if _session != null:
+		_session.set_save_file_path(_save_file_path)
 
 
 func get_save_file_path() -> String:
@@ -816,12 +878,18 @@ func return_to_title_screen() -> void:
 	_play_sfx("ui_click")
 	if _auto_combat_timer != null:
 		_auto_combat_timer.stop()
+	if _session != null and bool(_session.is_run_over()):
+		var app_state: Node = get_node_or_null("/root/AppState")
+		if app_state != null:
+			app_state.set("active_session", null)
 	get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 
 func execute_quick_save() -> Dictionary:
 	if _session == null:
 		return {"ok": false, "reason": "no_session"}
+	if bool(_session.is_run_over()):
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var res: Dictionary = _session.save_to_file(_save_file_path)
 	_play_sfx(String(res.get("sfx", "save")))
 	var ok: bool = bool(res.get("ok", false))
@@ -1077,6 +1145,11 @@ func execute_toggle_mount() -> Dictionary:
 func _unhandled_input(event: InputEvent) -> void:
 	if _session == null:
 		return
+	if bool(_session.is_run_over()):
+		if _run_over_overlay != null and _run_over_overlay.visible:
+			_run_over_overlay.call("handle_modal_key_event", event)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("quick_save") or (event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and ((event as InputEventKey).keycode == KEY_F5 or (event as InputEventKey).physical_keycode == KEY_F5)):
 		execute_quick_save()
 		get_viewport().set_input_as_handled()
@@ -1314,6 +1387,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # GAMEPLAY ACTIONS
 # ============================================================================
 func execute_move(dir: Vector2i) -> Dictionary:
+	if _session == null or bool(_session.is_run_over()):
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var result: Dictionary = _session.move_player(dir)
 	_play_sfx(String(result.get("sfx", "")))
 	if String(result.get("action", "")) == "open_chest":
@@ -1330,6 +1405,8 @@ func execute_attack_enemy(enemy_uid: String) -> Dictionary:
 
 
 func execute_interact() -> Dictionary:
+	if _session == null or bool(_session.is_run_over()):
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var result: Dictionary = _session.interact()
 	_play_sfx(String(result.get("sfx", "")))
 	if String(result.get("action", "")) == "open_chest":
@@ -1339,6 +1416,8 @@ func execute_interact() -> Dictionary:
 
 
 func execute_wait() -> Dictionary:
+	if _session == null or bool(_session.is_run_over()):
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var result: Dictionary = _session.wait_turn()
 	_play_sfx(String(result.get("sfx", "")))
 	_sync_all_views()
@@ -1346,6 +1425,8 @@ func execute_wait() -> Dictionary:
 
 
 func execute_sleep() -> Dictionary:
+	if _session == null or bool(_session.is_run_over()):
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var result: Dictionary = _session.sleep_at_camp()
 	_play_sfx(String(result.get("sfx", "")))
 	_sync_all_views()
@@ -1367,6 +1448,8 @@ func hover_tile(tile_pos: Vector2i) -> String:
 
 
 func execute_toggle_auto_combat(target_uid: String = "") -> Dictionary:
+	if _session == null or bool(_session.is_run_over()):
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var state: Dictionary = _session.toggle_auto_combat(target_uid)
 	_play_sfx("ui_click")
 	if _auto_combat_timer != null:
@@ -1386,6 +1469,10 @@ func execute_cycle_auto_style() -> String:
 
 
 func execute_auto_combat_step() -> Dictionary:
+	if _session == null or bool(_session.is_run_over()):
+		if _auto_combat_timer != null:
+			_auto_combat_timer.stop()
+		return {"ok": false, "reason": "run_over", "run_over": true}
 	var result: Dictionary = _session.step_auto_combat()
 	_play_sfx(String(result.get("sfx", "")))
 	if _auto_combat_timer != null and not bool(_session.get_auto_combat_state().get("enabled", false)):
@@ -1595,6 +1682,8 @@ func _sync_all_views() -> void:
 		_chest_modal.call("refresh_from_session", _session)
 	if _party_modal != null and _party_modal.visible:
 		_party_modal.call("refresh_from_session", _session)
+	if _session != null and bool(_session.is_run_over()) and _run_over_overlay != null and not _run_over_overlay.visible:
+		_show_run_over_screen(_session.get_run_over_summary())
 
 
 func _update_night_tint() -> void:

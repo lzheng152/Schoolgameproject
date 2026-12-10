@@ -20,6 +20,10 @@ static func delete_save_file(path: String = DEFAULT_SAVE_PATH) -> bool:
 	return DirAccess.remove_absolute(abs_path) == OK
 
 
+static func delete_save(path: String = DEFAULT_SAVE_PATH) -> bool:
+	return delete_save_file(path)
+
+
 static func peek_save_metadata(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
 	var read_res: Dictionary = read_json_file(path)
 	if not bool(read_res.get("ok", false)):
