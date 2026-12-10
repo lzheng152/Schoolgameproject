@@ -147,7 +147,7 @@ func equip_item(uid: String) -> Dictionary:
 	_items.remove_at(found_idx)
 	var prev: Dictionary = _equipment.get(slot, {})
 	if not prev.is_empty():
-		_items.append(prev)
+		add_item(prev)
 	_equipment[slot] = item
 
 	return {
@@ -165,7 +165,7 @@ func unequip_slot(slot: String) -> Dictionary:
 	if prev.is_empty():
 		return {"ok": false, "reason": "slot_empty"}
 	_equipment[slot] = {}
-	_items.append(prev)
+	add_item(prev)
 	return {
 		"ok": true,
 		"slot": slot,
@@ -222,8 +222,31 @@ func get_total_weight() -> float:
 	for slot: String in EQUIPMENT_SLOTS:
 		var eq: Dictionary = _equipment.get(slot, {})
 		if not eq.is_empty():
-			total += float(eq.get("weight", 0.0))
+			total += float(eq.get("weight", 0.0)) * float(maxi(1, int(eq.get("count", 1))))
 	return snappedf(total, 0.01)
+
+
+func consume_equipped_stack(slot: String, amount: int = 1) -> Dictionary:
+	if slot not in EQUIPMENT_SLOTS or amount <= 0:
+		return {"ok": false, "reason": "invalid_request"}
+	var eq: Dictionary = _equipment.get(slot, {})
+	if eq.is_empty():
+		return {"ok": false, "reason": "slot_empty"}
+	var cur_cnt: int = int(eq.get("count", 1))
+	if cur_cnt < amount:
+		return {"ok": false, "reason": "insufficient_items", "remaining": cur_cnt}
+	var remaining: int = cur_cnt - amount
+	var consumed_name: String = String(eq.get("display_name", "Item"))
+	if remaining <= 0:
+		_equipment[slot] = {}
+	else:
+		eq["count"] = remaining
+	return {
+		"ok": true,
+		"display_name": consumed_name,
+		"remaining": remaining,
+		"depleted": remaining <= 0,
+	}
 
 
 func find_best_tool(tool_kind: String) -> Dictionary:
@@ -334,15 +357,16 @@ static func normalize_item(raw: Dictionary) -> Dictionary:
 		"hardness", "power", "dice_count", "dice_sides", "dice_bonus",
 		"dv", "pv", "pen", "durability", "max_durability", "value", "count",
 		"nutrition", "quality_tier", "yield_bonus", "nutrition_bonus",
-		"cooking_skill_used",
+		"cooking_skill_used", "range",
 	]:
 		if item.has(int_key):
 			item[int_key] = int(item[int_key])
 	for float_key: String in ["weight", "attribute_xp", "potential_restore"]:
 		if item.has(float_key):
 			item[float_key] = float(item[float_key])
-	if item.has("stackable"):
-		item["stackable"] = bool(item["stackable"])
+	for bool_key: String in ["stackable", "ranged", "consumes_self"]:
+		if item.has(bool_key):
+			item[bool_key] = bool(item[bool_key])
 	if item.has("attribute_xp_map") and item["attribute_xp_map"] is Dictionary:
 		var clean_map: Dictionary = {}
 		for k: Variant in (item["attribute_xp_map"] as Dictionary).keys():

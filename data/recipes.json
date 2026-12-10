@@ -148,6 +148,56 @@
       "description": "Protective talisman boosting DV and Protection Value (PV)."
     },
     {
+      "id": "workbench_bow",
+      "display_name": "Crafted Bow",
+      "station": "workbench",
+      "output_type_id": "bow",
+      "output_count": 1,
+      "allowed_materials": ["wood", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "wood",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 20.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "material_inputs": {
+        "wood": [
+          { "base_type_id": "ingot", "material_id": "wood", "count": 3 }
+        ]
+      },
+      "description": "Balanced ranged bow strung at the workbench for firing arrows at distance."
+    },
+    {
+      "id": "workbench_arrows",
+      "display_name": "Fletched Arrows",
+      "station": "workbench",
+      "output_type_id": "arrows",
+      "output_count": 10,
+      "allowed_materials": ["wood", "stone", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "wood",
+      "rolls_quality": false,
+      "turns": 4,
+      "stamina_cost": 2,
+      "base_xp": 14.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "material_inputs": {
+        "wood": [
+          { "base_type_id": "log", "material_id": "wood", "count": 1 }
+        ],
+        "stone": [
+          { "base_type_id": "log", "material_id": "wood", "count": 1 },
+          { "base_type_id": "ore", "material_id": "stone", "count": 1 }
+        ]
+      },
+      "description": "Bundle of ten fletched arrows crafted at the workbench for bow combat."
+    },
+    {
       "id": "furnace_smelt_ingot",
       "display_name": "Smelt Metal Ingot",
       "station": "furnace",
@@ -283,6 +333,28 @@
         { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
       ],
       "description": "Reinforced headgear balancing Evasion (DV) and Protection Value (PV)."
+    },
+    {
+      "id": "anvil_throwing_knife",
+      "display_name": "Forged Throwing Knives",
+      "station": "anvil",
+      "output_type_id": "throwing_knife",
+      "output_count": 6,
+      "allowed_materials": ["stone", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 18.0,
+      "inputs": [
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 1 }
+      ],
+      "material_inputs": {
+        "stone": [
+          { "base_type_id": "ore", "material_id": "stone", "count": 2 }
+        ]
+      },
+      "description": "Bundle of six balanced throwing blades forged for quick short-range skirmishing."
     }
   ]
 }

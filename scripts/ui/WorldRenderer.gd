@@ -18,6 +18,11 @@ var _build_preview_active: bool = false
 var _build_preview_structure_id: String = ""
 var _build_preview_pos: Vector2i = Vector2i.ZERO
 var _build_preview_valid: bool = false
+var _targeting_active: bool = false
+var _targeting_range_tiles: Array[Vector2i] = []
+var _targeting_los_tiles: Array[Vector2i] = []
+var _targeting_target_pos: Vector2i = Vector2i(-1, -1)
+var _targeting_los_clear: bool = true
 var _anim_time: float = 0.0
 var _last_in_dungeon: bool = false
 var _entity_visuals: Dictionary = {}
@@ -103,6 +108,38 @@ func set_build_preview(active: bool, structure_id: String = "", target_pos: Vect
 	_build_preview_pos = target_pos
 	_build_preview_valid = is_valid
 	queue_redraw()
+
+
+func set_targeting_overlay(
+	active: bool,
+	range_tiles: Array[Vector2i] = [],
+	los_tiles: Array[Vector2i] = [],
+	target_pos: Vector2i = Vector2i(-1, -1),
+	los_clear: bool = true
+) -> void:
+	_targeting_active = active
+	_targeting_range_tiles.clear()
+	_targeting_los_tiles.clear()
+	if active:
+		for rt: Vector2i in range_tiles:
+			_targeting_range_tiles.append(rt)
+		for lt: Vector2i in los_tiles:
+			_targeting_los_tiles.append(lt)
+		_targeting_target_pos = target_pos
+	else:
+		_targeting_target_pos = Vector2i(-1, -1)
+	_targeting_los_clear = los_clear
+	queue_redraw()
+
+
+func get_targeting_overlay_state() -> Dictionary:
+	return {
+		"active": _targeting_active,
+		"range_tiles": _targeting_range_tiles.duplicate(),
+		"los_tiles": _targeting_los_tiles.duplicate(),
+		"target_pos": _targeting_target_pos,
+		"los_clear": _targeting_los_clear,
+	}
 
 
 func _preload_textures() -> void:
@@ -316,6 +353,27 @@ func _draw() -> void:
 	if _hovered_tile.x >= 0 and _session.is_in_bounds(_hovered_tile):
 		var hrect: Rect2 = Rect2(Vector2(float(_hovered_tile.x * TILE_SIZE), float(_hovered_tile.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 		draw_rect(hrect.grow(-0.5), Color(0.95, 0.95, 0.65, 0.65), false, 1.2)
+
+	# Draw ranged / grid targeting overlay (range tiles + LOS path + target reticle)
+	if _targeting_active:
+		for rpos: Vector2i in _targeting_range_tiles:
+			if not _session.is_in_bounds(rpos):
+				continue
+			var rrect: Rect2 = Rect2(Vector2(float(rpos.x * TILE_SIZE), float(rpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+			draw_rect(rrect, Color(0.24, 0.78, 0.92, 0.16), true)
+			draw_rect(rrect.grow(-1.0), Color(0.36, 0.88, 1.0, 0.35), false, 1.0)
+		var los_fill: Color = Color(0.32, 0.96, 0.56, 0.28) if _targeting_los_clear else Color(0.96, 0.28, 0.28, 0.32)
+		var los_border: Color = Color(0.45, 1.0, 0.68, 0.75) if _targeting_los_clear else Color(1.0, 0.38, 0.36, 0.82)
+		for lpos: Vector2i in _targeting_los_tiles:
+			if not _session.is_in_bounds(lpos):
+				continue
+			var lrect: Rect2 = Rect2(Vector2(float(lpos.x * TILE_SIZE), float(lpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+			draw_rect(lrect.grow(-3.0), los_fill, true)
+			draw_rect(lrect.grow(-3.0), los_border, false, 1.2)
+		if _targeting_target_pos.x >= 0 and _session.is_in_bounds(_targeting_target_pos):
+			var trect: Rect2 = Rect2(Vector2(float(_targeting_target_pos.x * TILE_SIZE), float(_targeting_target_pos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+			var ret_col: Color = Color(1.0, 0.88, 0.28, 0.98) if _targeting_los_clear else Color(1.0, 0.32, 0.30, 0.98)
+			draw_rect(trect.grow(-1.0), ret_col, false, 2.0)
 
 	# Draw build placement preview overlay
 	if _build_preview_active and not _build_preview_structure_id.is_empty():

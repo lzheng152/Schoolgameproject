@@ -127,6 +127,10 @@ func create_item(
 		"value": value,
 		"stackable": stackable,
 		"count": safe_count,
+		"ranged": bool(type_def.get("ranged", false)),
+		"range": int(type_def.get("range", 0)),
+		"ammo_type": String(type_def.get("ammo_type", "")),
+		"consumes_self": bool(type_def.get("consumes_self", false)),
 		"description": String(overrides.get("description", type_def.get("description", ""))),
 	}
 
@@ -212,7 +216,15 @@ static func format_tooltip(item: Dictionary) -> String:
 		combat_parts.append("DV: %+d" % int(item.get("dv", 0)))
 		combat_parts.append("PV: %+d" % int(item.get("pv", 0)))
 		combat_parts.append("Pen: %d" % int(item.get("pen", 0)))
+		var wep_range: int = int(item.get("range", 0))
+		if wep_range > 0:
+			combat_parts.append("Range: %d" % wep_range)
 		lines.append("Stats: " + "  |  ".join(combat_parts))
+		var ammo_t: String = String(item.get("ammo_type", ""))
+		if not ammo_t.is_empty():
+			lines.append("Ammo: %s" % ammo_t.capitalize())
+		elif bool(item.get("consumes_self", false)):
+			lines.append("Thrown: Consumes 1 from stack per throw.")
 
 	var max_dur: int = int(item.get("max_durability", 0))
 	if max_dur > 0:
