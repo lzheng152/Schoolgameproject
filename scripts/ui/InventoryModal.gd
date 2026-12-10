@@ -366,6 +366,8 @@ func equip_selected() -> Dictionary:
 		_selected_slot = ""
 		refresh_from_session(_session)
 		session_changed.emit(String(res.get("sfx", "equip")))
+	elif String(res.get("reason", "")) == "too_heavy_for_fairy":
+		session_changed.emit(String(res.get("sfx", "bump")))
 	return res
 
 

@@ -58,6 +58,27 @@ const MILK_STAMINA_COST: int = 1
 
 const ATTACK_STAMINA_COST: int = 2
 const WITHSTAND_STAMINA_COST: int = 15
+const HUMAN_ADAPTABLE_XP_MULT: float = 1.20
+const ELVEN_GRACE_MP_REGEN_BONUS: float = 0.5
+const ELVEN_GRACE_WAIT_MP_BONUS: int = 1
+const ELVEN_GRACE_ACCURACY_BONUS: int = 4
+const STOUT_FRAME_ENCUMBERED_EXTRA_STA: int = 1
+const STOUT_FRAME_OVERBURDENED_RATIO: float = 1.75
+const STOUT_FRAME_PV_BONUS: int = 1
+const BEASTKIN_HUNGER_DRAIN_MULT: float = 1.4
+const FEROCITY_MELEE_CRIT_BONUS: float = 0.10
+const FEROCITY_LOW_HP_DAMAGE_BONUS: int = 4
+const FEY_NIMBLENESS_DV_BONUS: int = 8
+const FAIRY_EQUIP_WEIGHT_CAP: float = 2.5
+const BULWARK_PV_BONUS: int = 3
+const BULWARK_WITHSTAND_STAMINA_COST: int = 8
+const AMBUSH_CRIT_BONUS: float = 0.12
+const AMBUSH_FIRST_HIT_DAMAGE_BONUS: int = 6
+const EAGLE_EYE_RANGE_BONUS: int = 1
+const EAGLE_EYE_DISTANCE_PENALTY_MULT: float = 0.5
+const ARCANE_FLOW_MAX_MP_BONUS: int = 10
+const ARCANE_FLOW_SPELL_COST_MULT: float = 0.75
+const RANGED_DISTANCE_PENALTY_PER_TILE: int = 2
 const AUTO_COMBAT_STYLES: Array[String] = ["balanced", "aggressive", "defensive"]
 const RUN_MODES: Array[String] = ["standard", "permadeath"]
 const DEFAULT_CHARACTER_NAME: String = "Wanderer"
@@ -119,6 +140,7 @@ var _active_feats: Array[String] = []
 var _carry_weight_race_bonus: float = 0.0
 var _max_mp_build_bonus: int = 0
 var _mp_regen_accum: float = 0.0
+var _build_applied: bool = false
 
 
 func _init() -> void:
@@ -203,6 +225,7 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_carry_weight_race_bonus = 0.0
 	_max_mp_build_bonus = 0
 	_mp_regen_accum = 0.0
+	_build_applied = false
 
 	var base_max_hp: int = 100
 	if not build_config.is_empty():
@@ -210,7 +233,8 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 		base_str = _progression.get_attribute_level("strength")
 
 	var base_mag: int = _progression.get_attribute_level("magic")
-	var base_max_mp: int = maxi(10, 20 + base_mag * 10 + _max_mp_build_bonus)
+	var arcane_mp_bonus: int = ARCANE_FLOW_MAX_MP_BONUS if has_feat("arcane_flow") else 0
+	var base_max_mp: int = maxi(10, 20 + base_mag * 10 + _max_mp_build_bonus + arcane_mp_bonus)
 	_vitals = {
 		"hp": base_max_hp,
 		"max_hp": base_max_hp,
@@ -330,13 +354,16 @@ func get_encumbrance_state() -> Dictionary:
 	var tier: String = "normal"
 	var extra_sta: int = 0
 	var blocked: bool = false
-	if wt > max_wt * 1.5:
+	var stout: bool = has_feat("stout_frame")
+	var overburdened_ratio: float = STOUT_FRAME_OVERBURDENED_RATIO if stout else 1.5
+	var enc_sta_penalty: int = STOUT_FRAME_ENCUMBERED_EXTRA_STA if stout else ENCUMBERED_EXTRA_STAMINA_COST
+	if wt > max_wt * overburdened_ratio:
 		tier = "overburdened"
-		extra_sta = ENCUMBERED_EXTRA_STAMINA_COST
+		extra_sta = enc_sta_penalty
 		blocked = true
 	elif wt >= max_wt:
 		tier = "encumbered"
-		extra_sta = ENCUMBERED_EXTRA_STAMINA_COST
+		extra_sta = enc_sta_penalty
 		blocked = false
 	return {
 		"tier": tier,
@@ -382,7 +409,8 @@ func restore_mp(amount: int) -> void:
 
 func _sync_mp_capacity() -> void:
 	var magic_lv: int = _progression.get_attribute_level("magic")
-	var new_max_mp: int = maxi(10, 20 + magic_lv * 10 + _max_mp_build_bonus)
+	var arcane_mp_bonus: int = ARCANE_FLOW_MAX_MP_BONUS if has_feat("arcane_flow") else 0
+	var new_max_mp: int = maxi(10, 20 + magic_lv * 10 + _max_mp_build_bonus + arcane_mp_bonus)
 	var prev_max_mp: int = int(_vitals.get("max_mp", 0))
 	var cur_mp: int = int(_vitals.get("mp", new_max_mp))
 	if prev_max_mp > 0 and new_max_mp > prev_max_mp:
@@ -405,16 +433,64 @@ func restore_hunger(amount: float) -> void:
 	_vitals["hunger"] = int(ceil(_hunger_exact))
 
 
+func _apply_mana_body_overflow(amount: int, source: String) -> Dictionary:
+	if not has_feat("mana_body") or amount <= 0:
+		return {"absorbed_lethal": false, "remaining_damage": amount, "mp_absorbed": 0}
+	_sync_mp_capacity()
+	var cur_hp: int = int(_vitals["hp"])
+	var cur_mp: int = int(_vitals.get("mp", 0))
+	if cur_hp - amount > 0 or cur_mp <= 0:
+		return {"absorbed_lethal": false, "remaining_damage": amount, "mp_absorbed": 0}
+	var hp_buffer: int = maxi(0, cur_hp - 1)
+	var overflow_needed: int = amount - hp_buffer
+	if cur_mp >= overflow_needed:
+		consume_mp(overflow_needed)
+		_vitals["hp"] = 1
+		_log("Your Mana Body channels the %s's lethal blow into your Mana reserve!" % source, "level_up")
+		_emit_popup(_player_pos, "MANA BODY!", Color(0.45, 0.72, 1.0, 1.0), "mana_body")
+		return {
+			"absorbed_lethal": true,
+			"damage": hp_buffer,
+			"mp_absorbed": overflow_needed,
+			"remaining_damage": 0,
+		}
+	var mp_spent: int = cur_mp
+	consume_mp(mp_spent)
+	_log("Your Mana reserve shatters trying to absorb the %s's blow!" % source, "warning")
+	return {
+		"absorbed_lethal": false,
+		"mp_absorbed": mp_spent,
+		"remaining_damage": maxi(1, amount - mp_spent),
+	}
+
+
 func apply_damage(amount: int, source: String = "hazard") -> Dictionary:
 	if amount <= 0:
-		return {"ok": true, "damage": 0, "collapsed": false, "hp": int(_vitals["hp"])}
-	_vitals["hp"] = maxi(0, int(_vitals["hp"]) - amount)
-	_log("You take %d damage from %s." % [amount, source], "warning")
+		return {"ok": true, "damage": 0, "collapsed": false, "mana_body_triggered": false, "hp": int(_vitals["hp"])}
+	var mb: Dictionary = _apply_mana_body_overflow(amount, source)
+	if bool(mb.get("absorbed_lethal", false)):
+		return {
+			"ok": true,
+			"damage": int(mb.get("damage", 0)),
+			"mp_absorbed": int(mb.get("mp_absorbed", 0)),
+			"mana_body_triggered": true,
+			"collapsed": false,
+			"hp": int(_vitals["hp"]),
+			"mp": int(_vitals.get("mp", 0)),
+		}
+	var eff_amount: int = int(mb.get("remaining_damage", amount))
+	_vitals["hp"] = maxi(0, int(_vitals["hp"]) - eff_amount)
+	_log("You take %d damage from %s." % [eff_amount, source], "warning")
 	if int(_vitals["hp"]) <= 0:
-		return _trigger_collapse(source)
+		var col: Dictionary = _trigger_collapse(source)
+		col["mana_body_triggered"] = false
+		col["mp_absorbed"] = int(mb.get("mp_absorbed", 0))
+		return col
 	return {
 		"ok": true,
-		"damage": amount,
+		"damage": eff_amount,
+		"mp_absorbed": int(mb.get("mp_absorbed", 0)),
+		"mana_body_triggered": false,
 		"collapsed": false,
 		"hp": int(_vitals["hp"]),
 	}
@@ -553,7 +629,10 @@ func gain_attribute_xp(attr_id: String, base_xp: float, source: String = "") -> 
 
 
 func gain_skill_xp(skill_id: String, base_xp: float, source: String = "") -> Dictionary:
-	var res: Dictionary = _progression.gain_skill_xp(skill_id, base_xp)
+	var effective_base_xp: float = base_xp
+	if _build_applied and has_feat("adaptable") and effective_base_xp > 0.0:
+		effective_base_xp *= HUMAN_ADAPTABLE_XP_MULT
+	var res: Dictionary = _progression.gain_skill_xp(skill_id, effective_base_xp)
 	if not bool(res.get("ok", false)):
 		return res
 	_sync_carry_capacity()
@@ -659,7 +738,8 @@ static func preview_character_build(build_config: Dictionary) -> Dictionary:
 	var max_hp: int = maxi(30, 100 + int(race_def.get("max_hp_modifier", 0)) + int(class_def.get("max_hp_modifier", 0)))
 	var base_str: int = prog.get_attribute_level("strength")
 	var base_mag: int = prog.get_attribute_level("magic")
-	var max_mp: int = maxi(10, 20 + base_mag * 10 + mp_bonus)
+	var arcane_mp_bonus: int = ARCANE_FLOW_MAX_MP_BONUS if seen_feats.has("arcane_flow") else 0
+	var max_mp: int = maxi(10, 20 + base_mag * 10 + mp_bonus + arcane_mp_bonus)
 	var max_carry: float = maxf(5.0, float(15 + base_str * 2) + carry_bonus)
 
 	var starting_gear: Array[Dictionary] = []
@@ -742,6 +822,109 @@ func has_feat(feat_id: String) -> bool:
 	return _active_feats.has(feat_id)
 
 
+func get_ranged_reach_bonus() -> int:
+	return EAGLE_EYE_RANGE_BONUS if has_feat("eagle_eye") else 0
+
+
+func get_effective_weapon_range(base_range: int) -> int:
+	if base_range <= 1:
+		return maxi(1, base_range)
+	return base_range + get_ranged_reach_bonus()
+
+
+func compute_ranged_distance_penalty(distance: int) -> int:
+	if distance <= 1:
+		return 0
+	var base_penalty: int = (distance - 1) * RANGED_DISTANCE_PENALTY_PER_TILE
+	if has_feat("eagle_eye"):
+		return int(floor(float(base_penalty) * EAGLE_EYE_DISTANCE_PENALTY_MULT))
+	return base_penalty
+
+
+func compute_ranged_to_hit_modifier(distance: int = 1) -> int:
+	var bonus: int = ELVEN_GRACE_ACCURACY_BONUS if has_feat("elven_grace") else 0
+	return bonus - compute_ranged_distance_penalty(distance)
+
+
+func compute_magic_to_hit_modifier() -> int:
+	return ELVEN_GRACE_ACCURACY_BONUS if has_feat("elven_grace") else 0
+
+
+func get_effective_spell_mp_cost(base_mp_cost: int) -> int:
+	if base_mp_cost <= 0:
+		return 0
+	if has_feat("arcane_flow"):
+		var reduced: int = int(floor(float(base_mp_cost) * ARCANE_FLOW_SPELL_COST_MULT))
+		if base_mp_cost >= 2 and reduced >= base_mp_cost:
+			reduced = base_mp_cost - 1
+		return maxi(1, reduced)
+	return base_mp_cost
+
+
+func get_withstand_stamina_cost() -> int:
+	return BULWARK_WITHSTAND_STAMINA_COST if has_feat("bulwark") else WITHSTAND_STAMINA_COST
+
+
+func get_player_defense_stats() -> Dictionary:
+	var eq: Dictionary = _inventory.get_equipment_bonuses()
+	var dex_lv: int = _progression.get_attribute_level("dexterity")
+	var eva_lv: int = _progression.get_skill_level("evasion")
+	var feat_dv: int = FEY_NIMBLENESS_DV_BONUS if has_feat("fey_nimbleness") else 0
+	var feat_pv: int = 0
+	if has_feat("stout_frame"):
+		feat_pv += STOUT_FRAME_PV_BONUS
+	if has_feat("bulwark"):
+		feat_pv += BULWARK_PV_BONUS
+	return {
+		"dv": 6 + dex_lv * 2 + eva_lv * 2 + int(eq.get("dv", 0)) + feat_dv,
+		"pv": int(eq.get("pv", 0)) + feat_pv,
+		"feat_dv": feat_dv,
+		"feat_pv": feat_pv,
+	}
+
+
+func can_equip_item(item: Dictionary) -> Dictionary:
+	if item.is_empty():
+		return {"ok": false, "reason": "not_found", "message": ""}
+	var slot: String = String(item.get("equip_slot", ""))
+	if slot.is_empty() or slot not in InventoryManagerScript.EQUIPMENT_SLOTS:
+		return {"ok": false, "reason": "not_equippable", "message": ""}
+	if has_feat("fey_nimbleness") and slot in ["weapon", "armor"]:
+		var wt: float = float(item.get("weight", 0.0))
+		if wt > FAIRY_EQUIP_WEIGHT_CAP + 0.0001:
+			return {
+				"ok": false,
+				"reason": "too_heavy_for_fairy",
+				"message": "Too heavy for your delicate Fairy frame to equip.",
+			}
+	return {"ok": true, "reason": "", "message": ""}
+
+
+func get_melee_feat_modifiers(target_undamaged: bool = false) -> Dictionary:
+	var crit_bonus: float = 0.0
+	var dmg_bonus: int = 0
+	var ferocity_active: bool = false
+	var ambush_active: bool = false
+	if has_feat("ferocity"):
+		crit_bonus += FEROCITY_MELEE_CRIT_BONUS
+		var cur_hp: int = int(_vitals.get("hp", 1))
+		var max_hp: int = maxi(1, int(_vitals.get("max_hp", 100)))
+		if cur_hp * 2 < max_hp:
+			dmg_bonus += FEROCITY_LOW_HP_DAMAGE_BONUS
+			ferocity_active = true
+	if has_feat("ambush"):
+		crit_bonus += AMBUSH_CRIT_BONUS
+		if target_undamaged:
+			dmg_bonus += AMBUSH_FIRST_HIT_DAMAGE_BONUS
+			ambush_active = true
+	return {
+		"crit_bonus": crit_bonus,
+		"damage_bonus": dmg_bonus,
+		"ferocity_active": ferocity_active,
+		"ambush_active": ambush_active,
+	}
+
+
 func _collect_feats_for_build(race_id: String, class_id: String) -> Array[String]:
 	var feats: Array[String] = []
 	for def: Dictionary in [_registry.get_race(race_id), _registry.get_class_def(class_id)]:
@@ -756,6 +939,7 @@ func _collect_feats_for_build(race_id: String, class_id: String) -> Array[String
 
 
 func _apply_character_build(build_config: Dictionary) -> int:
+	_build_applied = true
 	var raw_name: String = String(build_config.get("character_name", DEFAULT_CHARACTER_NAME)).strip_edges()
 	_character_name = raw_name if not raw_name.is_empty() else DEFAULT_CHARACTER_NAME
 
@@ -816,7 +1000,7 @@ func _apply_character_build(build_config: Dictionary) -> int:
 			if item.is_empty():
 				continue
 			_inventory.add_item(item)
-			if bool(g.get("equip", false)):
+			if bool(g.get("equip", false)) and bool(can_equip_item(item).get("ok", false)):
 				_inventory.equip_item(String(item.get("uid", "")))
 
 	return max_hp
@@ -999,7 +1183,12 @@ func harvest_crop_at(target_pos: Vector2i) -> Dictionary:
 
 
 func format_item_tooltip(item: Dictionary) -> String:
-	return ItemFactoryScript.format_tooltip(item)
+	var tip: String = ItemFactoryScript.format_tooltip(item)
+	if not item.is_empty():
+		var eq_check: Dictionary = can_equip_item(item)
+		if not bool(eq_check.get("ok", true)) and String(eq_check.get("reason", "")) == "too_heavy_for_fairy":
+			tip += "\n\n%s" % String(eq_check.get("message", "Too heavy for your delicate Fairy frame to equip."))
+	return tip
 
 
 func add_item_to_inventory(item: Dictionary) -> Dictionary:
@@ -1039,6 +1228,18 @@ func has_item(base_type_id: String, material_id: String = "", count: int = 1, va
 
 
 func equip_item(uid: String) -> Dictionary:
+	var cand: Dictionary = _inventory.get_item_by_uid(uid)
+	if not cand.is_empty():
+		var eq_check: Dictionary = can_equip_item(cand)
+		if not bool(eq_check.get("ok", false)) and String(eq_check.get("reason", "")) == "too_heavy_for_fairy":
+			var item_name: String = String(cand.get("display_name", "item"))
+			_log("The %s is too heavy for your delicate Fairy frame to equip." % item_name, "blocked")
+			return {
+				"ok": false,
+				"reason": "too_heavy_for_fairy",
+				"message": String(eq_check.get("message", "")),
+				"sfx": "bump",
+			}
 	var res: Dictionary = _inventory.equip_item(uid)
 	if not bool(res.get("ok", false)):
 		return res
@@ -1977,7 +2178,8 @@ func wait_turn() -> Dictionary:
 
 	if not collapsed and int(_vitals["hunger"]) > 0:
 		restore_stamina(WAIT_STAMINA_RECOVERY)
-		restore_mp(WAIT_MP_RECOVERY)
+		var wait_mp: int = WAIT_MP_RECOVERY + (ELVEN_GRACE_WAIT_MP_BONUS if has_feat("elven_grace") else 0)
+		restore_mp(wait_mp)
 		if int(_vitals["hp"]) < int(_vitals["max_hp"]):
 			_vitals["hp"] = mini(int(_vitals["max_hp"]), int(_vitals["hp"]) + WAIT_HP_RECOVERY)
 
@@ -2022,10 +2224,11 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 			)
 
 	var collapsed: bool = false
+	var hunger_drain_rate: float = HUNGER_DRAIN_PER_TURN * (BEASTKIN_HUNGER_DRAIN_MULT if has_feat("ferocity") else 1.0)
 	if apply_hunger_tick:
 		var total_starve_dmg: int = 0
 		for _t: int in range(amount):
-			consume_hunger(HUNGER_DRAIN_PER_TURN)
+			consume_hunger(hunger_drain_rate)
 			if int(_vitals["hunger"]) <= 0:
 				total_starve_dmg += STARVATION_HP_DRAIN_PER_TURN
 				_vitals["hp"] = maxi(0, int(_vitals["hp"]) - STARVATION_HP_DRAIN_PER_TURN)
@@ -2041,7 +2244,8 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 			)
 
 	if not collapsed and apply_hunger_tick and int(_vitals["hunger"]) > 0:
-		_mp_regen_accum += MP_REGEN_PER_TURN * float(amount)
+		var mp_regen_rate: float = MP_REGEN_PER_TURN + (ELVEN_GRACE_MP_REGEN_BONUS if has_feat("elven_grace") else 0.0)
+		_mp_regen_accum += mp_regen_rate * float(amount)
 		var mp_gain: int = int(floor(_mp_regen_accum))
 		if mp_gain > 0:
 			_mp_regen_accum -= float(mp_gain)
@@ -2706,6 +2910,8 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 
 	var style_hit_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
 	var style_dmg_bonus: int = 2 if (_auto_combat_enabled and _auto_combat_style == "aggressive") else 0
+	var enemy_undamaged: bool = int(enemy.get("hp", 0)) >= int(enemy.get("max_hp", 1)) and not bool(enemy.get("ambushed", false))
+	var feat_mods: Dictionary = get_melee_feat_modifiers(enemy_undamaged)
 
 	var attacker: Dictionary = {
 		"name": "Player",
@@ -2713,9 +2919,10 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 		"dice_count": int(eq.get("weapon_dice_count", 1)),
 		"dice_sides": int(eq.get("weapon_dice_sides", 4)),
 		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
-		"damage_bonus": str_lv + int(floor(float(sword_lv) * 0.5)) + style_dmg_bonus,
+		"damage_bonus": str_lv + int(floor(float(sword_lv) * 0.5)) + style_dmg_bonus + int(feat_mods.get("damage_bonus", 0)),
 		"pen": int(eq.get("pen", 0)),
 		"perception": per_lv,
+		"crit_bonus": float(feat_mods.get("crit_bonus", 0.0)),
 		"elevation": get_elevation_at(_player_pos),
 	}
 	var defender: Dictionary = {
@@ -2728,6 +2935,8 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 	}
 
 	var res: Dictionary = CombatSystemScript.resolve_attack(attacker, defender, _rng, _combat_hooks)
+	res["ferocity_triggered"] = bool(res.get("hit", false)) and bool(feat_mods.get("ferocity_active", false))
+	res["ambush_triggered"] = bool(res.get("hit", false)) and bool(feat_mods.get("ambush_active", false))
 	var sfx: String = "dodge"
 	var defeated: bool = false
 	var loot_items: Array[Dictionary] = []
@@ -2742,6 +2951,11 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 		enemy["hp"] = maxi(0, int(enemy["hp"]) - dmg)
 		if int(enemy.get("status_asleep", 0)) > 0:
 			enemy["status_asleep"] = 0
+		if bool(res.get("ambush_triggered", false)):
+			enemy["ambushed"] = true
+			_log("Your ambush strikes true against the unwounded %s!" % String(enemy.get("display_name", "foe")), "combat")
+		if bool(res.get("ferocity_triggered", false)):
+			_log("Your blood surges with wild ferocity!", "combat")
 		_log(String(res["formula_text"]), "crit" if is_crit else "combat")
 		if is_crit:
 			_emit_popup(epos, "CRIT! -%d" % dmg, Color(1.0, 0.85, 0.28, 1.0), "crit")
@@ -2787,11 +3001,27 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 
 func apply_combat_damage_to_player(amount: int, source: String) -> Dictionary:
 	if amount <= 0:
-		return {"ok": true, "damage": 0, "withstood": false, "collapsed": false, "hp": int(_vitals["hp"])}
+		return {"ok": true, "damage": 0, "withstood": false, "mana_body_triggered": false, "collapsed": false, "hp": int(_vitals["hp"])}
+	var mb: Dictionary = _apply_mana_body_overflow(amount, source)
+	if bool(mb.get("absorbed_lethal", false)):
+		return {
+			"ok": true,
+			"damage": int(mb.get("damage", 0)),
+			"mp_absorbed": int(mb.get("mp_absorbed", 0)),
+			"mana_body_triggered": true,
+			"withstood": false,
+			"collapsed": false,
+			"hp": int(_vitals["hp"]),
+			"mp": int(_vitals.get("mp", 0)),
+			"sfx": "withstand",
+		}
+	var eff_amount: int = int(mb.get("remaining_damage", amount))
+	var mp_absorbed: int = int(mb.get("mp_absorbed", 0))
 	var cur_hp: int = int(_vitals["hp"])
 	var cur_sta: int = int(_vitals["stamina"])
-	if _auto_combat_enabled and cur_hp - amount <= 0 and cur_sta >= WITHSTAND_STAMINA_COST:
-		consume_stamina(WITHSTAND_STAMINA_COST)
+	var withstand_cost: int = get_withstand_stamina_cost()
+	if _auto_combat_enabled and cur_hp - eff_amount <= 0 and cur_sta >= withstand_cost:
+		consume_stamina(withstand_cost)
 		_vitals["hp"] = 1
 		_log(
 			"You brace yourself and withstand the %s's lethal blow, clinging to 1 HP!" % source,
@@ -2801,13 +3031,16 @@ func apply_combat_damage_to_player(amount: int, source: String) -> Dictionary:
 		return {
 			"ok": true,
 			"damage": maxi(0, cur_hp - 1),
+			"mp_absorbed": mp_absorbed,
+			"mana_body_triggered": false,
 			"withstood": true,
 			"collapsed": false,
 			"hp": 1,
 			"sfx": "withstand",
 		}
-	var dmg_res: Dictionary = apply_damage(amount, source)
+	var dmg_res: Dictionary = apply_damage(eff_amount, source)
 	dmg_res["withstood"] = false
+	dmg_res["mp_absorbed"] = mp_absorbed + int(dmg_res.get("mp_absorbed", 0))
 	return dmg_res
 
 
@@ -2863,9 +3096,7 @@ func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
 	if is_heavy:
 		enemy["heavy_cooldown_left"] = int(enemy.get("heavy_attack_cooldown", 3))
 
-	var eq: Dictionary = _inventory.get_equipment_bonuses()
-	var dex_lv: int = _progression.get_attribute_level("dexterity")
-	var eva_lv: int = _progression.get_skill_level("evasion")
+	var pdef: Dictionary = get_player_defense_stats()
 
 	var auto_mit: float = 0.0
 	if _auto_combat_enabled:
@@ -2901,8 +3132,8 @@ func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
 	else:
 		defender = {
 			"name": "Player",
-			"dv": 6 + dex_lv * 2 + eva_lv * 2 + int(eq.get("dv", 0)),
-			"pv": int(eq.get("pv", 0)),
+			"dv": int(pdef.get("dv", 6)),
+			"pv": int(pdef.get("pv", 0)),
 			"elevation": get_elevation_at(_player_pos),
 			"dazed": _player_dazed_turns > 0,
 			"asleep": _player_asleep_turns > 0,
@@ -3227,6 +3458,7 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_max_mp_build_bonus = int(player_data.get("max_mp_build_bonus", 0))
 	_carry_weight_race_bonus = float(player_data.get("carry_weight_race_bonus", 0.0))
 	_mp_regen_accum = maxf(0.0, float(player_data.get("mp_regen_accum", 0.0)))
+	_build_applied = true
 
 	_progression.initialize_from_registry(_registry)
 	var prog_data: Variant = data.get("progression", {})
@@ -3261,7 +3493,8 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	var raw_vitals: Dictionary = player_data.get("vitals", {}) as Dictionary
 	var base_str: int = _progression.get_attribute_level("strength")
 	var base_mag: int = _progression.get_attribute_level("magic")
-	var default_max_mp: int = maxi(10, 20 + base_mag * 10 + _max_mp_build_bonus)
+	var arcane_mp_bonus: int = ARCANE_FLOW_MAX_MP_BONUS if has_feat("arcane_flow") else 0
+	var default_max_mp: int = maxi(10, 20 + base_mag * 10 + _max_mp_build_bonus + arcane_mp_bonus)
 	var restored_max_mp: int = maxi(10, int(raw_vitals.get("max_mp", default_max_mp)))
 	var restored_mp: int = clampi(int(raw_vitals.get("mp", restored_max_mp)), 0, restored_max_mp)
 	_vitals = {
