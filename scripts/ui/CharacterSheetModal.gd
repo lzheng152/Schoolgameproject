@@ -5,6 +5,7 @@ extends Control
 ## and clean Player-Facing Stats (Carry Load & Vitals) with zero raw formulas.
 
 signal close_requested
+signal spell_hotbar_slot_requested(spell_id: String)
 
 const CharacterProgressionScript := preload("res://scripts/sim/CharacterProgression.gd")
 const FloatingWindowFrameScript := preload("res://scripts/ui/FloatingWindowFrame.gd")
@@ -18,6 +19,8 @@ var _identity_label: Label = null
 var _attr_rows: Dictionary = {}
 var _skill_rows: Dictionary = {}
 var _feats_label: Label = null
+var _spells_box: HFlowContainer = null
+var _spell_buttons: Dictionary = {}
 var _summary_label: Label = null
 var _close_button: Button = null
 var _last_summary_text: String = ""
@@ -103,6 +106,19 @@ func _build_ui() -> void:
 	_feats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	MinimalistTheme.style_label(_feats_label, 10, "text")
 	content.add_child(_feats_label)
+
+	var sep_spells: HSeparator = HSeparator.new()
+	content.add_child(sep_spells)
+
+	var spells_hdr: Label = Label.new()
+	spells_hdr.text = "KNOWN SPELLS (Click to pin to selected Hotbar slot)"
+	MinimalistTheme.style_label(spells_hdr, 11, "accent")
+	content.add_child(spells_hdr)
+
+	_spells_box = HFlowContainer.new()
+	_spells_box.add_theme_constant_override("h_separation", 6)
+	_spells_box.add_theme_constant_override("v_separation", 4)
+	content.add_child(_spells_box)
 
 	var sep_bottom: HSeparator = HSeparator.new()
 	content.add_child(sep_bottom)
@@ -247,6 +263,8 @@ func refresh_from_session(session: Object) -> void:
 
 		lines.append("%s %s %.1f/%d %s" % [label_text, lv_text, xp_val, req_val, pot_text])
 
+	_refresh_known_spells(session, lines)
+
 	var vitals: Dictionary = session.get_vitals()
 	var enc: Dictionary = session.get_encumbrance_state()
 	_summary_label.text = "Carry Load: %.1f / %.1f kg (%s)  |  HP: %d/%d  |  MP: %d/%d  |  Stamina: %d/%d  |  Hunger: %d/%d" % [
@@ -272,6 +290,46 @@ func get_summary_text() -> String:
 
 func get_feats_text() -> String:
 	return _last_feats_text
+
+
+func get_spell_buttons() -> Dictionary:
+	return _spell_buttons.duplicate()
+
+
+func _refresh_known_spells(session: Object, lines: PackedStringArray) -> void:
+	if _spells_box == null:
+		return
+	for child: Node in _spells_box.get_children():
+		child.queue_free()
+	_spell_buttons.clear()
+
+	if not session.has_method("get_known_spells"):
+		return
+	var known: Array = session.get_known_spells() as Array
+	if known.is_empty():
+		var empty_lbl: Label = Label.new()
+		empty_lbl.text = "No known Spells."
+		MinimalistTheme.style_label(empty_lbl, 10, "text_muted")
+		_spells_box.add_child(empty_lbl)
+		return
+
+	var reg: Object = session.get_registry()
+	var spell_names: PackedStringArray = PackedStringArray()
+	for sid_var: Variant in known:
+		var sid: String = String(sid_var)
+		var sdef: Dictionary = reg.get_spell(sid) if reg != null else {}
+		var sname: String = String(sdef.get("display_name", sid.replace("_", " ").capitalize()))
+		var mp_cost: int = int(session.get_spell_mp_cost(sid)) if session.has_method("get_spell_mp_cost") else int(sdef.get("mp_cost", 0))
+		var btn: Button = Button.new()
+		btn.text = "%s (%d MP)" % [sname, mp_cost]
+		btn.tooltip_text = "%s — Click to pin to selected Hotbar slot." % String(sdef.get("description", sname))
+		btn.add_theme_font_size_override("font_size", 10)
+		MinimalistTheme.style_button(btn, false)
+		btn.pressed.connect(func() -> void: spell_hotbar_slot_requested.emit(sid))
+		_spells_box.add_child(btn)
+		_spell_buttons[sid] = btn
+		spell_names.append(btn.text)
+	lines.append("Spells: " + ", ".join(spell_names))
 
 
 func _potential_color(potential: float) -> Color:

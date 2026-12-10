@@ -446,14 +446,7 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 			select_item_index(next_idx)
 		return true
 	if event.is_action_pressed("ui_accept"):
-		if _selected_index >= 0 and _selected_index < _items_cache.size():
-			var sel_it: Dictionary = _items_cache[_selected_index]
-			if String(sel_it.get("base_type_id", "")) == "seed":
-				plant_selected()
-			elif String(sel_it.get("category", "")) == "spellbook":
-				read_selected()
-			else:
-				equip_selected()
+		_activate_selected_item()
 		return true
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var kc: Key = (event as InputEventKey).physical_keycode
@@ -481,14 +474,19 @@ func _on_item_selected(index: int) -> void:
 func _on_item_activated(index: int) -> void:
 	_selected_slot = ""
 	_selected_index = index
-	if _selected_index >= 0 and _selected_index < _items_cache.size():
-		var act_it: Dictionary = _items_cache[_selected_index]
-		if String(act_it.get("base_type_id", "")) == "seed":
-			plant_selected()
-		elif String(act_it.get("category", "")) == "spellbook":
-			read_selected()
-		else:
-			equip_selected()
+	_activate_selected_item()
+
+
+func _activate_selected_item() -> void:
+	if _selected_index < 0 or _selected_index >= _items_cache.size():
+		return
+	var act_it: Dictionary = _items_cache[_selected_index]
+	if String(act_it.get("base_type_id", "")) == "seed":
+		plant_selected()
+	elif String(act_it.get("category", "")) == "spellbook":
+		read_selected()
+	else:
+		equip_selected()
 
 
 func _on_inspect_slot(slot: String) -> void:

@@ -850,10 +850,13 @@ static func preview_character_build(build_config: Dictionary) -> Dictionary:
 			var cnt: int = maxi(1, int(g.get("count", 1)))
 			var item: Dictionary = factory.create_item(reg, item_type_id, mat_id, qual_id, cnt)
 			if not item.is_empty():
+				var should_equip: bool = bool(g.get("equip", false))
+				if should_equip and seen_feats.has("fey_nimbleness") and _exceeds_fairy_equip_weight_cap(item):
+					should_equip = false
 				starting_gear.append({
 					"display_name": String(item.get("display_name", item_type_id.capitalize())),
 					"count": cnt,
-					"equip": bool(g.get("equip", false)),
+					"equip": should_equip,
 				})
 
 	var starting_spells: Array[String] = []
@@ -1051,21 +1054,69 @@ func get_player_defense_stats() -> Dictionary:
 	}
 
 
+static func _exceeds_fairy_equip_weight_cap(item: Dictionary) -> bool:
+	var slot: String = String(item.get("equip_slot", ""))
+	if slot not in ["weapon", "armor"]:
+		return false
+	var stack_count: int = maxi(1, int(item.get("count", 1)))
+	var total_wt: float = float(item.get("weight", 0.0)) * float(stack_count)
+	return total_wt > FAIRY_EQUIP_WEIGHT_CAP + 0.0001
+
+
 func can_equip_item(item: Dictionary) -> Dictionary:
 	if item.is_empty():
 		return {"ok": false, "reason": "not_found", "message": ""}
 	var slot: String = String(item.get("equip_slot", ""))
 	if slot.is_empty() or slot not in InventoryManagerScript.EQUIPMENT_SLOTS:
 		return {"ok": false, "reason": "not_equippable", "message": ""}
-	if has_feat("fey_nimbleness") and slot in ["weapon", "armor"]:
-		var wt: float = float(item.get("weight", 0.0))
-		if wt > FAIRY_EQUIP_WEIGHT_CAP + 0.0001:
-			return {
-				"ok": false,
-				"reason": "too_heavy_for_fairy",
-				"message": "Too heavy for your delicate Fairy frame to equip.",
-			}
+	if has_feat("fey_nimbleness") and _exceeds_fairy_equip_weight_cap(item):
+		return {
+			"ok": false,
+			"reason": "too_heavy_for_fairy",
+			"message": "Too heavy for your delicate Fairy frame to equip.",
+		}
 	return {"ok": true, "reason": "", "message": ""}
+
+
+static func get_hotbar_item_tier(item: Dictionary) -> int:
+	if item.is_empty():
+		return 3
+	var cat: String = String(item.get("category", ""))
+	var btype: String = String(item.get("base_type_id", ""))
+	if not String(item.get("equip_slot", "")).is_empty() or cat in ["weapon", "tool", "food", "meal", "consumable", "spellbook"] or btype in ["meal", "food"]:
+		return 1
+	if cat == "seed" or btype == "seed":
+		return 2
+	return 3
+
+
+func use_hotbar_item(uid: String) -> Dictionary:
+	var item: Dictionary = _inventory.get_item_by_uid(uid)
+	if item.is_empty():
+		return {"ok": false, "reason": "not_found"}
+	var cat: String = String(item.get("category", ""))
+	var btype: String = String(item.get("base_type_id", ""))
+	if cat == "spellbook":
+		return read_spellbook(uid)
+	if not String(item.get("equip_slot", "")).is_empty() or cat in ["weapon", "tool", "armor", "accessory"]:
+		return equip_item(uid)
+	if cat in ["food", "meal", "consumable"] or btype in ["meal", "food", "ingredient"]:
+		return eat_item(uid)
+	if cat == "seed" or btype == "seed":
+		return plant_seed(uid)
+	return {"ok": false, "reason": "not_usable"}
+
+
+func attack_tile_with_equipped(tile_pos: Vector2i) -> Dictionary:
+	var ent: Dictionary = get_entity_at(tile_pos)
+	if ent.is_empty() or String(ent.get("kind", "")) != "enemy":
+		return {"ok": false, "reason": "no_enemy_at_tile", "turns_spent": 0}
+	var r_info: Dictionary = get_equipped_ranged_info()
+	if bool(r_info.get("is_ranged", false)):
+		return ranged_attack_tile(tile_pos)
+	if can_melee_attack_pos(tile_pos):
+		return attack_enemy(String(ent.get("uid", "")))
+	return {"ok": false, "reason": "out_of_range", "turns_spent": 0}
 
 
 func get_melee_feat_modifiers(target_undamaged: bool = false) -> Dictionary:
@@ -1700,6 +1751,11 @@ func eat_item(uid: String) -> Dictionary:
 	restore_hunger(float(nutrition))
 	var hunger_gained: int = int(_vitals["hunger"]) - hunger_before
 
+	var mp_before: int = int(_vitals.get("mp", 0))
+	var mp_restore_amt: int = maxi(8, int(round(float(nutrition) * 0.45))) if btype == "meal" else maxi(2, int(round(float(nutrition) * 0.2)))
+	restore_mp(mp_restore_amt)
+	var mp_gained: int = int(_vitals.get("mp", 0)) - mp_before
+
 	var xp_results: Array[Dictionary] = []
 	var pot_results: Array[Dictionary] = []
 	var affected_attrs: Array[String] = []
@@ -1726,10 +1782,12 @@ func eat_item(uid: String) -> Dictionary:
 			if String(sdef.get("parent_attribute", "")) in affected_attrs:
 				pot_results.append(modify_skill_potential(skill_id, pot_restore, item_name))
 
+		var mp_note: String = " and %d MP" % mp_gained if mp_gained > 0 else ""
 		_log(
-			"You eat %s, restoring %d Hunger and refreshing your potential." % [
+			"You eat %s, restoring %d Hunger%s and refreshing your potential." % [
 				item_name,
 				hunger_gained,
+				mp_note,
 			],
 			"cook"
 		)
@@ -1739,10 +1797,12 @@ func eat_item(uid: String) -> Dictionary:
 		if not attr_id.is_empty() and attr_xp > 0.0:
 			affected_attrs.append(attr_id)
 			xp_results.append(gain_attribute_xp(attr_id, attr_xp, "Snack: %s" % item_name))
+		var raw_mp_note: String = " and %d MP" % mp_gained if mp_gained > 0 else ""
 		_log(
-			"You eat raw %s, restoring %d Hunger." % [
+			"You eat raw %s, restoring %d Hunger%s." % [
 				item_name,
 				hunger_gained,
+				raw_mp_note,
 			],
 			"cook"
 		)
@@ -1753,6 +1813,7 @@ func eat_item(uid: String) -> Dictionary:
 		"action": "eat",
 		"item_name": item_name,
 		"hunger_restored": hunger_gained,
+		"mp_restored": mp_gained,
 		"xp_results": xp_results,
 		"potential_results": pot_results,
 		"turns_spent": 1,
@@ -3268,22 +3329,10 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 		var xp_gain: float = 14.0
 		if int(enemy["hp"]) <= 0:
 			defeated = true
-			_enemies_slain += 1
 			sfx = "enemy_die"
-			xp_gain += float(enemy.get("xp_reward", 20.0))
-			_entities.remove_at(enemy_idx)
-			if _auto_combat_target_uid == enemy_uid:
-				_auto_combat_target_uid = ""
-			loot_items = _roll_enemy_loot(enemy)
-			var loot_names: PackedStringArray = PackedStringArray()
-			for lit: Dictionary in loot_items:
-				add_item_to_inventory(lit)
-				loot_names.append(String(lit["display_name"]))
-			var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
-			_log("Defeated %s!%s" % [String(enemy["display_name"]), loot_msg], "level_up")
-			if not loot_names.is_empty():
-				_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
-			_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+			var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, enemy_idx)
+			xp_gain += float(defeat_info["xp_reward"])
+			loot_items = defeat_info["loot_items"]
 		gain_skill_xp("swordsmanship", xp_gain, "Combat")
 
 	var adv: Dictionary = _advance_turns(1, true)
@@ -3618,22 +3667,10 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 		var xp_gain: float = 14.0
 		if int(enemy["hp"]) <= 0:
 			defeated = true
-			_enemies_slain += 1
 			sfx = "enemy_die"
-			xp_gain += float(enemy.get("xp_reward", 20.0))
-			_entities.remove_at(enemy_idx)
-			if _auto_combat_target_uid == enemy_uid:
-				_auto_combat_target_uid = ""
-			loot_items = _roll_enemy_loot(enemy)
-			var loot_names: PackedStringArray = PackedStringArray()
-			for lit: Dictionary in loot_items:
-				add_item_to_inventory(lit)
-				loot_names.append(String(lit["display_name"]))
-			var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
-			_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
-			if not loot_names.is_empty():
-				_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
-			_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+			var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, enemy_idx)
+			xp_gain += float(defeat_info["xp_reward"])
+			loot_items = defeat_info["loot_items"]
 		gain_skill_xp(train_skill, xp_gain, "Casting" if is_staff else "Archery")
 
 	if not is_staff and ammo_remaining == 0:
@@ -3872,20 +3909,9 @@ func _cast_arcane_bolt(sdef: Dictionary, mp_cost: int, target_pos: Vector2i) -> 
 		if int(enemy["hp"]) <= 0:
 			defeated = true
 			sfx = "enemy_die"
-			xp_gain += float(enemy.get("xp_reward", 20.0))
-			_entities.remove_at(enemy_idx)
-			if _auto_combat_target_uid == enemy_uid:
-				_auto_combat_target_uid = ""
-			loot_items = _roll_enemy_loot(enemy)
-			var loot_names: PackedStringArray = PackedStringArray()
-			for lit: Dictionary in loot_items:
-				add_item_to_inventory(lit)
-				loot_names.append(String(lit["display_name"]))
-			var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
-			_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
-			if not loot_names.is_empty():
-				_emit_popup(target_pos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
-			_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+			var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, enemy_idx)
+			xp_gain += float(defeat_info["xp_reward"])
+			loot_items = defeat_info["loot_items"]
 		gain_skill_xp("casting", xp_gain, "Casting")
 
 	var adv: Dictionary = _advance_turns(1, true)
@@ -3975,18 +4001,8 @@ func _cast_ember_burst(sdef: Dictionary, mp_cost: int, center_pos: Vector2i) -> 
 			if killed:
 				any_killed = true
 				sfx = "enemy_die"
-				xp_gain += float(enemy.get("xp_reward", 20.0))
-				_entities.remove_at(idx)
-				if _auto_combat_target_uid == euid:
-					_auto_combat_target_uid = ""
-				var loot_items: Array[Dictionary] = _roll_enemy_loot(enemy)
-				var loot_names: PackedStringArray = PackedStringArray()
-				for lit: Dictionary in loot_items:
-					add_item_to_inventory(lit)
-					loot_names.append(String(lit["display_name"]))
-				var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
-				_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
-				_award_party_kill_xp(float(enemy.get("xp_reward", 20.0)))
+				var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, idx, "", false)
+				xp_gain += float(defeat_info["xp_reward"])
 		else:
 			_emit_popup(epos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
 
@@ -5106,22 +5122,41 @@ func _companion_attack_enemy(companion_id: String, target_enemy_id: String) -> v
 	_emit_popup(epos, ("CRIT! %d" if is_crit else "%d") % dmg, Color(0.62, 0.92, 1.0, 1.0), "crit" if is_crit else "hit")
 
 	if int(enemy["hp"]) <= 0:
-		_enemies_slain += 1
-		var enemy_uid: String = String(enemy.get("uid", ""))
-		var xp_reward: float = float(enemy.get("xp_reward", 20.0))
+		_finalize_enemy_defeat(enemy, enemy_idx, String(comp.get("name", companion_id)))
+
+
+func _finalize_enemy_defeat(
+	enemy: Dictionary,
+	enemy_idx: int,
+	killer_name: String = "",
+	emit_loot_popup: bool = true
+) -> Dictionary:
+	_enemies_slain += 1
+	var enemy_uid: String = String(enemy.get("uid", ""))
+	var def_name: String = String(enemy.get("display_name", "Enemy"))
+	var epos: Vector2i = enemy.get("pos", _player_pos)
+	var xp_reward: float = float(enemy.get("xp_reward", 20.0))
+	if enemy_idx >= 0 and enemy_idx < _entities.size():
 		_entities.remove_at(enemy_idx)
-		if _auto_combat_target_uid == enemy_uid:
-			_auto_combat_target_uid = ""
-		var loot_items: Array[Dictionary] = _roll_enemy_loot(enemy)
-		var loot_names: PackedStringArray = PackedStringArray()
-		for lit: Dictionary in loot_items:
-			add_item_to_inventory(lit)
-			loot_names.append(String(lit["display_name"]))
-		var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
-		_log("%s defeated %s!%s" % [String(comp.get("name", companion_id)), String(enemy["display_name"]), loot_msg], "level_up")
-		if not loot_names.is_empty():
-			_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
-		_award_party_kill_xp(xp_reward)
+	if _auto_combat_target_uid == enemy_uid:
+		_auto_combat_target_uid = ""
+	var loot_items: Array[Dictionary] = _roll_enemy_loot(enemy)
+	var loot_names: PackedStringArray = PackedStringArray()
+	for lit: Dictionary in loot_items:
+		add_item_to_inventory(lit)
+		loot_names.append(String(lit["display_name"]))
+	var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
+	if killer_name.is_empty():
+		_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
+	else:
+		_log("%s defeated %s!%s" % [killer_name, def_name, loot_msg], "level_up")
+	if emit_loot_popup and not loot_names.is_empty():
+		_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
+	_award_party_kill_xp(xp_reward)
+	return {
+		"xp_reward": xp_reward,
+		"loot_items": loot_items,
+	}
 
 
 func _award_party_kill_xp(xp_reward: float) -> void:

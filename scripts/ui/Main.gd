@@ -458,6 +458,7 @@ func _setup_banners_and_timers() -> void:
 
 func _connect_modal_signals() -> void:
 	_character_sheet_modal.connect("close_requested", _close_character_sheet)
+	_character_sheet_modal.connect("spell_hotbar_slot_requested", _on_spell_hotbar_slot_requested)
 	_inventory_modal.connect("close_requested", _close_inventory)
 	_inventory_modal.connect("session_changed", _on_inventory_session_changed)
 	_crafting_modal.connect("close_requested", _close_crafting)
@@ -646,6 +647,20 @@ func clear_hotbar_spell_slot(slot_idx: int) -> void:
 	_refresh_hotbar()
 
 
+func _on_spell_hotbar_slot_requested(spell_id: String) -> void:
+	if _session == null:
+		return
+	var target_slot: int = clampi(_selected_hotbar_slot, 0, HOTBAR_SLOT_COUNT - 1)
+	if slot_spell_on_hotbar(target_slot, spell_id):
+		_play_sfx("ui_click")
+		var sdef: Dictionary = _session.get_registry().get_spell(spell_id)
+		var sname: String = String(sdef.get("display_name", spell_id.replace("_", " ").capitalize()))
+		_show_toast("Pinned %s to Hotbar slot %d." % [sname, target_slot + 1], false)
+		_sync_all_views()
+	else:
+		_play_sfx("bump")
+
+
 func use_hotbar_slot(idx: int) -> Dictionary:
 	var item: Dictionary = select_hotbar_slot(idx)
 	if item.is_empty() or _session == null:
@@ -665,17 +680,7 @@ func use_hotbar_slot(idx: int) -> Dictionary:
 			"spell_id": sid,
 		}
 	var uid: String = String(item.get("uid", ""))
-	var cat: String = String(item.get("category", ""))
-	var base_type: String = String(item.get("base_type_id", ""))
-	var res: Dictionary = {"ok": false, "reason": "not_usable"}
-	if cat == "spellbook":
-		res = _session.read_spellbook(uid)
-	elif cat in ["weapon", "tool", "armor", "accessory"] or base_type in ["sword", "axe", "pickaxe", "fishing_rod", "hoe", "armor", "ring", "amulet", "staff", "bow", "dagger", "spear", "greataxe", "mace", "throwing_knife"]:
-		res = _session.equip_item(uid)
-	elif cat in ["food", "meal", "consumable"] or base_type in ["meal", "food", "ingredient"]:
-		res = _session.eat_item(uid)
-	elif cat == "seed" or base_type == "seed":
-		res = _session.plant_seed(uid)
+	var res: Dictionary = _session.use_hotbar_item(uid)
 	_play_sfx(String(res.get("sfx", "ui_click" if bool(res.get("ok", false)) else "bump")))
 	_sync_all_views()
 	return res
@@ -726,11 +731,10 @@ func _refresh_hotbar() -> void:
 	var tier2_items: Array[Dictionary] = []
 	var tier3_items: Array[Dictionary] = []
 	for item: Dictionary in raw_items:
-		var cat: String = String(item.get("category", ""))
-		var btype: String = String(item.get("base_type_id", ""))
-		if cat in ["weapon", "tool", "food", "meal", "consumable", "spellbook"] or btype in ["sword", "pickaxe", "axe", "fishing_rod", "hoe", "meal", "staff", "bow"]:
+		var tier: int = GameSessionScript.get_hotbar_item_tier(item)
+		if tier == 1:
 			tier1_items.append(item)
-		elif cat == "seed" or btype == "seed":
+		elif tier == 2:
 			tier2_items.append(item)
 		else:
 			tier3_items.append(item)
@@ -1317,27 +1321,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			var world_pos: Vector2 = get_global_mouse_position()
 			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
-			var ent: Dictionary = _session.get_entity_at(tile_pos)
-			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy":
-				var r_info: Dictionary = _session.get_equipped_ranged_info()
-				if bool(r_info.get("is_ranged", false)):
-					confirm_ranged_target(tile_pos)
-					get_viewport().set_input_as_handled()
-					return
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			var atk_res: Dictionary = execute_attack_tile_with_equipped(tile_pos)
+			if bool(atk_res.get("ok", false)) or String(atk_res.get("reason", "")) in ["no_ammo", "los_blocked"]:
+				get_viewport().set_input_as_handled()
+				return
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 			var world_pos: Vector2 = get_global_mouse_position()
 			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
 			var ent: Dictionary = _session.get_entity_at(tile_pos)
 			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy":
 				execute_toggle_auto_combat(String(ent.get("uid", "")))
-				get_viewport().set_input_as_handled()
-				return
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var world_pos: Vector2 = get_global_mouse_position()
-			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
-			var ent: Dictionary = _session.get_entity_at(tile_pos)
-			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy" and bool(_session.can_melee_attack_pos(tile_pos)):
-				execute_attack_enemy(String(ent.get("uid", "")))
 				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventKey:
@@ -1548,21 +1541,13 @@ func enter_spell_targeting(spell_id: String) -> bool:
 		cancel_build_placement()
 	_ranged_targeting_active = true
 	_targeting_spell_id = spell_id
-	var max_r: int = int(sdef.get("range", 4))
-	var target_type: String = String(sdef.get("target_type", "enemy"))
-	if target_type == "teleport":
-		_ranged_candidates.clear()
-		_ranged_candidate_idx = -1
-		var tp_tiles: Array[Vector2i] = _session.get_spell_target_tiles(spell_id)
-		_ranged_cursor_pos = tp_tiles[0] if not tp_tiles.is_empty() else _session.get_player_pos()
+	_ranged_candidates = _get_active_targeting_candidates()
+	if not _ranged_candidates.is_empty():
+		_ranged_candidate_idx = 0
+		_ranged_cursor_pos = _ranged_candidates[0].get("pos", _session.get_player_pos())
 	else:
-		_ranged_candidates = _session.get_targets_in_range(max_r)
-		if not _ranged_candidates.is_empty():
-			_ranged_candidate_idx = 0
-			_ranged_cursor_pos = _ranged_candidates[0].get("pos", _session.get_player_pos())
-		else:
-			_ranged_candidate_idx = -1
-			_ranged_cursor_pos = _hovered_tile if (_hovered_tile.x >= 0 and _session.is_in_bounds(_hovered_tile)) else _session.get_player_pos()
+		_ranged_candidate_idx = -1
+		_ranged_cursor_pos = _hovered_tile if (_hovered_tile.x >= 0 and _session.is_in_bounds(_hovered_tile)) else _session.get_player_pos()
 	_play_sfx("ui_click")
 	_refresh_ranged_targeting_overlay()
 	return true
@@ -1587,14 +1572,25 @@ func set_ranged_cursor(tile_pos: Vector2i) -> void:
 	_refresh_ranged_targeting_overlay()
 
 
+func _get_active_targeting_candidates() -> Array[Dictionary]:
+	if _session == null:
+		return []
+	if not _targeting_spell_id.is_empty():
+		var sdef: Dictionary = _session.get_registry().get_spell(_targeting_spell_id)
+		if String(sdef.get("target_type", "enemy")) == "teleport":
+			var tp_candidates: Array[Dictionary] = []
+			var tp_tiles: Array[Vector2i] = _session.get_spell_target_tiles(_targeting_spell_id)
+			for t: Vector2i in tp_tiles:
+				tp_candidates.append({"pos": t, "kind": "teleport"})
+			return tp_candidates
+		return _session.get_targets_in_range(int(sdef.get("range", 4)))
+	return _session.get_targets_in_range()
+
+
 func cycle_ranged_target() -> Dictionary:
 	if _session == null or not _ranged_targeting_active:
 		return {}
-	if not _targeting_spell_id.is_empty():
-		var sdef: Dictionary = _session.get_registry().get_spell(_targeting_spell_id)
-		_ranged_candidates = _session.get_targets_in_range(int(sdef.get("range", 4)))
-	else:
-		_ranged_candidates = _session.get_targets_in_range()
+	_ranged_candidates = _get_active_targeting_candidates()
 	if _ranged_candidates.is_empty():
 		_ranged_candidate_idx = -1
 		_refresh_ranged_targeting_overlay()
@@ -1605,6 +1601,14 @@ func cycle_ranged_target() -> Dictionary:
 	_play_sfx("ui_click")
 	_refresh_ranged_targeting_overlay()
 	return chosen
+
+
+func execute_attack_tile_with_equipped(tile_pos: Vector2i) -> Dictionary:
+	var result: Dictionary = _session.attack_tile_with_equipped(tile_pos)
+	if bool(result.get("ok", false)) or String(result.get("reason", "")) in ["no_ammo", "los_blocked"]:
+		_play_sfx(String(result.get("sfx", "")))
+		_sync_all_views()
+	return result
 
 
 func confirm_ranged_target(tile_pos: Vector2i = Vector2i(-1, -1)) -> Dictionary:
@@ -1662,7 +1666,7 @@ func _sync_all_views() -> void:
 	if not popups.is_empty():
 		_world_renderer.call("add_popups", popups)
 	if _ranged_targeting_active:
-		_ranged_candidates = _session.get_targets_in_range()
+		_ranged_candidates = _get_active_targeting_candidates()
 		_refresh_ranged_targeting_overlay()
 	_world_renderer.call("refresh")
 	_camera.position = _world_renderer.call("get_player_world_position")

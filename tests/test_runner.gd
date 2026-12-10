@@ -28,6 +28,7 @@ const SUITE_PATHS: Array[String] = [
 	"res://tests/test_ranged_combat.gd",
 	"res://tests/test_permadeath_run_over.gd",
 	"res://tests/test_magic_spells.gd",
+	"res://tests/test_review_fixes.gd",
 ]
 
 
