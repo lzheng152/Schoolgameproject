@@ -28,6 +28,7 @@ const SKILL_ORDER: Array[String] = [
 	"farming",
 	"swordsmanship",
 	"archery",
+	"casting",
 	"evasion",
 	"fishing",
 ]
@@ -266,8 +267,14 @@ func from_dict(data: Dictionary) -> void:
 					"potential": clampf(float(d.get("potential", INITIAL_POTENTIAL)), MIN_POTENTIAL, MAX_POTENTIAL),
 				}
 			else:
-				var fallback_parent: String = "perception" if skill_id == "archery" else "strength"
-				var fallback_short: String = "PER" if fallback_parent == "perception" else "STR"
+				var fallback_parent: String = "strength"
+				var fallback_short: String = "STR"
+				if skill_id == "archery":
+					fallback_parent = "perception"
+					fallback_short = "PER"
+				elif skill_id == "casting":
+					fallback_parent = "magic"
+					fallback_short = "MAG"
 				_skills[skill_id] = {
 					"id": skill_id,
 					"display_name": skill_id.capitalize(),

@@ -53,6 +53,7 @@ var _party_modal: Control = null
 # Hotbar & Quick Menu refs
 var _hotbar_buttons: Array[Button] = []
 var _hotbar_items: Array[Dictionary] = []
+var _hotbar_pinned_spells: Dictionary = {}
 var _selected_hotbar_slot: int = 0
 var _inventory_button: Button = null
 var _crafting_button: Button = null
@@ -73,6 +74,7 @@ var _build_placement_active: bool = false
 var _build_structure_id: String = ""
 var _build_cursor_pos: Vector2i = Vector2i.ZERO
 var _ranged_targeting_active: bool = false
+var _targeting_spell_id: String = ""
 var _ranged_cursor_pos: Vector2i = Vector2i(-1, -1)
 var _ranged_candidates: Array[Dictionary] = []
 var _ranged_candidate_idx: int = -1
@@ -625,15 +627,50 @@ func select_hotbar_slot(idx: int) -> Dictionary:
 	return {}
 
 
+func slot_spell_on_hotbar(slot_idx: int, spell_id: String) -> bool:
+	if _session == null or slot_idx < 0 or slot_idx >= HOTBAR_SLOT_COUNT:
+		return false
+	if not bool(_session.knows_spell(spell_id)):
+		return false
+	# Remove duplicate pin of the same spell from any other slot
+	for k: Variant in _hotbar_pinned_spells.keys():
+		if String(_hotbar_pinned_spells[k]) == spell_id:
+			_hotbar_pinned_spells.erase(k)
+	_hotbar_pinned_spells[slot_idx] = spell_id
+	_refresh_hotbar()
+	return true
+
+
+func clear_hotbar_spell_slot(slot_idx: int) -> void:
+	_hotbar_pinned_spells.erase(slot_idx)
+	_refresh_hotbar()
+
+
 func use_hotbar_slot(idx: int) -> Dictionary:
 	var item: Dictionary = select_hotbar_slot(idx)
 	if item.is_empty() or _session == null:
 		return {"ok": false, "reason": "empty_slot"}
+	if String(item.get("kind", "")) == "spell":
+		var sid: String = String(item.get("spell_id", ""))
+		var target_type: String = String(item.get("target_type", "enemy"))
+		if target_type == "self":
+			var cast_res: Dictionary = _session.cast_spell(sid)
+			_play_sfx(String(cast_res.get("sfx", "gather" if bool(cast_res.get("ok", false)) else "bump")))
+			_sync_all_views()
+			return cast_res
+		var entered: bool = enter_spell_targeting(sid)
+		return {
+			"ok": entered,
+			"action": "enter_spell_targeting",
+			"spell_id": sid,
+		}
 	var uid: String = String(item.get("uid", ""))
 	var cat: String = String(item.get("category", ""))
 	var base_type: String = String(item.get("base_type_id", ""))
 	var res: Dictionary = {"ok": false, "reason": "not_usable"}
-	if cat in ["weapon", "tool", "armor", "accessory"] or base_type in ["sword", "axe", "pickaxe", "fishing_rod", "hoe", "armor", "ring", "amulet"]:
+	if cat == "spellbook":
+		res = _session.read_spellbook(uid)
+	elif cat in ["weapon", "tool", "armor", "accessory"] or base_type in ["sword", "axe", "pickaxe", "fishing_rod", "hoe", "armor", "ring", "amulet", "staff", "bow", "dagger", "spear", "greataxe", "mace", "throwing_knife"]:
 		res = _session.equip_item(uid)
 	elif cat in ["food", "meal", "consumable"] or base_type in ["meal", "food", "ingredient"]:
 		res = _session.eat_item(uid)
@@ -652,9 +689,38 @@ func _on_hotbar_slot_pressed(idx: int) -> void:
 		select_hotbar_slot(idx)
 
 
+func _make_hotbar_spell_entry(spell_id: String) -> Dictionary:
+	var sdef: Dictionary = _session.get_registry().get_spell(spell_id)
+	return {
+		"kind": "spell",
+		"spell_id": spell_id,
+		"display_name": String(sdef.get("display_name", spell_id.capitalize())),
+		"mp_cost": int(_session.get_spell_mp_cost(spell_id)),
+		"target_type": String(sdef.get("target_type", "enemy")),
+		"description": String(sdef.get("description", "")),
+	}
+
+
 func _refresh_hotbar() -> void:
 	if _session == null:
 		return
+
+	# Clean invalid pinned spells and collect unpinned known spells
+	var pinned_ids: Dictionary = {}
+	var valid_pins: Dictionary = {}
+	for k: Variant in _hotbar_pinned_spells.keys():
+		var slot_i: int = int(k)
+		var sid: String = String(_hotbar_pinned_spells[k])
+		if slot_i >= 0 and slot_i < HOTBAR_SLOT_COUNT and bool(_session.knows_spell(sid)):
+			valid_pins[slot_i] = sid
+			pinned_ids[sid] = true
+	_hotbar_pinned_spells = valid_pins
+
+	var spell_entries: Array[Dictionary] = []
+	for sid: String in _session.get_known_spells():
+		if not pinned_ids.has(sid):
+			spell_entries.append(_make_hotbar_spell_entry(sid))
+
 	var raw_items: Array[Dictionary] = _session.get_inventory_items()
 	var tier1_items: Array[Dictionary] = []
 	var tier2_items: Array[Dictionary] = []
@@ -662,35 +728,49 @@ func _refresh_hotbar() -> void:
 	for item: Dictionary in raw_items:
 		var cat: String = String(item.get("category", ""))
 		var btype: String = String(item.get("base_type_id", ""))
-		if cat in ["weapon", "tool", "food", "meal", "consumable"] or btype in ["sword", "pickaxe", "axe", "fishing_rod", "hoe", "meal"]:
+		if cat in ["weapon", "tool", "food", "meal", "consumable", "spellbook"] or btype in ["sword", "pickaxe", "axe", "fishing_rod", "hoe", "meal", "staff", "bow"]:
 			tier1_items.append(item)
 		elif cat == "seed" or btype == "seed":
 			tier2_items.append(item)
 		else:
 			tier3_items.append(item)
 
+	var fill_queue: Array[Dictionary] = []
+	for bucket: Array[Dictionary] in [spell_entries, tier1_items, tier2_items, tier3_items]:
+		for entry: Dictionary in bucket:
+			fill_queue.append(entry)
+
 	_hotbar_items.clear()
-	for bucket: Array[Dictionary] in [tier1_items, tier2_items, tier3_items]:
-		for it: Dictionary in bucket:
-			if _hotbar_items.size() >= HOTBAR_SLOT_COUNT:
-				break
-			_hotbar_items.append(it)
-		if _hotbar_items.size() >= HOTBAR_SLOT_COUNT:
-			break
+	var q_idx: int = 0
+	for slot_i: int in range(HOTBAR_SLOT_COUNT):
+		if _hotbar_pinned_spells.has(slot_i):
+			_hotbar_items.append(_make_hotbar_spell_entry(String(_hotbar_pinned_spells[slot_i])))
+		elif q_idx < fill_queue.size():
+			_hotbar_items.append(fill_queue[q_idx])
+			q_idx += 1
+		else:
+			_hotbar_items.append({})
 
 	for i: int in range(_hotbar_buttons.size()):
 		var btn: Button = _hotbar_buttons[i]
-		if i < _hotbar_items.size():
-			var item: Dictionary = _hotbar_items[i]
-			var dname: String = String(item.get("display_name", "Item"))
-			var parts: PackedStringArray = dname.split(" ")
-			var short_name: String = parts[parts.size() - 1] if not parts.is_empty() else dname
-			if short_name.length() > 9:
-				short_name = short_name.substr(0, 9)
-			var cnt: int = int(item.get("count", 1))
-			var suffix: String = " x%d" % cnt if cnt > 1 else ""
-			btn.text = "%d\n%s%s" % [i + 1, short_name, suffix]
-			btn.tooltip_text = dname
+		var entry: Dictionary = _hotbar_items[i] if i < _hotbar_items.size() else {}
+		if not entry.is_empty():
+			if String(entry.get("kind", "")) == "spell":
+				var sname: String = String(entry.get("display_name", "Spell"))
+				var short_sp: String = sname.substr(0, 9) if sname.length() > 9 else sname
+				var mp_c: int = int(entry.get("mp_cost", 0))
+				btn.text = "%d\n%s" % [i + 1, short_sp]
+				btn.tooltip_text = "%s (%d MP) — %s" % [sname, mp_c, String(entry.get("description", ""))]
+			else:
+				var dname: String = String(entry.get("display_name", "Item"))
+				var parts: PackedStringArray = dname.split(" ")
+				var short_name: String = parts[parts.size() - 1] if not parts.is_empty() else dname
+				if short_name.length() > 9:
+					short_name = short_name.substr(0, 9)
+				var cnt: int = int(entry.get("count", 1))
+				var suffix: String = " x%d" % cnt if cnt > 1 else ""
+				btn.text = "%d\n%s%s" % [i + 1, short_name, suffix]
+				btn.tooltip_text = dname
 		else:
 			btn.text = "%d\n—" % (i + 1)
 			btn.tooltip_text = "Empty Hotbar Slot %d" % (i + 1)
@@ -1419,6 +1499,7 @@ func is_ranged_targeting_active() -> bool:
 func get_ranged_targeting_state() -> Dictionary:
 	return {
 		"active": _ranged_targeting_active,
+		"spell_id": _targeting_spell_id,
 		"cursor": _ranged_cursor_pos,
 		"candidate_count": _ranged_candidates.size(),
 		"candidate_index": _ranged_candidate_idx,
@@ -1438,11 +1519,12 @@ func enter_ranged_targeting() -> bool:
 	var info: Dictionary = _session.get_equipped_ranged_info()
 	if not bool(info.get("is_ranged", false)):
 		_play_sfx("bump")
-		_show_toast("Equip a bow or throwing knives to aim.", true)
+		_show_toast("Equip a bow, staff, or throwing knives to aim.", true)
 		return false
 	if _build_placement_active:
 		cancel_build_placement()
 	_ranged_targeting_active = true
+	_targeting_spell_id = ""
 	_ranged_candidates = _session.get_targets_in_range()
 	if not _ranged_candidates.is_empty():
 		_ranged_candidate_idx = 0
@@ -1455,8 +1537,40 @@ func enter_ranged_targeting() -> bool:
 	return true
 
 
+func enter_spell_targeting(spell_id: String) -> bool:
+	if _session == null or not bool(_session.knows_spell(spell_id)):
+		_play_sfx("bump")
+		return false
+	var sdef: Dictionary = _session.get_registry().get_spell(spell_id)
+	if sdef.is_empty():
+		return false
+	if _build_placement_active:
+		cancel_build_placement()
+	_ranged_targeting_active = true
+	_targeting_spell_id = spell_id
+	var max_r: int = int(sdef.get("range", 4))
+	var target_type: String = String(sdef.get("target_type", "enemy"))
+	if target_type == "teleport":
+		_ranged_candidates.clear()
+		_ranged_candidate_idx = -1
+		var tp_tiles: Array[Vector2i] = _session.get_spell_target_tiles(spell_id)
+		_ranged_cursor_pos = tp_tiles[0] if not tp_tiles.is_empty() else _session.get_player_pos()
+	else:
+		_ranged_candidates = _session.get_targets_in_range(max_r)
+		if not _ranged_candidates.is_empty():
+			_ranged_candidate_idx = 0
+			_ranged_cursor_pos = _ranged_candidates[0].get("pos", _session.get_player_pos())
+		else:
+			_ranged_candidate_idx = -1
+			_ranged_cursor_pos = _hovered_tile if (_hovered_tile.x >= 0 and _session.is_in_bounds(_hovered_tile)) else _session.get_player_pos()
+	_play_sfx("ui_click")
+	_refresh_ranged_targeting_overlay()
+	return true
+
+
 func cancel_ranged_targeting() -> void:
 	_ranged_targeting_active = false
+	_targeting_spell_id = ""
 	_ranged_candidates.clear()
 	_ranged_candidate_idx = -1
 	_ranged_cursor_pos = Vector2i(-1, -1)
@@ -1476,7 +1590,11 @@ func set_ranged_cursor(tile_pos: Vector2i) -> void:
 func cycle_ranged_target() -> Dictionary:
 	if _session == null or not _ranged_targeting_active:
 		return {}
-	_ranged_candidates = _session.get_targets_in_range()
+	if not _targeting_spell_id.is_empty():
+		var sdef: Dictionary = _session.get_registry().get_spell(_targeting_spell_id)
+		_ranged_candidates = _session.get_targets_in_range(int(sdef.get("range", 4)))
+	else:
+		_ranged_candidates = _session.get_targets_in_range()
 	if _ranged_candidates.is_empty():
 		_ranged_candidate_idx = -1
 		_refresh_ranged_targeting_overlay()
@@ -1493,7 +1611,13 @@ func confirm_ranged_target(tile_pos: Vector2i = Vector2i(-1, -1)) -> Dictionary:
 	if _session == null:
 		return {"ok": false, "reason": "no_session"}
 	var target_tile: Vector2i = tile_pos if tile_pos.x >= 0 else _ranged_cursor_pos
-	var result: Dictionary = _session.ranged_attack_tile(target_tile)
+	var result: Dictionary = {}
+	if not _targeting_spell_id.is_empty():
+		result = _session.cast_spell(_targeting_spell_id, target_tile)
+		if bool(result.get("ok", false)):
+			cancel_ranged_targeting()
+	else:
+		result = _session.ranged_attack_tile(target_tile)
 	_play_sfx(String(result.get("sfx", "")))
 	_sync_all_views()
 	return result
@@ -1505,11 +1629,22 @@ func _refresh_ranged_targeting_overlay() -> void:
 	if not _ranged_targeting_active:
 		_world_renderer.call("set_targeting_overlay", false)
 		return
+	var ppos: Vector2i = _session.get_player_pos()
+	if not _targeting_spell_id.is_empty():
+		var range_tiles: Array[Vector2i] = _session.get_spell_target_tiles(_targeting_spell_id)
+		var los_tiles: Array[Vector2i] = []
+		var aoe_tiles: Array[Vector2i] = []
+		var los_clear: bool = false
+		if _ranged_cursor_pos.x >= 0 and _session.is_in_bounds(_ranged_cursor_pos) and _ranged_cursor_pos != ppos:
+			los_tiles = _session.get_line_tiles(ppos, _ranged_cursor_pos)
+			los_clear = range_tiles.has(_ranged_cursor_pos)
+			aoe_tiles = _session.get_spell_aoe_tiles(_targeting_spell_id, _ranged_cursor_pos)
+		_world_renderer.call("set_targeting_overlay", true, range_tiles, los_tiles, _ranged_cursor_pos, los_clear, aoe_tiles)
+		return
 	var info: Dictionary = _session.get_equipped_ranged_info()
 	if not bool(info.get("is_ranged", false)):
 		cancel_ranged_targeting()
 		return
-	var ppos: Vector2i = _session.get_player_pos()
 	var range_tiles: Array[Vector2i] = _session.get_ranged_tiles_in_range()
 	var los_tiles: Array[Vector2i] = []
 	var los_clear: bool = false
