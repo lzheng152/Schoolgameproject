@@ -1,0 +1,263 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/CharacterCreation.gd" id="1_cc"]
+
+[node name="CharacterCreation" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_cc")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.09, 0.13, 0.11, 1)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainPanel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(1060, 620)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterContainer/MainPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 22
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterContainer/MainPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "CHARACTER CREATION"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.84, 0.74, 1)
+theme_override_font_sizes/font_size = 14
+text = "Choose your Race, Class, and Run Mode — every skill, weapon, and spell remains learnable in the wild."
+horizontal_alignment = 1
+
+[node name="HeaderSep" type="HSeparator" parent="CenterContainer/MainPanel/Margin/RootVBox"]
+layout_mode = 2
+
+[node name="Columns" type="HBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="ConfigColumn" type="VBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="NameRow" type="HBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NameLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn/NameRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Name:"
+
+[node name="NameInput" type="LineEdit" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn/NameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Wanderer"
+
+[node name="SeedRow" type="HBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SeedLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn/SeedRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "World Seed:"
+
+[node name="SeedInput" type="LineEdit" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Leave blank for random seed"
+
+[node name="RunModeLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+layout_mode = 2
+text = "Run Mode:"
+
+[node name="RunModeRow" type="HBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StandardModeButton" type="Button" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn/RunModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Standard"
+
+[node name="PermadeathModeButton" type="Button" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn/RunModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Permadeath"
+
+[node name="RunModeDescription" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.82, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Standard: Collapsing returns you to camp so your homestead adventure continues."
+autowrap_mode = 3
+
+[node name="RaceLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+layout_mode = 2
+text = "Race:"
+
+[node name="RaceButtons" type="GridContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="ClassLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+layout_mode = 2
+text = "Class:"
+
+[node name="ClassButtons" type="GridContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/ConfigColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="PreviewSep" type="VSeparator" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns"]
+layout_mode = 2
+
+[node name="PreviewColumn" type="VBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="IdentityRow" type="HBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SpriteFrame" type="PanelContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn/IdentityRow"]
+custom_minimum_size = Vector2(104, 104)
+layout_mode = 2
+
+[node name="SpritePreview" type="TextureRect" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn/IdentityRow/SpriteFrame"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="IdentityText" type="VBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn/IdentityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="BuildTitleLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn/IdentityRow/IdentityText"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Wanderer — Human Warrior (Standard)"
+autowrap_mode = 3
+
+[node name="BuildLoreLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn/IdentityRow/IdentityText"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.85, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = ""
+autowrap_mode = 3
+
+[node name="StatsHeading" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.88, 0.62, 1)
+text = "Starting Stats"
+
+[node name="StatsPreviewLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = ""
+autowrap_mode = 3
+
+[node name="GearHeading" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.88, 0.62, 1)
+text = "Starting Gear"
+
+[node name="GearPreviewLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = ""
+autowrap_mode = 3
+
+[node name="FeatsHeading" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.88, 0.62, 1)
+text = "Feats"
+
+[node name="FeatsPreviewLabel" type="Label" parent="CenterContainer/MainPanel/Margin/RootVBox/Columns/PreviewColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = ""
+autowrap_mode = 3
+
+[node name="FooterSep" type="HSeparator" parent="CenterContainer/MainPanel/Margin/RootVBox"]
+layout_mode = 2
+
+[node name="ActionsRow" type="HBoxContainer" parent="CenterContainer/MainPanel/Margin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="BackButton" type="Button" parent="CenterContainer/MainPanel/Margin/RootVBox/ActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+text = "Back"
+
+[node name="RandomizeButton" type="Button" parent="CenterContainer/MainPanel/Margin/RootVBox/ActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+text = "Randomize"
+
+[node name="Spacer" type="Control" parent="CenterContainer/MainPanel/Margin/RootVBox/ActionsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StartRunButton" type="Button" parent="CenterContainer/MainPanel/Margin/RootVBox/ActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+text = "Start Run"

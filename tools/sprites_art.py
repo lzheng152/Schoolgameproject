@@ -718,8 +718,308 @@ PUTIT_PET_ROWS: List[str] = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# 12. Player Race Sprites (ADR-0001) — 32x32, 3/4 right-facing, 1px tinted
+#     outlines, transparent background, no baked shadows.
+# ---------------------------------------------------------------------------
+
+PLAYER_HUMAN_PALETTE: Dict[str, str] = {
+    "o": "#291c18",  # warm umber outline
+    "O": "#182d3b",  # deep slate-blue outline
+    "H": "#9c623d",  # hair highlight
+    "h": "#78462a",  # hair mid
+    "d": "#522d1a",  # hair shadow
+    "S": "#fce1c2",  # skin highlight
+    "s": "#f0c299",  # skin mid
+    "a": "#d49a74",  # skin shadow
+    "r": "#e88b82",  # rosy cheek
+    "e": "#1f1d29",  # eye dark
+    "w": "#fffaf2",  # eye specular
+    "T": "#4ca3cc",  # adventurer blue cloak highlight
+    "t": "#2e78a6",  # adventurer blue cloak mid
+    "c": "#1e547a",  # adventurer blue cloak shade
+    "L": "#c98b55",  # leather highlight
+    "l": "#9c6338",  # leather mid
+    "b": "#6b4024",  # leather dark / boots
+    "k": "#472918",  # boot sole
+    "m": "#e8d6b3",  # cream bedroll / shirt
+    "n": "#bfa980",  # bedroll shade
+    "g": "#f2cc59",  # brass buckle highlight
+    "G": "#ba8d2d",  # brass buckle shade
+}
+
+PLAYER_HUMAN_ROWS: List[str] = [
+    "................................",  # 0
+    "................................",  # 1
+    "................................",  # 2
+    "............ooooooo.............",  # 3
+    "..........ooHHHHHHhoo...........",  # 4
+    ".........oHHhhhhhHHhho..........",  # 5
+    "........oHhhhhhhhhhhddo.........",  # 6
+    "........ohhdhhhhhhhdddo.........",  # 7
+    ".......oohddhSSssshddoo.........",  # 8
+    ".......ohdhdSSssssshdo..........",  # 9
+    ".......ohddoSswesweSao..........",  # 10
+    "........oddoSsseaseSao..........",  # 11
+    ".........oooSrsssrSao...........",  # 12
+    ".........OOTaaaSSSaaOO..........",  # 13
+    ".....oooOOTTTTTTTTTTTOO.........",  # 14
+    "....ommnoOTTTTTtttttTTO.........",  # 15
+    "...omnnnoOTTTtttttttcTO.........",  # 16
+    "...oLLbloOOttttcttttccO.........",  # 17
+    "...oLllboOOTTTtmmLttccTO........",  # 18
+    "...oLllboOTttLllLlltcTTO........",  # 19
+    "...oLbboOOTttLllLlltcTsO........",  # 20
+    "....obboOTtccbbgGbbccTsO........",  # 21
+    ".....ooOOTtccLllLllccOO.........",  # 22
+    ".......OTtcccLllLllccO..........",  # 23
+    ".......OTtccclllLllccO..........",  # 24
+    "........OOccbbboobbbOO..........",  # 25
+    ".........oobbbboobbbbo..........",  # 26
+    ".........oobkkboobkkbo..........",  # 27
+    "..........ookkko.ookko..........",  # 28
+    "..........ooooo...oooo..........",  # 29
+    "................................",  # 30
+    "................................",  # 31
+]
+
+PLAYER_ELF_PALETTE: Dict[str, str] = {
+    "o": "#2c2824",  # soft charcoal-umber outline
+    "O": "#153624",  # deep forest-emerald outline
+    "H": "#f5ecd0",  # silver-blonde hair highlight
+    "h": "#dfd0a8",  # silver-blonde hair mid
+    "d": "#b39f74",  # hair shadow
+    "S": "#fff0de",  # fair skin highlight
+    "s": "#f2d4b8",  # fair skin mid
+    "a": "#d4ad8e",  # fair skin shadow
+    "r": "#f0a3a0",  # cheek tint
+    "e": "#214d3d",  # emerald eye
+    "w": "#ffffff",  # eye specular
+    "T": "#63bf7c",  # emerald cloak highlight
+    "t": "#399158",  # emerald cloak mid
+    "c": "#23633d",  # emerald cloak shade
+    "m": "#f0e8d5",  # ivory tunic highlight
+    "n": "#cfc3a9",  # ivory tunic shade
+    "g": "#f7d463",  # gold circlet / leaf clasp
+    "G": "#c2962f",  # gold shade
+    "b": "#4b5c42",  # sleek forest boots
+    "k": "#2d3b27",  # boot sole
+}
+
+PLAYER_ELF_ROWS: List[str] = [
+    "................................",  # 0
+    "................................",  # 1
+    "...........oooooooo.............",  # 2
+    ".........ooHHHHHHHHoo...........",  # 3
+    "........oHHhhhhhhhhHho..........",  # 4
+    "........oHggGggggGghho..........",  # 5
+    ".......oHhddddhhddddhho.........",  # 6
+    ".......oHhdhSSsssshddho.........",  # 7
+    ".....oooHhdSSsssssshdhoo........",  # 8
+    "....oSSooHoSswesweSaoSSo........",  # 9
+    ".....ooaoHoSsseaseSaoao.........",  # 10
+    ".......oHdoSrsssrSaoHo..........",  # 11
+    ".......oHddoaaSSSaaodo..........",  # 12
+    "......oHddOOTTTgGTTTOO..........",  # 13
+    "......oHdOOTTTttttTTTTO.........",  # 14
+    "......oHoOTTTttmmtttcTTO........",  # 15
+    "......ooOOTtccmmmmtccTTO........",  # 16
+    ".......OOTtccmmnnmmccTsO........",  # 17
+    ".......OTtccmmgGgnmccTsO........",  # 18
+    "......OOTtccmmnnnnmccOO.........",  # 19
+    "......OTtcccmmnnnnmccO..........",  # 20
+    ".....OOTtcccmmnnnnmccO..........",  # 21
+    ".....OTtcccmnnnmmnnccO..........",  # 22
+    "......OOtccmnnnmmnnccO..........",  # 23
+    ".......OOccbbbooobbbOO..........",  # 24
+    ".........oobbbboobbbbo..........",  # 25
+    ".........oobbbboobbbbo..........",  # 26
+    ".........oobkkboobkkbo..........",  # 27
+    "..........ookkko.ookko..........",  # 28
+    "..........ooooo...oooo..........",  # 29
+    "................................",  # 30
+    "................................",  # 31
+]
+
+PLAYER_DWARF_PALETTE: Dict[str, str] = {
+    "o": "#291b14",  # deep iron-umber outline
+    "O": "#222933",  # steel-slate outline
+    "M": "#b8c7d4",  # steel helm highlight
+    "m": "#8293a3",  # steel helm mid
+    "n": "#546373",  # steel helm shade
+    "g": "#f0c24d",  # gold brow band / buckle
+    "G": "#b58424",  # gold shade
+    "S": "#f7cca8",  # ruddy skin highlight
+    "s": "#e3a781",  # ruddy skin mid
+    "a": "#bd7d5b",  # skin shadow
+    "e": "#1c1a24",  # eye dark
+    "w": "#fffaf0",  # eye specular
+    "B": "#db6d32",  # copper beard highlight
+    "b": "#b34d1d",  # copper beard mid
+    "d": "#7d3112",  # copper beard shadow
+    "R": "#b34b3b",  # russet tunic highlight
+    "r": "#873327",  # russet tunic mid
+    "c": "#5c2019",  # russet tunic shade
+    "L": "#7a5338",  # heavy leather belt / boots
+    "k": "#452b1a",  # boot sole / deep leather
+}
+
+PLAYER_DWARF_ROWS: List[str] = [
+    "................................",  # 0
+    "................................",  # 1
+    "................................",  # 2
+    "................................",  # 3
+    "................................",  # 4
+    "...........OOOOOOOO.............",  # 5
+    ".........OOMMMMMMMMOO...........",  # 6
+    "........OMMmmmmmmmmnnO..........",  # 7
+    ".......OOMggggggggggnOO.........",  # 8
+    ".......OmmnGGGGGGGGnmnO.........",  # 9
+    ".......OnnoSSsssssSOnnO.........",  # 10
+    ".......oBboSswesweSaoBo.........",  # 11
+    ".......oBBoSsseaseSaBBo.........",  # 12
+    "......ooBBBoBBBBBBBoBBoo........",  # 13
+    ".....OORoBBbBBbBBbBBboROO.......",  # 14
+    "....OORRoBBbBBbBBbBBboRROO......",  # 15
+    "...OORRRroBbdBBbBBbdboRRmMO.....",  # 16
+    "...OMmRRRroBbdBBbdBboRRmmMO.....",  # 17
+    "...OMmnRRrroBbdBbdboRRrnnMO.....",  # 18
+    "...OnnnRRrrroBddBboRRrrnsO......",  # 19
+    "....OOcRRrrrroBdboRRrrrnsO......",  # 20
+    ".....OcLLLLLLgGggLLLLLLcO.......",  # 21
+    ".....OcRRrrrrrLLrrrrrRRcO.......",  # 22
+    ".....OccRRrrrrccrrrrRRccO.......",  # 23
+    "......OOccLLLLooLLLLccOO........",  # 24
+    ".......ooLLLLLooLLLLLoo.........",  # 25
+    ".......ookkkkko.kkkkkoo.........",  # 26
+    ".......ookkkkko.kkkkkoo.........",  # 27
+    "........ooooooo.oooooo..........",  # 28
+    "................................",  # 29
+    "................................",  # 30
+    "................................",  # 31
+]
+
+PLAYER_BEASTKIN_PALETTE: Dict[str, str] = {
+    "o": "#2b1914",  # warm dark umber outline
+    "O": "#3d1216",  # deep crimson outline
+    "F": "#e8a85a",  # tawny fur highlight
+    "f": "#c78038",  # tawny fur mid
+    "d": "#8f5120",  # tawny fur shadow
+    "p": "#f2b8a2",  # inner ear pink-cream
+    "M": "#faebd2",  # cream muzzle / tail tip
+    "m": "#dec7a2",  # cream shade
+    "e": "#21191a",  # eye dark
+    "y": "#f7d44c",  # amber eye glint
+    "w": "#fffaf0",  # eye specular
+    "R": "#d94343",  # crimson scarf highlight
+    "r": "#a8282c",  # crimson scarf mid
+    "c": "#75191e",  # crimson scarf shade
+    "V": "#66584b",  # dark hide vest highlight
+    "v": "#4a3e35",  # dark hide vest mid
+    "k": "#2e2620",  # hide shadow / boots
+    "g": "#e6bc55",  # fang / clasp
+}
+
+PLAYER_BEASTKIN_ROWS: List[str] = [
+    "................................",  # 0
+    "................................",  # 1
+    ".........oo........oo...........",  # 2
+    "........oFfo......oFfo..........",  # 3
+    "........oFpfooooooFpfo..........",  # 4
+    "........oFpfFFffffFpfo..........",  # 5
+    "........oFFffffffffddo..........",  # 6
+    ".......ooFfffffffffddoo.........",  # 7
+    ".......oFffFFfffFFffddo.........",  # 8
+    ".......oFdfFMMmmmMFfdo..........",  # 9
+    ".......oFdoMwyeMyeMmdo..........",  # 10
+    "........odoMmmmommmMdo..........",  # 11
+    ".........ooMmmmmmmMmo...........",  # 12
+    ".........OORRRRrrrRROO..........",  # 13
+    "........OORRRRRrrrrRRRO.........",  # 14
+    ".......OORRrRRRrrrrccRRO........",  # 15
+    "....oooOORrVVVVVVVVrcRRO........",  # 16
+    "...oMMmoOORVVvvvvVVrcRRO........",  # 17
+    "..oMMFfo.oOVVvgvvVVrcfFo........",  # 18
+    "..oFFffo..oVVvvvvVVccfFo........",  # 19
+    "..oFffdo..oVVvvvvVVccoo.........",  # 20
+    "...offddooOVVkkkkVVcO...........",  # 21
+    "....oodddoOVVvvvvVVcO...........",  # 22
+    "......oooo.oVVvvVVvo............",  # 23
+    "...........oVVvvVVvo............",  # 24
+    "..........ooFFooFFoo............",  # 25
+    "..........oFffooFffo............",  # 26
+    "..........okkkookkko............",  # 27
+    "..........okkkookkko............",  # 28
+    "..........oooo..oooo............",  # 29
+    "................................",  # 30
+    "................................",  # 31
+]
+
+PLAYER_FAIRY_PALETTE: Dict[str, str] = {
+    "o": "#342442",  # deep plum-violet outline
+    "O": "#24435c",  # deep starlight-cyan outline
+    "W": "#e3faff",  # wing gossamer bright
+    "w": "#a8e6ff",  # wing gossamer cyan
+    "u": "#c9b5ff",  # wing gossamer lavender
+    "H": "#f2a7d8",  # rose-lilac hair highlight
+    "h": "#cf76b4",  # rose-lilac hair mid
+    "d": "#944982",  # rose-lilac hair shade
+    "f": "#fff380",  # blossom crown yellow
+    "p": "#ff85b3",  # blossom crown pink
+    "S": "#fff2e6",  # porcelain skin highlight
+    "s": "#f7d9c4",  # porcelain skin mid
+    "a": "#dbb098",  # porcelain skin shadow
+    "e": "#2e2454",  # deep violet eye
+    "i": "#ffffff",  # eye specular
+    "T": "#d4e8ff",  # starlight dress highlight
+    "t": "#94bdf2",  # starlight dress mid
+    "c": "#6086cc",  # starlight dress shade
+    "g": "#ffe57f",  # starlight sash
+}
+
+PLAYER_FAIRY_ROWS: List[str] = [
+    "................................",  # 0
+    "................................",  # 1
+    "................................",  # 2
+    "............ooooooo.............",  # 3
+    "..........ooHpfffpHoo...........",  # 4
+    ".........oHHhhhhhhhHho..........",  # 5
+    "........oHhhhhhhhhhhddo.........",  # 6
+    "........oHhdSSsssshdhdo.........",  # 7
+    "...OOOO.oHdSSsssssshddo.........",  # 8
+    "..OWWWwOoHoSsiesieSahdo.........",  # 9
+    ".OWWWwwuOooSsssasSSahdo.........",  # 10
+    ".OWWwwwuuOo.oSssssSooo..........",  # 11
+    "..OWwwuuuOO..ooSSSoo............",  # 12
+    "...OOwuuOOTTTTTTTTO.............",  # 13
+    "....OOuOOTTTgggTTTTO............",  # 14
+    "...OOuuOOTTTtttTTTTO............",  # 15
+    "..OWwuuOOTtttttctTsO............",  # 16
+    "..OWwuOOTtttttttccSO............",  # 17
+    "...OOuOOTttTtttTccOO............",  # 18
+    "....OOOOTtTTtTTtccO.............",  # 19
+    ".......OTtTTtTTtccO.............",  # 20
+    ".......OOTtTtTtccOO.............",  # 21
+    "........OOccccccOO..............",  # 22
+    "..........oSSooSSo..............",  # 23
+    "..........oSSooSSo..............",  # 24
+    "..........oTTooTTo..............",  # 25
+    "...........oo..oo...............",  # 26
+    "................................",  # 27
+    "................................",  # 28
+    "................................",  # 29
+    "................................",  # 30
+    "................................",  # 31
+]
+
+
 SPRITES = {
     "player.png": (PLAYER_ROWS, PLAYER_PALETTE),
+    "player_human.png": (PLAYER_HUMAN_ROWS, PLAYER_HUMAN_PALETTE),
+    "player_elf.png": (PLAYER_ELF_ROWS, PLAYER_ELF_PALETTE),
+    "player_dwarf.png": (PLAYER_DWARF_ROWS, PLAYER_DWARF_PALETTE),
+    "player_beastkin.png": (PLAYER_BEASTKIN_ROWS, PLAYER_BEASTKIN_PALETTE),
+    "player_fairy.png": (PLAYER_FAIRY_ROWS, PLAYER_FAIRY_PALETTE),
     "forest_slime.png": (FOREST_SLIME_ROWS, FOREST_SLIME_PALETTE),
     "goblin_raider.png": (GOBLIN_RAIDER_ROWS, GOBLIN_RAIDER_PALETTE),
     "cave_golem.png": (CAVE_GOLEM_ROWS, CAVE_GOLEM_PALETTE),
