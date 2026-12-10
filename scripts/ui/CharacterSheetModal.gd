@@ -11,7 +11,7 @@ const FloatingWindowFrameScript := preload("res://scripts/ui/FloatingWindowFrame
 const MinimalistTheme := preload("res://scripts/ui/MinimalistTheme.gd")
 
 const DEFAULT_WINDOW_POS: Vector2 = Vector2(36, 70)
-const DEFAULT_WINDOW_SIZE: Vector2 = Vector2(588, 536)
+const DEFAULT_WINDOW_SIZE: Vector2 = Vector2(588, 560)
 
 var _window_frame: PanelContainer = null
 var _identity_label: Label = null
@@ -84,7 +84,7 @@ func _build_ui() -> void:
 	columns.add_child(skill_col)
 
 	var skill_hdr: Label = Label.new()
-	skill_hdr.text = "SKILLS (8)"
+	skill_hdr.text = "SKILLS (%d)" % CharacterProgressionScript.SKILL_ORDER.size()
 	MinimalistTheme.style_label(skill_hdr, 12, "accent")
 	skill_col.add_child(skill_hdr)
 

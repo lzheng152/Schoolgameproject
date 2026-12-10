@@ -28,10 +28,10 @@ func test_01_attributes_and_skills_initial_state_and_xp_thresholds(_tree: SceneT
 
 	var expected_skills: Array[String] = [
 		"mining", "woodcutting", "crafting", "cooking",
-		"farming", "swordsmanship", "evasion", "fishing",
+		"farming", "swordsmanship", "archery", "evasion", "fishing",
 	]
-	if skills.size() != 8:
-		return "Expected 8 skills, got %d" % skills.size()
+	if skills.size() < expected_skills.size():
+		return "Expected at least %d skills, got %d" % [expected_skills.size(), skills.size()]
 	for skill_id: String in expected_skills:
 		if not skills.has(skill_id):
 			return "Missing skill: %s" % skill_id

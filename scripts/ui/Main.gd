@@ -72,6 +72,10 @@ var _hovered_tile: Vector2i = Vector2i(-1, -1)
 var _build_placement_active: bool = false
 var _build_structure_id: String = ""
 var _build_cursor_pos: Vector2i = Vector2i.ZERO
+var _ranged_targeting_active: bool = false
+var _ranged_cursor_pos: Vector2i = Vector2i(-1, -1)
+var _ranged_candidates: Array[Dictionary] = []
+var _ranged_candidate_idx: int = -1
 var _save_file_path: String = GameSessionScript.DEFAULT_SAVE_PATH
 var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
@@ -1081,6 +1085,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pause_menu_modal.call("close_controls")
 			else:
 				close_pause_menu()
+		elif _ranged_targeting_active:
+			_play_sfx("ui_click")
+			cancel_ranged_targeting()
 		elif _build_placement_active:
 			_play_sfx("ui_click")
 			cancel_build_placement()
@@ -1121,7 +1128,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		var shortcut_ev: InputEventKey = event as InputEventKey
 		if shortcut_ev.pressed and not shortcut_ev.echo:
 			if shortcut_ev.keycode == KEY_TAB or shortcut_ev.physical_keycode == KEY_TAB:
-				toggle_widget_manager()
+				if _ranged_targeting_active:
+					cycle_ranged_target()
+				else:
+					toggle_widget_manager()
+				get_viewport().set_input_as_handled()
+				return
+			if shortcut_ev.keycode == KEY_T or shortcut_ev.physical_keycode == KEY_T or shortcut_ev.keycode == KEY_X or shortcut_ev.physical_keycode == KEY_X:
+				toggle_ranged_targeting()
 				get_viewport().set_input_as_handled()
 				return
 			if shortcut_ev.keycode == KEY_P or shortcut_ev.physical_keycode == KEY_P:
@@ -1132,6 +1146,48 @@ func _unhandled_input(event: InputEvent) -> void:
 				execute_toggle_mount()
 				get_viewport().set_input_as_handled()
 				return
+	if _ranged_targeting_active:
+		if event is InputEventMouseMotion:
+			var world_pos: Vector2 = _world_renderer.get_global_mouse_position()
+			var tpos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+			set_ranged_cursor(tpos)
+			hover_tile(tpos)
+			return
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				var world_pos: Vector2 = _world_renderer.get_global_mouse_position()
+				var tpos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+				set_ranged_cursor(tpos)
+				confirm_ranged_target(tpos)
+				get_viewport().set_input_as_handled()
+				return
+			if mb.button_index == MOUSE_BUTTON_RIGHT:
+				_play_sfx("ui_click")
+				cancel_ranged_targeting()
+				get_viewport().set_input_as_handled()
+				return
+		if event.is_action_pressed("move_up"):
+			set_ranged_cursor(_ranged_cursor_pos + Vector2i(0, -1))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_down"):
+			set_ranged_cursor(_ranged_cursor_pos + Vector2i(0, 1))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_left"):
+			set_ranged_cursor(_ranged_cursor_pos + Vector2i(-1, 0))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_right"):
+			set_ranged_cursor(_ranged_cursor_pos + Vector2i(1, 0))
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("wait_turn"):
+			confirm_ranged_target(_ranged_cursor_pos)
+			get_viewport().set_input_as_handled()
+			return
+		return
 	if _build_placement_active:
 		if event is InputEventMouseMotion:
 			var world_pos: Vector2 = _world_renderer.get_global_mouse_position()
@@ -1178,12 +1234,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var world_pos: Vector2 = get_global_mouse_position()
+			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+			var ent: Dictionary = _session.get_entity_at(tile_pos)
+			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy":
+				var r_info: Dictionary = _session.get_equipped_ranged_info()
+				if bool(r_info.get("is_ranged", false)):
+					confirm_ranged_target(tile_pos)
+					get_viewport().set_input_as_handled()
+					return
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 			var world_pos: Vector2 = get_global_mouse_position()
 			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
 			var ent: Dictionary = _session.get_entity_at(tile_pos)
 			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy":
 				execute_toggle_auto_combat(String(ent.get("uid", "")))
+				get_viewport().set_input_as_handled()
+				return
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var world_pos: Vector2 = get_global_mouse_position()
+			var tile_pos: Vector2i = _world_renderer.call("world_to_tile", world_pos)
+			var ent: Dictionary = _session.get_entity_at(tile_pos)
+			if not ent.is_empty() and String(ent.get("kind", "")) == "enemy" and bool(_session.can_melee_attack_pos(tile_pos)):
+				execute_attack_enemy(String(ent.get("uid", "")))
 				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventKey:
@@ -1239,6 +1313,13 @@ func execute_move(dir: Vector2i) -> Dictionary:
 	_play_sfx(String(result.get("sfx", "")))
 	if String(result.get("action", "")) == "open_chest":
 		open_chest_modal(result["pos"] as Vector2i)
+	_sync_all_views()
+	return result
+
+
+func execute_attack_enemy(enemy_uid: String) -> Dictionary:
+	var result: Dictionary = _session.attack_enemy(enemy_uid)
+	_play_sfx(String(result.get("sfx", "")))
 	_sync_all_views()
 	return result
 
@@ -1329,12 +1410,125 @@ func _on_auto_combat_tick() -> void:
 
 
 # ============================================================================
+# RANGED GRID TARGETING UX
+# ============================================================================
+func is_ranged_targeting_active() -> bool:
+	return _ranged_targeting_active
+
+
+func get_ranged_targeting_state() -> Dictionary:
+	return {
+		"active": _ranged_targeting_active,
+		"cursor": _ranged_cursor_pos,
+		"candidate_count": _ranged_candidates.size(),
+		"candidate_index": _ranged_candidate_idx,
+	}
+
+
+func toggle_ranged_targeting() -> bool:
+	if _ranged_targeting_active:
+		cancel_ranged_targeting()
+		return false
+	return enter_ranged_targeting()
+
+
+func enter_ranged_targeting() -> bool:
+	if _session == null:
+		return false
+	var info: Dictionary = _session.get_equipped_ranged_info()
+	if not bool(info.get("is_ranged", false)):
+		_play_sfx("bump")
+		_show_toast("Equip a bow or throwing knives to aim.", true)
+		return false
+	if _build_placement_active:
+		cancel_build_placement()
+	_ranged_targeting_active = true
+	_ranged_candidates = _session.get_targets_in_range()
+	if not _ranged_candidates.is_empty():
+		_ranged_candidate_idx = 0
+		_ranged_cursor_pos = _ranged_candidates[0].get("pos", _session.get_player_pos())
+	else:
+		_ranged_candidate_idx = -1
+		_ranged_cursor_pos = _hovered_tile if (_hovered_tile.x >= 0 and _session.is_in_bounds(_hovered_tile)) else _session.get_player_pos()
+	_play_sfx("ui_click")
+	_refresh_ranged_targeting_overlay()
+	return true
+
+
+func cancel_ranged_targeting() -> void:
+	_ranged_targeting_active = false
+	_ranged_candidates.clear()
+	_ranged_candidate_idx = -1
+	_ranged_cursor_pos = Vector2i(-1, -1)
+	if _world_renderer != null:
+		_world_renderer.call("set_targeting_overlay", false)
+
+
+func set_ranged_cursor(tile_pos: Vector2i) -> void:
+	if _session == null or not _ranged_targeting_active:
+		return
+	if not _session.is_in_bounds(tile_pos):
+		return
+	_ranged_cursor_pos = tile_pos
+	_refresh_ranged_targeting_overlay()
+
+
+func cycle_ranged_target() -> Dictionary:
+	if _session == null or not _ranged_targeting_active:
+		return {}
+	_ranged_candidates = _session.get_targets_in_range()
+	if _ranged_candidates.is_empty():
+		_ranged_candidate_idx = -1
+		_refresh_ranged_targeting_overlay()
+		return {}
+	_ranged_candidate_idx = (_ranged_candidate_idx + 1) % _ranged_candidates.size()
+	var chosen: Dictionary = _ranged_candidates[_ranged_candidate_idx]
+	_ranged_cursor_pos = chosen.get("pos", _session.get_player_pos())
+	_play_sfx("ui_click")
+	_refresh_ranged_targeting_overlay()
+	return chosen
+
+
+func confirm_ranged_target(tile_pos: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	if _session == null:
+		return {"ok": false, "reason": "no_session"}
+	var target_tile: Vector2i = tile_pos if tile_pos.x >= 0 else _ranged_cursor_pos
+	var result: Dictionary = _session.ranged_attack_tile(target_tile)
+	_play_sfx(String(result.get("sfx", "")))
+	_sync_all_views()
+	return result
+
+
+func _refresh_ranged_targeting_overlay() -> void:
+	if _world_renderer == null or _session == null:
+		return
+	if not _ranged_targeting_active:
+		_world_renderer.call("set_targeting_overlay", false)
+		return
+	var info: Dictionary = _session.get_equipped_ranged_info()
+	if not bool(info.get("is_ranged", false)):
+		cancel_ranged_targeting()
+		return
+	var ppos: Vector2i = _session.get_player_pos()
+	var range_tiles: Array[Vector2i] = _session.get_ranged_tiles_in_range()
+	var los_tiles: Array[Vector2i] = []
+	var los_clear: bool = false
+	if _ranged_cursor_pos.x >= 0 and _session.is_in_bounds(_ranged_cursor_pos) and _ranged_cursor_pos != ppos:
+		los_tiles = _session.get_line_tiles(ppos, _ranged_cursor_pos)
+		los_clear = bool(_session.has_line_of_sight(ppos, _ranged_cursor_pos)) and range_tiles.has(_ranged_cursor_pos)
+	_world_renderer.call("set_targeting_overlay", true, range_tiles, los_tiles, _ranged_cursor_pos, los_clear)
+
+
+# ============================================================================
 # VIEW SYNCHRONIZATION
 # ============================================================================
 func _sync_all_views() -> void:
 	var popups: Array[Dictionary] = _session.pop_floating_popups()
 	if not popups.is_empty():
 		_world_renderer.call("add_popups", popups)
+	if _ranged_targeting_active:
+		_ranged_candidates = _session.get_targets_in_range()
+		_refresh_ranged_targeting_overlay()
 	_world_renderer.call("refresh")
 	_camera.position = _world_renderer.call("get_player_world_position")
 	_update_night_tint()

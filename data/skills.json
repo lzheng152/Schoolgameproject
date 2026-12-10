@@ -6,6 +6,7 @@
     { "id": "cooking", "display_name": "Cooking", "parent_attribute": "learning" },
     { "id": "farming", "display_name": "Farming", "parent_attribute": "endurance" },
     { "id": "swordsmanship", "display_name": "Swordsmanship", "parent_attribute": "strength" },
+    { "id": "archery", "display_name": "Archery", "parent_attribute": "perception" },
     { "id": "evasion", "display_name": "Evasion", "parent_attribute": "dexterity" },
     { "id": "fishing", "display_name": "Fishing", "parent_attribute": "perception" }
   ]

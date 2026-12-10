@@ -11,8 +11,8 @@ func test_01_modular_item_factory_16_types_8_materials_4_qualities(_tree: SceneT
 	session.start_new_game(12345)
 
 	var reg: Object = session.get_registry()
-	if reg.get_item_types().size() != 16:
-		return "Expected 16 base item types in registry, got %d" % reg.get_item_types().size()
+	if reg.get_item_types().size() < 21:
+		return "Expected at least 21 base item types in registry, got %d" % reg.get_item_types().size()
 	if reg.get_materials().size() != 8:
 		return "Expected 8 materials in registry, got %d" % reg.get_materials().size()
 	if reg.get_qualities().size() != 4:

@@ -98,6 +98,9 @@ func create_item(
 
 	var stack_key: String = "%s:%s:%s:%s" % [base_type_id, material_id, quality_id, variant_id]
 	var uid: String = stack_key if stackable else _allocate_uid()
+	var weapon_reach: int = maxi(1, int(type_def.get("reach", 1)))
+	var scaling_attr: String = String(type_def.get("scaling_attribute", "strength" if equip_slot == "weapon" else ""))
+	var crit_bonus: float = float(type_def.get("crit_bonus", 0.0))
 
 	var item: Dictionary = {
 		"uid": uid,
@@ -121,12 +124,19 @@ func create_item(
 		"dv": dv,
 		"pv": pv,
 		"pen": pen,
+		"reach": weapon_reach,
+		"scaling_attribute": scaling_attr,
+		"crit_bonus": crit_bonus,
 		"durability": max_durability,
 		"max_durability": max_durability,
 		"weight": weight,
 		"value": value,
 		"stackable": stackable,
 		"count": safe_count,
+		"ranged": bool(type_def.get("ranged", false)),
+		"range": int(type_def.get("range", 0)),
+		"ammo_type": String(type_def.get("ammo_type", "")),
+		"consumes_self": bool(type_def.get("consumes_self", false)),
 		"description": String(overrides.get("description", type_def.get("description", ""))),
 	}
 
@@ -212,7 +222,26 @@ static func format_tooltip(item: Dictionary) -> String:
 		combat_parts.append("DV: %+d" % int(item.get("dv", 0)))
 		combat_parts.append("PV: %+d" % int(item.get("pv", 0)))
 		combat_parts.append("Pen: %d" % int(item.get("pen", 0)))
+		var item_reach: int = int(item.get("reach", 1))
+		if slot == "weapon" and item_reach > 1:
+			combat_parts.append("Reach: %d tiles" % item_reach)
+		var wep_range: int = int(item.get("range", 0))
+		if wep_range > 0:
+			combat_parts.append("Range: %d" % wep_range)
 		lines.append("Stats: " + "  |  ".join(combat_parts))
+		if slot == "weapon":
+			var traits: PackedStringArray = PackedStringArray()
+			if String(item.get("scaling_attribute", "")) == "dexterity":
+				traits.append("Agile (Dexterity)")
+			if float(item.get("crit_bonus", 0.0)) > 0.0:
+				traits.append("Keen Criticals")
+			if not traits.is_empty():
+				lines.append("Traits: " + ", ".join(traits))
+		var ammo_t: String = String(item.get("ammo_type", ""))
+		if not ammo_t.is_empty():
+			lines.append("Ammo: %s" % ammo_t.capitalize())
+		elif bool(item.get("consumes_self", false)):
+			lines.append("Thrown: Consumes 1 from stack per throw.")
 
 	var max_dur: int = int(item.get("max_durability", 0))
 	if max_dur > 0:

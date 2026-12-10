@@ -27,6 +27,7 @@ const SKILL_ORDER: Array[String] = [
 	"cooking",
 	"farming",
 	"swordsmanship",
+	"archery",
 	"evasion",
 	"fishing",
 ]
@@ -263,4 +264,17 @@ func from_dict(data: Dictionary) -> void:
 					"xp": float(d.get("xp", 0.0)),
 					"required_xp": int(d.get("required_xp", required_xp_for_level(lv))),
 					"potential": clampf(float(d.get("potential", INITIAL_POTENTIAL)), MIN_POTENTIAL, MAX_POTENTIAL),
+				}
+			else:
+				var fallback_parent: String = "perception" if skill_id == "archery" else "strength"
+				var fallback_short: String = "PER" if fallback_parent == "perception" else "STR"
+				_skills[skill_id] = {
+					"id": skill_id,
+					"display_name": skill_id.capitalize(),
+					"parent_attribute": fallback_parent,
+					"parent_short_name": fallback_short,
+					"level": INITIAL_LEVEL,
+					"xp": 0.0,
+					"required_xp": required_xp_for_level(INITIAL_LEVEL),
+					"potential": INITIAL_POTENTIAL,
 				}
