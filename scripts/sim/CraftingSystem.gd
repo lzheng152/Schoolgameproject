@@ -241,6 +241,9 @@ static func build_preview(
 			stat_parts.append("DV %+d" % int(sample_item.get("dv", 0)))
 			stat_parts.append("PV %+d" % int(sample_item.get("pv", 0)))
 			stat_parts.append("Pen %d" % int(sample_item.get("pen", 0)))
+			var sample_reach: int = int(sample_item.get("reach", 1))
+			if String(sample_item.get("equip_slot", "")) == "weapon" and sample_reach > 1:
+				stat_parts.append("Reach %d" % sample_reach)
 			lines.append("  " + " | ".join(stat_parts))
 			lines.append("  Durability: %d  |  Weight: %.2f kg" % [int(sample_item.get("max_durability", 0)), float(sample_item.get("weight", 0.0))])
 		else:

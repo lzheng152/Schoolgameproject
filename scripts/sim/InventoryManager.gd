@@ -207,11 +207,15 @@ func get_equipment_bonuses() -> Dictionary:
 		"pv": total_pv,
 		"pen": total_pen,
 		"power": total_power,
+		"weapon_base_type_id": String(weapon.get("base_type_id", "")),
 		"weapon_dice_count": int(weapon.get("dice_count", 1)),
 		"weapon_dice_sides": int(weapon.get("dice_sides", 4)),
 		"weapon_dice_bonus": int(weapon.get("dice_bonus", 0)),
 		"weapon_dice_str": String(weapon.get("dice_str", "1d4")),
 		"weapon_name": String(weapon.get("display_name", "Unarmed")),
+		"weapon_reach": maxi(1, int(weapon.get("reach", 1))),
+		"weapon_scaling_attribute": String(weapon.get("scaling_attribute", "strength")),
+		"weapon_crit_bonus": float(weapon.get("crit_bonus", 0.0)),
 	}
 
 
@@ -332,13 +336,13 @@ static func normalize_item(raw: Dictionary) -> Dictionary:
 	var item: Dictionary = raw.duplicate(true)
 	for int_key: String in [
 		"hardness", "power", "dice_count", "dice_sides", "dice_bonus",
-		"dv", "pv", "pen", "durability", "max_durability", "value", "count",
+		"dv", "pv", "pen", "reach", "durability", "max_durability", "value", "count",
 		"nutrition", "quality_tier", "yield_bonus", "nutrition_bonus",
 		"cooking_skill_used",
 	]:
 		if item.has(int_key):
 			item[int_key] = int(item[int_key])
-	for float_key: String in ["weight", "attribute_xp", "potential_restore"]:
+	for float_key: String in ["weight", "attribute_xp", "potential_restore", "crit_bonus"]:
 		if item.has(float_key):
 			item[float_key] = float(item[float_key])
 	if item.has("stackable"):

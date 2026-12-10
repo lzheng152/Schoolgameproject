@@ -39,10 +39,12 @@ static func compute_dodge_chance(effective_hit: int, effective_dv: int) -> float
 	return clampf(float(effective_dv) / denom, 0.0, MAX_DODGE_CHANCE)
 
 
-static func compute_crit_chance(attacker_perception: int, defender_dazed: bool, defender_asleep: bool) -> float:
+static func compute_crit_chance(attacker_perception: int, defender_dazed: bool, defender_asleep: bool, crit_bonus: float = 0.0) -> float:
 	if defender_asleep:
 		return 1.0
 	var base: float = clampf(BASE_CRIT_CHANCE + float(maxi(0, attacker_perception)) * CRIT_PER_PERCEPTION, BASE_CRIT_CHANCE, MAX_BASE_CRIT_CHANCE)
+	if crit_bonus > 0.0:
+		base = clampf(base + crit_bonus, BASE_CRIT_CHANCE, 0.85)
 	if defender_dazed:
 		return clampf(base + DAZED_CRIT_BONUS, BASE_CRIT_CHANCE, 0.95)
 	return base
@@ -142,9 +144,10 @@ static func resolve_attack(
 
 	# Post-hit Critical Check
 	var perception: int = int(atk.get("perception", 1))
+	var crit_bonus: float = float(atk.get("crit_bonus", 0.0))
 	var def_dazed: bool = bool(defn.get("dazed", false))
 	var def_asleep: bool = bool(defn.get("asleep", false))
-	var crit_chance: float = compute_crit_chance(perception, def_dazed, def_asleep)
+	var crit_chance: float = compute_crit_chance(perception, def_dazed, def_asleep, crit_bonus)
 	var crit_roll: float = rng.randf()
 	var is_crit: bool = crit_roll < crit_chance
 

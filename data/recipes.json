@@ -251,6 +251,48 @@
       "description": "Lightweight armor-piercing blade with bonus Evasion (DV)."
     },
     {
+      "id": "anvil_greataxe",
+      "display_name": "Forged Greataxe",
+      "station": "anvil",
+      "output_type_id": "greataxe",
+      "output_count": 1,
+      "allowed_materials": ["copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 28.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 2 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 3 }
+      ],
+      "description": "Heavy two-handed battle axe forged on an Anvil for devastating melee power."
+    },
+    {
+      "id": "anvil_mace",
+      "display_name": "Forged Mace",
+      "station": "anvil",
+      "output_type_id": "mace",
+      "output_count": 1,
+      "allowed_materials": ["stone", "copper", "bronze", "iron", "steel", "silver", "mithril"],
+      "default_material": "copper",
+      "rolls_quality": true,
+      "turns": 5,
+      "stamina_cost": 3,
+      "base_xp": 24.0,
+      "inputs": [
+        { "base_type_id": "log", "material_id": "wood", "count": 1 },
+        { "base_type_id": "ingot", "material_id": "$selected", "count": 2 }
+      ],
+      "material_inputs": {
+        "stone": [
+          { "base_type_id": "log", "material_id": "wood", "count": 1 },
+          { "base_type_id": "ore", "material_id": "stone", "count": 2 }
+        ]
+      },
+      "description": "Armor-crushing flanged mace forged on an Anvil with high Armor Penetration."
+    },
+    {
       "id": "anvil_armor",
       "display_name": "Forged Cuirass",
       "station": "anvil",
