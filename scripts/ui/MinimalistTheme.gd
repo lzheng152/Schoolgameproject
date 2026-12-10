@@ -18,6 +18,7 @@ const COLOR_TEXT_MUTED: Color = Color(0.70, 0.67, 0.60, 1.0)
 const COLOR_ACCENT: Color = Color(0.90, 0.78, 0.52, 1.0)
 
 const COLOR_HP: Color = Color(0.86, 0.28, 0.26, 0.94)
+const COLOR_MP: Color = Color(0.36, 0.56, 0.94, 0.94)
 const COLOR_STAMINA: Color = Color(0.32, 0.76, 0.48, 0.94)
 const COLOR_HUNGER: Color = Color(0.88, 0.64, 0.26, 0.94)
 const COLOR_XP: Color = Color(0.46, 0.72, 0.90, 0.94)
@@ -46,6 +47,7 @@ static func get_palette() -> Dictionary:
 		"text_muted": COLOR_TEXT_MUTED,
 		"accent": COLOR_ACCENT,
 		"hp": COLOR_HP,
+		"mp": COLOR_MP,
 		"stamina": COLOR_STAMINA,
 		"hunger": COLOR_HUNGER,
 		"xp": COLOR_XP,

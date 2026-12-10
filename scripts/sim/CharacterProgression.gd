@@ -99,6 +99,26 @@ func get_skill_level(skill_id: String) -> int:
 	return int((_skills.get(skill_id, {}) as Dictionary).get("level", INITIAL_LEVEL))
 
 
+func apply_attribute_modifier(attr_id: String, delta: int) -> bool:
+	if not _attributes.has(attr_id) or delta == 0:
+		return false
+	var entry: Dictionary = _attributes[attr_id]
+	var new_lv: int = maxi(1, int(entry["level"]) + delta)
+	entry["level"] = new_lv
+	entry["required_xp"] = required_xp_for_level(new_lv)
+	return true
+
+
+func apply_skill_modifier(skill_id: String, delta: int) -> bool:
+	if not _skills.has(skill_id) or delta == 0:
+		return false
+	var entry: Dictionary = _skills[skill_id]
+	var new_lv: int = maxi(1, int(entry["level"]) + delta)
+	entry["level"] = new_lv
+	entry["required_xp"] = required_xp_for_level(new_lv)
+	return true
+
+
 func modify_attribute_potential(attr_id: String, delta: float) -> Dictionary:
 	if not _attributes.has(attr_id):
 		return {"ok": false, "reason": "unknown_attribute", "id": attr_id}

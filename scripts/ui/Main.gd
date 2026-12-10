@@ -28,6 +28,8 @@ var _hud_widget_order: Array[String] = []
 # Vitals HUD refs
 var _hp_bar: ProgressBar = null
 var _hp_label: Label = null
+var _mp_bar: ProgressBar = null
+var _mp_label: Label = null
 var _stamina_bar: ProgressBar = null
 var _stamina_label: Label = null
 var _hunger_bar: ProgressBar = null
@@ -120,7 +122,7 @@ func _build_hud_widgets() -> void:
 
 	# 1. Top-Left: Vitals & Carry Weight (razor-thin smoked-glass panel)
 	var vitals_w: PanelContainer = HudWidgetFrame.new()
-	var vitals_body: VBoxContainer = vitals_w.setup("vitals", "Vitals", Vector2(10, 10), Vector2(226, 92), false, true)
+	var vitals_body: VBoxContainer = vitals_w.setup("vitals", "Vitals", Vector2(10, 10), Vector2(226, 108), false, true)
 	_hud_widgets_layer.add_child(vitals_w)
 	_build_vitals_content(vitals_body)
 	_register_hud_widget(vitals_w)
@@ -162,7 +164,7 @@ func _build_hud_widgets() -> void:
 
 	# 7. Top-Left (below Vitals): Party & Mount HUD Widget
 	var party_w: PanelContainer = HudWidgetFrame.new()
-	var party_body: VBoxContainer = party_w.setup("party", "Party", Vector2(10, 136), Vector2(226, 118), false, true)
+	var party_body: VBoxContainer = party_w.setup("party", "Party", Vector2(10, 148), Vector2(226, 118), false, true)
 	_hud_widgets_layer.add_child(party_w)
 	_build_party_widget_content(party_body)
 	_register_hud_widget(party_w)
@@ -180,6 +182,7 @@ func _build_vitals_content(parent: VBoxContainer) -> void:
 
 	var specs: Array = [
 		["hp", "HP 100/100", "HpLabel", "HpBar"],
+		["mp", "MP 30/30", "MpLabel", "MpBar"],
 		["stamina", "STA 100/100", "StaminaLabel", "StaminaBar"],
 		["hunger", "HUN 100/100", "HungerLabel", "HungerBar"],
 	]
@@ -213,6 +216,9 @@ func _build_vitals_content(parent: VBoxContainer) -> void:
 			"hp":
 				_hp_label = lbl
 				_hp_bar = bar
+			"mp":
+				_mp_label = lbl
+				_mp_bar = bar
 			"stamina":
 				_stamina_label = lbl
 				_stamina_bar = bar
@@ -1275,6 +1281,8 @@ func _update_hud() -> void:
 	var vitals: Dictionary = _session.get_vitals()
 	var hp: int = int(vitals.get("hp", 100))
 	var max_hp: int = int(vitals.get("max_hp", 100))
+	var mp: int = int(vitals.get("mp", 30))
+	var max_mp: int = int(vitals.get("max_mp", 30))
 	var sta: int = int(vitals.get("stamina", 100))
 	var max_sta: int = int(vitals.get("max_stamina", 100))
 	var hun: int = int(vitals.get("hunger", 100))
@@ -1285,6 +1293,11 @@ func _update_hud() -> void:
 	_hp_bar.max_value = max_hp
 	_hp_bar.value = hp
 	_hp_label.text = "HP %d/%d" % [hp, max_hp]
+
+	if _mp_bar != null and _mp_label != null:
+		_mp_bar.max_value = max_mp
+		_mp_bar.value = mp
+		_mp_label.text = "MP %d/%d" % [mp, max_mp]
 
 	_stamina_bar.max_value = max_sta
 	_stamina_bar.value = sta

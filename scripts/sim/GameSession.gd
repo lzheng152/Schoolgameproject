@@ -31,6 +31,8 @@ const HUNGER_DRAIN_PER_TURN: float = 0.25
 const STARVATION_HP_DRAIN_PER_TURN: int = 2
 const WAIT_STAMINA_RECOVERY: int = 4
 const WAIT_HP_RECOVERY: int = 1
+const WAIT_MP_RECOVERY: int = 2
+const MP_REGEN_PER_TURN: float = 0.5
 const SLEEP_TURNS: int = 100
 const SLEEP_HP_RESTORE: int = 30
 const SLEEP_HUNGER_COST: float = 15.0
@@ -57,6 +59,11 @@ const MILK_STAMINA_COST: int = 1
 const ATTACK_STAMINA_COST: int = 2
 const WITHSTAND_STAMINA_COST: int = 15
 const AUTO_COMBAT_STYLES: Array[String] = ["balanced", "aggressive", "defensive"]
+const RUN_MODES: Array[String] = ["standard", "permadeath"]
+const DEFAULT_CHARACTER_NAME: String = "Wanderer"
+const DEFAULT_RACE_ID: String = "human"
+const DEFAULT_CLASS_ID: String = "warrior"
+const DEFAULT_RUN_MODE: String = "standard"
 
 const PLANT_TURNS: int = 2
 const PLANT_STAMINA_COST: int = 2
@@ -104,13 +111,21 @@ var _player_asleep_turns: int = 0
 var _combat_hooks: Dictionary = {}
 var _floating_popups: Array[Dictionary] = []
 var _test_enemy_counter: int = 1
+var _character_name: String = DEFAULT_CHARACTER_NAME
+var _race_id: String = DEFAULT_RACE_ID
+var _class_id: String = DEFAULT_CLASS_ID
+var _run_mode: String = DEFAULT_RUN_MODE
+var _active_feats: Array[String] = []
+var _carry_weight_race_bonus: float = 0.0
+var _max_mp_build_bonus: int = 0
+var _mp_regen_accum: float = 0.0
 
 
 func _init() -> void:
 	_registry.load_all()
 
 
-func start_new_game(world_seed: int = 0) -> void:
+func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	if not _registry.is_loaded():
 		_registry.load_all()
 
@@ -180,17 +195,36 @@ func start_new_game(world_seed: int = 0) -> void:
 	_hunger_exact = 100.0
 	_collapse_count = 0
 	_goat_last_milked_day = 0
+	_character_name = DEFAULT_CHARACTER_NAME
+	_race_id = DEFAULT_RACE_ID
+	_class_id = DEFAULT_CLASS_ID
+	_run_mode = DEFAULT_RUN_MODE
+	_active_feats = _collect_feats_for_build(_race_id, _class_id)
+	_carry_weight_race_bonus = 0.0
+	_max_mp_build_bonus = 0
+	_mp_regen_accum = 0.0
+
+	var base_max_hp: int = 100
+	if not build_config.is_empty():
+		base_max_hp = _apply_character_build(build_config)
+		base_str = _progression.get_attribute_level("strength")
+
+	var base_mag: int = _progression.get_attribute_level("magic")
+	var base_max_mp: int = maxi(10, 20 + base_mag * 10 + _max_mp_build_bonus)
 	_vitals = {
-		"hp": 100,
-		"max_hp": 100,
+		"hp": base_max_hp,
+		"max_hp": base_max_hp,
+		"mp": base_max_mp,
+		"max_mp": base_max_mp,
 		"stamina": 100,
 		"max_stamina": 100,
 		"hunger": 100,
 		"max_hunger": 100,
 		"carry_weight": _inventory.get_total_weight(),
-		"max_carry_weight": float(15 + base_str * 2),
+		"max_carry_weight": maxf(5.0, float(15 + base_str * 2) + _carry_weight_race_bonus),
 	}
 	_sync_carry_capacity()
+	_sync_carry_weight()
 
 	_action_log.clear()
 	_log("Welcome to Echoes of the Wild! (Seed: %d)" % _world_seed, "system")
@@ -279,6 +313,7 @@ func get_entity_at(pos: Vector2i) -> Dictionary:
 
 func get_vitals() -> Dictionary:
 	_sync_carry_capacity()
+	_sync_mp_capacity()
 	_vitals["hunger"] = int(ceil(_hunger_exact))
 	return _vitals.duplicate(true)
 
@@ -329,6 +364,31 @@ func restore_stamina(amount: int) -> void:
 	if amount <= 0:
 		return
 	_vitals["stamina"] = mini(int(_vitals["max_stamina"]), int(_vitals["stamina"]) + amount)
+
+
+func consume_mp(amount: int) -> void:
+	if amount <= 0:
+		return
+	_sync_mp_capacity()
+	_vitals["mp"] = maxi(0, int(_vitals.get("mp", 0)) - amount)
+
+
+func restore_mp(amount: int) -> void:
+	if amount <= 0:
+		return
+	_sync_mp_capacity()
+	_vitals["mp"] = mini(int(_vitals.get("max_mp", 30)), int(_vitals.get("mp", 0)) + amount)
+
+
+func _sync_mp_capacity() -> void:
+	var magic_lv: int = _progression.get_attribute_level("magic")
+	var new_max_mp: int = maxi(10, 20 + magic_lv * 10 + _max_mp_build_bonus)
+	var prev_max_mp: int = int(_vitals.get("max_mp", 0))
+	var cur_mp: int = int(_vitals.get("mp", new_max_mp))
+	if prev_max_mp > 0 and new_max_mp > prev_max_mp:
+		cur_mp += (new_max_mp - prev_max_mp)
+	_vitals["max_mp"] = new_max_mp
+	_vitals["mp"] = clampi(cur_mp, 0, new_max_mp)
 
 
 func consume_hunger(amount: float) -> void:
@@ -398,16 +458,21 @@ func sleep_at_camp() -> Dictionary:
 		return {"ok": false, "reason": "not_at_camp", "turns_spent": 0, "sfx": "bump"}
 
 	var hp_before: int = int(_vitals["hp"])
+	var mp_before: int = int(_vitals.get("mp", 0))
 	var sta_before: int = int(_vitals["stamina"])
 	var hunger_before: int = int(ceil(_hunger_exact))
 
 	var adv: Dictionary = _advance_turns(SLEEP_TURNS, false)
+	_sync_mp_capacity()
 	_vitals["stamina"] = int(_vitals["max_stamina"])
+	_vitals["mp"] = int(_vitals["max_mp"])
+	_mp_regen_accum = 0.0
 	var hp_heal_amt: int = SLEEP_HP_RESTORE + (10 if near_bed else 0)
 	_vitals["hp"] = mini(int(_vitals["max_hp"]), hp_before + hp_heal_amt)
 	consume_hunger(SLEEP_HUNGER_COST)
 
 	var hp_gained: int = int(_vitals["hp"]) - hp_before
+	var mp_gained: int = int(_vitals["mp"]) - mp_before
 	var sta_gained: int = int(_vitals["stamina"]) - sta_before
 	var hunger_lost: int = hunger_before - int(_vitals["hunger"])
 	var sleep_spot: String = "Bed" if near_bed else "Starter Camp Mat"
@@ -430,6 +495,7 @@ func sleep_at_camp() -> Dictionary:
 		"turns_spent": SLEEP_TURNS,
 		"day_changed": bool(adv["day_changed"]),
 		"hp_restored": hp_gained,
+		"mp_restored": mp_gained,
 		"stamina_restored": sta_gained,
 		"hunger_consumed": hunger_lost,
 		"sfx": "day_transition",
@@ -505,7 +571,122 @@ func gain_skill_xp(skill_id: String, base_xp: float, source: String = "") -> Dic
 
 func _sync_carry_capacity() -> void:
 	var str_lv: int = _progression.get_attribute_level("strength")
-	_vitals["max_carry_weight"] = float(15 + str_lv * 2) + _party.get_carry_weight_bonus()
+	_vitals["max_carry_weight"] = maxf(5.0, float(15 + str_lv * 2) + _carry_weight_race_bonus + _party.get_carry_weight_bonus())
+
+
+func get_character_build() -> Dictionary:
+	var race_def: Dictionary = _registry.get_race(_race_id)
+	var class_def: Dictionary = _registry.get_class_def(_class_id)
+	var feat_details: Array[Dictionary] = []
+	for fid: String in _active_feats:
+		var fdef: Dictionary = _registry.get_feat_def(fid)
+		if not fdef.is_empty():
+			feat_details.append(fdef)
+		else:
+			feat_details.append({
+				"id": fid,
+				"display_name": fid.replace("_", " ").capitalize(),
+				"description": "",
+			})
+	return {
+		"character_name": _character_name,
+		"race_id": _race_id,
+		"race_name": String(race_def.get("display_name", _race_id.capitalize())),
+		"class_id": _class_id,
+		"class_name": String(class_def.get("display_name", _class_id.capitalize())),
+		"run_mode": _run_mode,
+		"run_mode_name": _run_mode.capitalize(),
+		"active_feats": _active_feats.duplicate(),
+		"feats": feat_details,
+	}
+
+
+func get_active_feats() -> Array[String]:
+	return _active_feats.duplicate()
+
+
+func has_feat(feat_id: String) -> bool:
+	return _active_feats.has(feat_id)
+
+
+func _collect_feats_for_build(race_id: String, class_id: String) -> Array[String]:
+	var feats: Array[String] = []
+	for def: Dictionary in [_registry.get_race(race_id), _registry.get_class_def(class_id)]:
+		var raw_feats: Variant = def.get("feats", [])
+		if raw_feats is Array:
+			for fvar: Variant in (raw_feats as Array):
+				if fvar is Dictionary:
+					var fid: String = String((fvar as Dictionary).get("id", ""))
+					if not fid.is_empty() and not feats.has(fid):
+						feats.append(fid)
+	return feats
+
+
+func _apply_character_build(build_config: Dictionary) -> int:
+	var raw_name: String = String(build_config.get("character_name", DEFAULT_CHARACTER_NAME)).strip_edges()
+	_character_name = raw_name if not raw_name.is_empty() else DEFAULT_CHARACTER_NAME
+
+	var req_race: String = String(build_config.get("race_id", DEFAULT_RACE_ID)).strip_edges().to_lower()
+	_race_id = req_race if not _registry.get_race(req_race).is_empty() else DEFAULT_RACE_ID
+
+	var req_class: String = String(build_config.get("class_id", DEFAULT_CLASS_ID)).strip_edges().to_lower()
+	_class_id = req_class if not _registry.get_class_def(req_class).is_empty() else DEFAULT_CLASS_ID
+
+	var req_mode: String = String(build_config.get("run_mode", DEFAULT_RUN_MODE)).strip_edges().to_lower()
+	_run_mode = req_mode if req_mode in RUN_MODES else DEFAULT_RUN_MODE
+
+	var race_def: Dictionary = _registry.get_race(_race_id)
+	var class_def: Dictionary = _registry.get_class_def(_class_id)
+	_active_feats = _collect_feats_for_build(_race_id, _class_id)
+
+	# Apply attribute & skill modifiers and Potential nudges
+	for def: Dictionary in [race_def, class_def]:
+		var attr_mods: Variant = def.get("attribute_modifiers", {})
+		if attr_mods is Dictionary:
+			for attr_id: Variant in (attr_mods as Dictionary).keys():
+				_progression.apply_attribute_modifier(String(attr_id), int((attr_mods as Dictionary)[attr_id]))
+		var skill_mods: Variant = def.get("skill_modifiers", {})
+		if skill_mods is Dictionary:
+			for skill_id: Variant in (skill_mods as Dictionary).keys():
+				_progression.apply_skill_modifier(String(skill_id), int((skill_mods as Dictionary)[skill_id]))
+		var attr_pot_mods: Variant = def.get("attribute_potential_modifiers", {})
+		if attr_pot_mods is Dictionary:
+			for attr_id: Variant in (attr_pot_mods as Dictionary).keys():
+				_progression.modify_attribute_potential(String(attr_id), float((attr_pot_mods as Dictionary)[attr_id]))
+		var skill_pot_mods: Variant = def.get("skill_potential_modifiers", {})
+		if skill_pot_mods is Dictionary:
+			for skill_id: Variant in (skill_pot_mods as Dictionary).keys():
+				_progression.modify_skill_potential(String(skill_id), float((skill_pot_mods as Dictionary)[skill_id]))
+
+	_carry_weight_race_bonus = float(race_def.get("carry_weight_modifier", 0.0))
+	_max_mp_build_bonus = int(race_def.get("max_mp_modifier", 0)) + int(class_def.get("max_mp_modifier", 0))
+	var max_hp: int = maxi(30, 100 + int(race_def.get("max_hp_modifier", 0)) + int(class_def.get("max_hp_modifier", 0)))
+
+	# Apply class starting gear (gracefully skipping or falling back for not-yet-added item types)
+	var gear_var: Variant = class_def.get("starting_gear", [])
+	if gear_var is Array:
+		for gvar: Variant in (gear_var as Array):
+			if not (gvar is Dictionary):
+				continue
+			var g: Dictionary = gvar as Dictionary
+			var item_type_id: String = String(g.get("item_type_id", ""))
+			if _registry.get_item_type(item_type_id).is_empty():
+				var fb: String = String(g.get("fallback_item_type_id", ""))
+				if not fb.is_empty() and not _registry.get_item_type(fb).is_empty():
+					item_type_id = fb
+				else:
+					continue
+			var mat_id: String = String(g.get("material_id", "wood"))
+			var qual_id: String = String(g.get("quality_id", "normal"))
+			var cnt: int = maxi(1, int(g.get("count", 1)))
+			var item: Dictionary = _item_factory.create_item(_registry, item_type_id, mat_id, qual_id, cnt)
+			if item.is_empty():
+				continue
+			_inventory.add_item(item)
+			if bool(g.get("equip", false)):
+				_inventory.equip_item(String(item.get("uid", "")))
+
+	return max_hp
 
 
 func _sync_carry_weight() -> void:
@@ -1663,6 +1844,7 @@ func wait_turn() -> Dictionary:
 
 	if not collapsed and int(_vitals["hunger"]) > 0:
 		restore_stamina(WAIT_STAMINA_RECOVERY)
+		restore_mp(WAIT_MP_RECOVERY)
 		if int(_vitals["hp"]) < int(_vitals["max_hp"]):
 			_vitals["hp"] = mini(int(_vitals["max_hp"]), int(_vitals["hp"]) + WAIT_HP_RECOVERY)
 
@@ -1725,6 +1907,13 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 				"warning"
 			)
 
+	if not collapsed and apply_hunger_tick and int(_vitals["hunger"]) > 0:
+		_mp_regen_accum += MP_REGEN_PER_TURN * float(amount)
+		var mp_gain: int = int(floor(_mp_regen_accum))
+		if mp_gain > 0:
+			_mp_regen_accum -= float(mp_gain)
+			restore_mp(mp_gain)
+
 	if not collapsed and apply_hunger_tick and amount <= 5:
 		_process_party_turns(amount)
 		var enemy_adv: Dictionary = _process_enemy_turns(amount)
@@ -1754,6 +1943,7 @@ func _trigger_collapse(source: String) -> Dictionary:
 	_farming.advance_turns(_registry, turns_to_morning)
 
 	_vitals["hp"] = int(round(float(_vitals["max_hp"]) * 0.5))
+	_vitals["mp"] = int(round(float(_vitals.get("max_mp", 30)) * 0.5))
 	_vitals["stamina"] = int(round(float(_vitals["max_stamina"]) * 0.5))
 	if _hunger_exact <= 0.0:
 		_hunger_exact = 25.0
@@ -2752,6 +2942,7 @@ static func load_session_from_file(path: String = DEFAULT_SAVE_PATH) -> Dictiona
 func to_save_dict() -> Dictionary:
 	_sync_carry_capacity()
 	_sync_carry_weight()
+	_sync_mp_capacity()
 	_vitals["hunger"] = int(ceil(_hunger_exact))
 
 	# Keep active map synced inside _maps before serializing both worlds
@@ -2775,6 +2966,10 @@ func to_save_dict() -> Dictionary:
 			"turn_in_day": _turn_in_day,
 			"turns_per_day": TURNS_PER_DAY,
 			"active_map_id": _active_map_id,
+			"character_name": _character_name,
+			"race_id": _race_id,
+			"class_id": _class_id,
+			"run_mode": _run_mode,
 		},
 		"world": {
 			"world_seed": _world_seed,
@@ -2800,6 +2995,14 @@ func to_save_dict() -> Dictionary:
 			"goat_last_milked_day": _goat_last_milked_day,
 			"dazed_turns": _player_dazed_turns,
 			"asleep_turns": _player_asleep_turns,
+			"character_name": _character_name,
+			"race_id": _race_id,
+			"class_id": _class_id,
+			"run_mode": _run_mode,
+			"active_feats": _active_feats.duplicate(),
+			"max_mp_build_bonus": _max_mp_build_bonus,
+			"carry_weight_race_bonus": _carry_weight_race_bonus,
+			"mp_regen_accum": _mp_regen_accum,
 		},
 		"combat": {
 			"auto_combat_enabled": _auto_combat_enabled,
@@ -2869,6 +3072,29 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_player_dazed_turns = maxi(0, int(player_data.get("dazed_turns", 0)))
 	_player_asleep_turns = maxi(0, int(player_data.get("asleep_turns", 0)))
 
+	var raw_char_name: String = String(player_data.get("character_name", DEFAULT_CHARACTER_NAME)).strip_edges()
+	_character_name = raw_char_name if not raw_char_name.is_empty() else DEFAULT_CHARACTER_NAME
+	var saved_race: String = String(player_data.get("race_id", DEFAULT_RACE_ID)).strip_edges().to_lower()
+	_race_id = saved_race if not _registry.get_race(saved_race).is_empty() else DEFAULT_RACE_ID
+	var saved_class: String = String(player_data.get("class_id", DEFAULT_CLASS_ID)).strip_edges().to_lower()
+	_class_id = saved_class if not _registry.get_class_def(saved_class).is_empty() else DEFAULT_CLASS_ID
+	var saved_mode: String = String(player_data.get("run_mode", DEFAULT_RUN_MODE)).strip_edges().to_lower()
+	_run_mode = saved_mode if saved_mode in RUN_MODES else DEFAULT_RUN_MODE
+
+	_active_feats.clear()
+	var raw_feats: Variant = player_data.get("active_feats", null)
+	if raw_feats is Array and not (raw_feats as Array).is_empty():
+		for fvar: Variant in (raw_feats as Array):
+			var fid: String = String(fvar).strip_edges()
+			if not fid.is_empty() and not _active_feats.has(fid):
+				_active_feats.append(fid)
+	else:
+		_active_feats = _collect_feats_for_build(_race_id, _class_id)
+
+	_max_mp_build_bonus = int(player_data.get("max_mp_build_bonus", 0))
+	_carry_weight_race_bonus = float(player_data.get("carry_weight_race_bonus", 0.0))
+	_mp_regen_accum = maxf(0.0, float(player_data.get("mp_regen_accum", 0.0)))
+
 	_progression.initialize_from_registry(_registry)
 	var prog_data: Variant = data.get("progression", {})
 	if prog_data is Dictionary and not (prog_data as Dictionary).is_empty():
@@ -2901,15 +3127,21 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 
 	var raw_vitals: Dictionary = player_data.get("vitals", {}) as Dictionary
 	var base_str: int = _progression.get_attribute_level("strength")
+	var base_mag: int = _progression.get_attribute_level("magic")
+	var default_max_mp: int = maxi(10, 20 + base_mag * 10 + _max_mp_build_bonus)
+	var restored_max_mp: int = maxi(10, int(raw_vitals.get("max_mp", default_max_mp)))
+	var restored_mp: int = clampi(int(raw_vitals.get("mp", restored_max_mp)), 0, restored_max_mp)
 	_vitals = {
 		"hp": int(raw_vitals.get("hp", 100)),
 		"max_hp": int(raw_vitals.get("max_hp", 100)),
+		"mp": restored_mp,
+		"max_mp": restored_max_mp,
 		"stamina": int(raw_vitals.get("stamina", 100)),
 		"max_stamina": int(raw_vitals.get("max_stamina", 100)),
 		"hunger": int(ceil(_hunger_exact)),
 		"max_hunger": int(raw_vitals.get("max_hunger", 100)),
 		"carry_weight": _inventory.get_total_weight(),
-		"max_carry_weight": float(15 + base_str * 2),
+		"max_carry_weight": maxf(5.0, float(15 + base_str * 2) + _carry_weight_race_bonus),
 	}
 	_sync_carry_capacity()
 

@@ -10,15 +10,18 @@ const CharacterProgressionScript := preload("res://scripts/sim/CharacterProgress
 const FloatingWindowFrameScript := preload("res://scripts/ui/FloatingWindowFrame.gd")
 const MinimalistTheme := preload("res://scripts/ui/MinimalistTheme.gd")
 
-const DEFAULT_WINDOW_POS: Vector2 = Vector2(36, 86)
-const DEFAULT_WINDOW_SIZE: Vector2 = Vector2(588, 476)
+const DEFAULT_WINDOW_POS: Vector2 = Vector2(36, 70)
+const DEFAULT_WINDOW_SIZE: Vector2 = Vector2(588, 536)
 
 var _window_frame: PanelContainer = null
+var _identity_label: Label = null
 var _attr_rows: Dictionary = {}
 var _skill_rows: Dictionary = {}
+var _feats_label: Label = null
 var _summary_label: Label = null
 var _close_button: Button = null
 var _last_summary_text: String = ""
+var _last_feats_text: String = ""
 
 
 func _ready() -> void:
@@ -44,6 +47,14 @@ func _build_ui() -> void:
 	_close_button.name = "CloseCharSheetButton"
 	_close_button.owner = self
 	_close_button.unique_name_in_owner = true
+
+	_identity_label = Label.new()
+	_identity_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	MinimalistTheme.style_label(_identity_label, 12, "accent")
+	content.add_child(_identity_label)
+
+	var sep_top: HSeparator = HSeparator.new()
+	content.add_child(sep_top)
 
 	# Two-column body: Left = Attributes (6), Right = Skills (8)
 	var columns: HBoxContainer = HBoxContainer.new()
@@ -79,6 +90,19 @@ func _build_ui() -> void:
 
 	for skill_id: String in CharacterProgressionScript.SKILL_ORDER:
 		_skill_rows[skill_id] = _create_stat_row(skill_col)
+
+	var sep_feats: HSeparator = HSeparator.new()
+	content.add_child(sep_feats)
+
+	var feats_hdr: Label = Label.new()
+	feats_hdr.text = "ACTIVE FEATS"
+	MinimalistTheme.style_label(feats_hdr, 11, "accent")
+	content.add_child(feats_hdr)
+
+	_feats_label = Label.new()
+	_feats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	MinimalistTheme.style_label(_feats_label, 10, "text")
+	content.add_child(_feats_label)
 
 	var sep_bottom: HSeparator = HSeparator.new()
 	content.add_child(sep_bottom)
@@ -148,6 +172,31 @@ func refresh_from_session(session: Object) -> void:
 		return
 
 	var lines: PackedStringArray = PackedStringArray()
+	if session.has_method("get_character_build"):
+		var build: Dictionary = session.get_character_build()
+		var cname: String = String(build.get("character_name", "Wanderer"))
+		var rname: String = String(build.get("race_name", "Human"))
+		var clname: String = String(build.get("class_name", "Warrior"))
+		var rmode: String = String(build.get("run_mode_name", "Standard"))
+		if _identity_label != null:
+			_identity_label.text = "%s  —  %s %s  •  Run Mode: %s" % [cname, rname, clname, rmode]
+			lines.append(_identity_label.text)
+
+		var feat_lines: PackedStringArray = PackedStringArray()
+		var feats_var: Variant = build.get("feats", [])
+		if feats_var is Array:
+			for fvar: Variant in (feats_var as Array):
+				if fvar is Dictionary:
+					var f: Dictionary = fvar as Dictionary
+					var fname: String = String(f.get("display_name", ""))
+					var fdesc: String = String(f.get("description", ""))
+					if not fname.is_empty():
+						feat_lines.append("%s: %s" % [fname, fdesc] if not fdesc.is_empty() else fname)
+		_last_feats_text = "\n".join(feat_lines) if not feat_lines.is_empty() else "No active Feats."
+		if _feats_label != null:
+			_feats_label.text = _last_feats_text
+		lines.append(_last_feats_text)
+
 	var attrs: Dictionary = session.get_attributes()
 	for attr_id: String in CharacterProgressionScript.ATTRIBUTE_ORDER:
 		var a: Dictionary = attrs.get(attr_id, {})
@@ -200,12 +249,14 @@ func refresh_from_session(session: Object) -> void:
 
 	var vitals: Dictionary = session.get_vitals()
 	var enc: Dictionary = session.get_encumbrance_state()
-	_summary_label.text = "Carry Load: %.1f / %.1f kg (%s)  |  HP: %d/%d  |  Stamina: %d/%d  |  Hunger: %d/%d" % [
+	_summary_label.text = "Carry Load: %.1f / %.1f kg (%s)  |  HP: %d/%d  |  MP: %d/%d  |  Stamina: %d/%d  |  Hunger: %d/%d" % [
 		float(vitals["carry_weight"]),
 		float(vitals["max_carry_weight"]),
 		String(enc["tier"]).capitalize(),
 		int(vitals["hp"]),
 		int(vitals["max_hp"]),
+		int(vitals.get("mp", 30)),
+		int(vitals.get("max_mp", 30)),
 		int(vitals["stamina"]),
 		int(vitals["max_stamina"]),
 		int(vitals["hunger"]),
@@ -217,6 +268,10 @@ func refresh_from_session(session: Object) -> void:
 
 func get_summary_text() -> String:
 	return _last_summary_text
+
+
+func get_feats_text() -> String:
+	return _last_feats_text
 
 
 func _potential_color(potential: float) -> Color:
