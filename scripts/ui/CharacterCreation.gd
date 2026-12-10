@@ -11,9 +11,6 @@ const MAIN_SCENE_PATH: String = "res://scenes/Main.tscn"
 
 const RACE_ORDER: Array[String] = ["human", "elf", "dwarf", "beastkin", "fairy"]
 const CLASS_ORDER: Array[String] = ["warrior", "rogue", "ranger", "mage", "executioner"]
-const RANDOM_NAMES: Array[String] = [
-	"Alden", "Lyra", "Thorin", "Kaelen", "Sylphie", "Rowan", "Bram", "Elara", "Fenris", "Nyx",
-]
 
 var _registry: Object = DataRegistryScript.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -143,9 +140,6 @@ func randomize_build() -> void:
 		next_race = RACE_ORDER[(RACE_ORDER.find(prev_race) + 1) % RACE_ORDER.size()]
 	_selected_race_id = next_race
 	_selected_class_id = next_class
-	_selected_run_mode = GameSessionScript.RUN_MODES[_rng.randi_range(0, GameSessionScript.RUN_MODES.size() - 1)]
-	if _name_input != null:
-		_name_input.text = RANDOM_NAMES[_rng.randi_range(0, RANDOM_NAMES.size() - 1)]
 	_refresh_preview()
 
 
