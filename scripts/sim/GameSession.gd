@@ -1,6 +1,8 @@
 class_name GameSession
 extends RefCounted
 
+signal run_over(summary: Dictionary)
+
 ## Single headless simulation facade for Echoes of the Wild.
 ## Owns seeded RNG, overworld map, entities, turn scheduling, vitals, and action log.
 
@@ -143,6 +145,11 @@ var _carry_weight_race_bonus: float = 0.0
 var _max_mp_build_bonus: int = 0
 var _mp_regen_accum: float = 0.0
 var _build_applied: bool = false
+var _enemies_slain: int = 0
+var _last_damage_source: String = ""
+var _cause_of_death: String = ""
+var _is_run_over: bool = false
+var _save_file_path: String = DEFAULT_SAVE_PATH
 
 
 func _init() -> void:
@@ -228,6 +235,10 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_max_mp_build_bonus = 0
 	_mp_regen_accum = 0.0
 	_build_applied = false
+	_enemies_slain = 0
+	_last_damage_source = ""
+	_cause_of_death = ""
+	_is_run_over = false
 
 	var base_max_hp: int = 100
 	if not build_config.is_empty():
@@ -481,9 +492,15 @@ func apply_damage(amount: int, source: String = "hazard") -> Dictionary:
 			"mp": int(_vitals.get("mp", 0)),
 		}
 	var eff_amount: int = int(mb.get("remaining_damage", amount))
+	_last_damage_source = source
 	_vitals["hp"] = maxi(0, int(_vitals["hp"]) - eff_amount)
 	_log("You take %d damage from %s." % [eff_amount, source], "warning")
 	if int(_vitals["hp"]) <= 0:
+		if _run_mode == "permadeath":
+			var death: Dictionary = _trigger_permadeath(source)
+			death["mana_body_triggered"] = false
+			death["mp_absorbed"] = int(mb.get("mp_absorbed", 0))
+			return death
 		var col: Dictionary = _trigger_collapse(source)
 		col["mana_body_triggered"] = false
 		col["mp_absorbed"] = int(mb.get("mp_absorbed", 0))
@@ -494,12 +511,78 @@ func apply_damage(amount: int, source: String = "hazard") -> Dictionary:
 		"mp_absorbed": int(mb.get("mp_absorbed", 0)),
 		"mana_body_triggered": false,
 		"collapsed": false,
+		"run_over": false,
 		"hp": int(_vitals["hp"]),
 	}
 
 
 func get_collapse_count() -> int:
 	return _collapse_count
+
+
+func is_run_over() -> bool:
+	return _is_run_over
+
+
+func get_enemies_slain() -> int:
+	return _enemies_slain
+
+
+func get_last_damage_source() -> String:
+	return _last_damage_source
+
+
+func get_cause_of_death() -> String:
+	return _cause_of_death
+
+
+func get_run_mode() -> String:
+	return _run_mode
+
+
+func set_save_file_path(path: String) -> void:
+	_save_file_path = path if not path.is_empty() else DEFAULT_SAVE_PATH
+
+
+func get_save_file_path() -> String:
+	return _save_file_path
+
+
+func get_run_over_summary() -> Dictionary:
+	var race_def: Dictionary = _registry.get_race(_race_id)
+	var class_def: Dictionary = _registry.get_class_def(_class_id)
+	var skills: Dictionary = _progression.get_skills()
+	var best_skill_id: String = ""
+	var best_skill_name: String = "None"
+	var best_skill_level: int = 0
+	var best_skill_xp: float = -1.0
+	for sid_var: Variant in skills.keys():
+		var sid: String = String(sid_var)
+		var sk: Dictionary = skills[sid] as Dictionary
+		var lv: int = int(sk.get("level", 1))
+		var xp: float = float(sk.get("xp", 0.0))
+		if lv > best_skill_level or (lv == best_skill_level and xp > best_skill_xp):
+			best_skill_id = sid
+			best_skill_name = String(sk.get("display_name", sid.capitalize()))
+			best_skill_level = lv
+			best_skill_xp = xp
+	return {
+		"is_run_over": _is_run_over,
+		"character_name": _character_name,
+		"race_id": _race_id,
+		"race_name": String(race_def.get("display_name", _race_id.capitalize())),
+		"class_id": _class_id,
+		"class_name": String(class_def.get("display_name", _class_id.capitalize())),
+		"run_mode": _run_mode,
+		"run_mode_name": _run_mode.capitalize(),
+		"world_seed": _world_seed,
+		"cause_of_death": _cause_of_death,
+		"days_survived": _day,
+		"enemies_slain": _enemies_slain,
+		"highest_skill_id": best_skill_id,
+		"highest_skill_name": best_skill_name,
+		"highest_skill_level": best_skill_level,
+	}
 
 
 func perform_physical_action(action_name: String, base_stamina_cost: int, turns: int = 1, skill_id: String = "", base_xp: float = 0.0) -> Dictionary:
@@ -529,6 +612,8 @@ func perform_physical_action(action_name: String, base_stamina_cost: int, turns:
 
 
 func sleep_at_camp() -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
 	var near_bed: bool = is_near_bed()
 	var near_mat: bool = is_near_camp_mat()
 	if not near_bed and not near_mat:
@@ -1905,6 +1990,8 @@ func gather_at(target_pos: Vector2i) -> Dictionary:
 
 
 func interact() -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
 	# 0. Standing on dungeon stairs (descend or ascend)
 	var cur_tid: String = String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", ""))
 	if cur_tid == "dungeon_entrance" and _active_map_id == "overworld":
@@ -2053,6 +2140,8 @@ func get_action_log() -> Array[Dictionary]:
 
 
 func move_player(dir: Vector2i) -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
 	if dir == Vector2i.ZERO:
 		return wait_turn()
 
@@ -2174,6 +2263,8 @@ func move_player(dir: Vector2i) -> Dictionary:
 
 
 func wait_turn() -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
 	var adv: Dictionary = _advance_turns(1, true)
 	var day_changed: bool = bool(adv["day_changed"])
 	var collapsed: bool = bool(adv["collapsed"])
@@ -2232,20 +2323,29 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 		for _t: int in range(amount):
 			consume_hunger(hunger_drain_rate)
 			if int(_vitals["hunger"]) <= 0:
-				total_starve_dmg += STARVATION_HP_DRAIN_PER_TURN
-				_vitals["hp"] = maxi(0, int(_vitals["hp"]) - STARVATION_HP_DRAIN_PER_TURN)
+				var mb_starve: Dictionary = _apply_mana_body_overflow(STARVATION_HP_DRAIN_PER_TURN, "starvation")
+				if bool(mb_starve.get("absorbed_lethal", false)):
+					total_starve_dmg += int(mb_starve.get("damage", 0))
+					continue
+				var eff_starve: int = int(mb_starve.get("remaining_damage", STARVATION_HP_DRAIN_PER_TURN))
+				_last_damage_source = "starvation"
+				total_starve_dmg += eff_starve
+				_vitals["hp"] = maxi(0, int(_vitals["hp"]) - eff_starve)
 				if int(_vitals["hp"]) <= 0:
+					if _run_mode == "permadeath":
+						_trigger_permadeath("starvation")
+						break
 					_trigger_collapse("starvation")
 					collapsed = true
 					day_changed = true
 					break
-		if total_starve_dmg > 0 and not collapsed:
+		if total_starve_dmg > 0 and not collapsed and not _is_run_over:
 			_log(
 				"Starving! Hunger is 0 — lost %d HP (passive recovery blocked)." % total_starve_dmg,
 				"warning"
 			)
 
-	if not collapsed and apply_hunger_tick and int(_vitals["hunger"]) > 0:
+	if not collapsed and not _is_run_over and apply_hunger_tick and int(_vitals["hunger"]) > 0:
 		var mp_regen_rate: float = MP_REGEN_PER_TURN + (ELVEN_GRACE_MP_REGEN_BONUS if has_feat("elven_grace") else 0.0)
 		_mp_regen_accum += mp_regen_rate * float(amount)
 		var mp_gain: int = int(floor(_mp_regen_accum))
@@ -2253,14 +2353,55 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 			_mp_regen_accum -= float(mp_gain)
 			restore_mp(mp_gain)
 
-	if not collapsed and apply_hunger_tick and amount <= 5:
+	if not collapsed and not _is_run_over and apply_hunger_tick and amount <= 5:
 		_process_party_turns(amount)
 		var enemy_adv: Dictionary = _process_enemy_turns(amount)
 		if bool(enemy_adv.get("collapsed", false)):
 			collapsed = true
 			day_changed = true
 
-	return {"day_changed": day_changed, "collapsed": collapsed}
+	return {"day_changed": day_changed, "collapsed": collapsed, "run_over": _is_run_over}
+
+
+func _format_cause_of_death(source: String) -> String:
+	var clean: String = source.strip_edges()
+	if clean.is_empty():
+		return "Succumbed to the wilds"
+	var lower: String = clean.to_lower()
+	if lower == "starvation":
+		return "Starved to death"
+	if lower == "hazard":
+		return "Perished to a deadly hazard"
+	if lower.begins_with("slain by ") or lower.begins_with("starved"):
+		return clean
+	return "Slain by %s" % clean
+
+
+func _trigger_permadeath(source: String) -> Dictionary:
+	_is_run_over = true
+	_auto_combat_enabled = false
+	_auto_combat_target_uid = ""
+	_vitals["hp"] = 0
+	_last_damage_source = source
+	_cause_of_death = _format_cause_of_death(source)
+
+	var save_deleted: bool = SaveSystemScript.delete_save(_save_file_path)
+	_log("%s has fallen. %s." % [_character_name, _cause_of_death], "collapse")
+
+	var summary: Dictionary = get_run_over_summary()
+	run_over.emit(summary)
+
+	return {
+		"ok": true,
+		"collapsed": false,
+		"run_over": true,
+		"save_deleted": save_deleted,
+		"source": source,
+		"cause_of_death": _cause_of_death,
+		"summary": summary,
+		"hp": 0,
+		"sfx": "enemy_die",
+	}
 
 
 func _trigger_collapse(source: String) -> Dictionary:
@@ -2771,6 +2912,9 @@ func cycle_auto_combat_style() -> String:
 
 
 func step_auto_combat() -> Dictionary:
+	if _is_run_over:
+		_auto_combat_enabled = false
+		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
 	if not _auto_combat_enabled:
 		return {"ok": false, "reason": "auto_combat_disabled", "turns_spent": 0, "sfx": ""}
 	var target: Dictionary = _find_auto_combat_target()
@@ -3028,6 +3172,7 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 		var xp_gain: float = 14.0
 		if int(enemy["hp"]) <= 0:
 			defeated = true
+			_enemies_slain += 1
 			sfx = "enemy_die"
 			xp_gain += float(enemy.get("xp_reward", 20.0))
 			_entities.remove_at(enemy_idx)
@@ -3349,6 +3494,7 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 		var xp_gain: float = 14.0
 		if int(enemy["hp"]) <= 0:
 			defeated = true
+			_enemies_slain += 1
 			sfx = "enemy_die"
 			xp_gain += float(enemy.get("xp_reward", 20.0))
 			_entities.remove_at(enemy_idx)
@@ -3475,9 +3621,11 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 				if bool(hit_res.get("collapsed", false)):
 					collapsed = true
 					break
-		if collapsed:
+				if bool(hit_res.get("run_over", false)) or _is_run_over:
+					break
+		if collapsed or _is_run_over:
 			break
-	return {"collapsed": collapsed}
+	return {"collapsed": collapsed, "run_over": _is_run_over}
 
 
 func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
@@ -3605,7 +3753,7 @@ func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
 		_emit_popup(_player_pos, "DAZED!", Color(1.0, 0.85, 0.3, 1.0), "warning")
 
 	var dmg_res: Dictionary = apply_combat_damage_to_player(dmg, String(enemy.get("display_name", "Enemy")))
-	return {"collapsed": bool(dmg_res.get("collapsed", false))}
+	return {"collapsed": bool(dmg_res.get("collapsed", false)), "run_over": bool(dmg_res.get("run_over", false))}
 
 
 func _attempt_thief_steal() -> String:
@@ -3678,6 +3826,10 @@ static func has_save_file(path: String = DEFAULT_SAVE_PATH) -> bool:
 
 static func delete_save_file(path: String = DEFAULT_SAVE_PATH) -> bool:
 	return SaveSystemScript.delete_save_file(path)
+
+
+static func delete_save(path: String = DEFAULT_SAVE_PATH) -> bool:
+	return SaveSystemScript.delete_save(path)
 
 
 static func peek_save_metadata(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
@@ -3757,6 +3909,10 @@ func to_save_dict() -> Dictionary:
 			"max_mp_build_bonus": _max_mp_build_bonus,
 			"carry_weight_race_bonus": _carry_weight_race_bonus,
 			"mp_regen_accum": _mp_regen_accum,
+			"enemies_slain": _enemies_slain,
+			"last_damage_source": _last_damage_source,
+			"cause_of_death": _cause_of_death,
+			"is_run_over": _is_run_over,
 		},
 		"combat": {
 			"auto_combat_enabled": _auto_combat_enabled,
@@ -3848,6 +4004,10 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_max_mp_build_bonus = int(player_data.get("max_mp_build_bonus", 0))
 	_carry_weight_race_bonus = float(player_data.get("carry_weight_race_bonus", 0.0))
 	_mp_regen_accum = maxf(0.0, float(player_data.get("mp_regen_accum", 0.0)))
+	_enemies_slain = maxi(0, int(player_data.get("enemies_slain", 0)))
+	_last_damage_source = String(player_data.get("last_damage_source", ""))
+	_cause_of_death = String(player_data.get("cause_of_death", ""))
+	_is_run_over = bool(player_data.get("is_run_over", false))
 	_build_applied = true
 
 	_progression.initialize_from_registry(_registry)
@@ -3921,6 +4081,8 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 
 
 func save_to_file(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "run_over": true, "sfx": "bump"}
 	_log("Game saved on Day %d." % _day, "system")
 	var payload: Dictionary = to_save_dict()
 	var write_res: Dictionary = SaveSystemScript.write_json_file(payload, path)
@@ -4423,6 +4585,7 @@ func _companion_attack_enemy(companion_id: String, target_enemy_id: String) -> v
 	_emit_popup(epos, ("CRIT! %d" if is_crit else "%d") % dmg, Color(0.62, 0.92, 1.0, 1.0), "crit" if is_crit else "hit")
 
 	if int(enemy["hp"]) <= 0:
+		_enemies_slain += 1
 		var enemy_uid: String = String(enemy.get("uid", ""))
 		var xp_reward: float = float(enemy.get("xp_reward", 20.0))
 		_entities.remove_at(enemy_idx)
