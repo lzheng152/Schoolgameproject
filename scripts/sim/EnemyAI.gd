@@ -23,7 +23,8 @@ static func decide_action(
 	is_walkable_fn: Callable,
 	night_aggro_bonus: int,
 	_rng: RandomNumberGenerator,
-	has_los_fn: Callable = Callable()
+	has_los_fn: Callable = Callable(),
+	is_tile_passable_fn: Callable = Callable()
 ) -> Dictionary:
 	if int(enemy.get("status_asleep", 0)) > 0:
 		return {"action": "idle", "reason": "asleep"}
@@ -47,7 +48,7 @@ static func decide_action(
 		"ranged":
 			return _decide_ranged(enemy, epos, player_pos, dist, is_walkable_fn, has_los_fn)
 		"boss":
-			return _decide_boss(enemy, epos, player_pos, dist, is_walkable_fn)
+			return _decide_boss(enemy, epos, player_pos, dist, is_walkable_fn, is_tile_passable_fn)
 		_:
 			return _decide_predator(epos, player_pos, dist, is_walkable_fn)
 
@@ -58,7 +59,8 @@ static func decide_action_against_party(
 	is_walkable_fn: Callable,
 	night_aggro_bonus: int,
 	rng: RandomNumberGenerator,
-	has_los_fn: Callable = Callable()
+	has_los_fn: Callable = Callable(),
+	is_tile_passable_fn: Callable = Callable()
 ) -> Dictionary:
 	if int(enemy.get("status_asleep", 0)) > 0:
 		return {"action": "idle", "reason": "asleep"}
@@ -90,7 +92,7 @@ static func decide_action_against_party(
 		return {"action": "idle", "reason": "out_of_range"}
 
 	var target_pos: Vector2i = chosen.get("pos", Vector2i.ZERO)
-	var act: Dictionary = decide_action(enemy, target_pos, is_walkable_fn, night_aggro_bonus, rng, has_los_fn)
+	var act: Dictionary = decide_action(enemy, target_pos, is_walkable_fn, night_aggro_bonus, rng, has_los_fn, is_tile_passable_fn)
 	act["target_id"] = String(chosen.get("id", "player"))
 	act["target_kind"] = String(chosen.get("kind", "player"))
 	return act
@@ -223,7 +225,8 @@ static func _decide_boss(
 	epos: Vector2i,
 	player_pos: Vector2i,
 	dist: int,
-	is_walkable_fn: Callable
+	is_walkable_fn: Callable,
+	is_tile_passable_fn: Callable = Callable()
 ) -> Dictionary:
 	if bool(enemy.get("has_active_telegraph", false)):
 		return {"action": "resolve_telegraph"}
@@ -233,6 +236,10 @@ static func _decide_boss(
 	var abilities: Array = enemy.get("telegraphed_abilities", []) as Array
 	var best_ability: Dictionary = {}
 	var best_min_phase: int = -1
+	var bounds_fn: Callable = func(_p: Vector2i) -> bool:
+		return true
+	var passable_fn: Callable = is_tile_passable_fn if is_tile_passable_fn.is_valid() else func(p: Vector2i) -> bool:
+		return p == player_pos or bool(is_walkable_fn.call(p))
 
 	for ab_var: Variant in abilities:
 		if not (ab_var is Dictionary):
@@ -248,6 +255,9 @@ static func _decide_boss(
 			continue
 		var ab_range: int = maxi(1, int(ab.get("range", 2)))
 		if dist > ab_range:
+			continue
+		var tele_tiles: Array[Vector2i] = compute_telegraph_tiles(epos, player_pos, ab, bounds_fn, passable_fn)
+		if not tele_tiles.has(player_pos):
 			continue
 		if min_phase > best_min_phase:
 			best_min_phase = min_phase

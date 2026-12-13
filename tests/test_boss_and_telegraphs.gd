@@ -558,3 +558,126 @@ func test_07_boss_hud_widget_minimap_marker_and_telegraph_render(tree: SceneTree
 
 	main_scene.queue_free()
 	return "OK"
+
+
+func test_08_boss_telegraph_downs_bonded_mount_and_host_cleanly(_tree: SceneTree) -> String:
+	# Part A: Mount downed by Boss Telegraph must dismount, move off player tile, and sync carry capacity
+	var session_m: Object = null
+	var base_cap: float = 0.0
+	var goat_downed_by_tele: bool = false
+	for seed_try: int in range(20261, 20275):
+		var s: Object = _descend_to_depth_3(seed_try)
+		base_cap = float(s.get_vitals().get("max_carry_weight", 0.0))
+		s.recruit_companion("homestead_goat")
+		var mres: Dictionary = s.mount_companion("homestead_goat")
+		if not bool(mres.get("ok", false)) or not bool(s.is_mounted()):
+			return "Failed to mount homestead_goat before telegraph test: %s" % str(mres)
+		var mounted_cap: float = float(s.get_vitals().get("max_carry_weight", 0.0))
+		if mounted_cap <= base_cap:
+			return "Expected mounted carry capacity (%s) > base (%s)" % [str(mounted_cap), str(base_cap)]
+		# Weaken goat to 1 HP so a single intercepted Boss Telegraph downs it
+		s.damage_companion_for_test("homestead_goat", 47)
+		var boss_m: Dictionary = s.get_active_boss()
+		var bpos_m: Vector2i = boss_m.get("pos", Vector2i(10, 12)) as Vector2i
+		s.set_player_pos_for_test(bpos_m + Vector2i(1, 0))
+		# Turn 1: Boss primes Ground Slam
+		s.wait_turn()
+		if s.get_active_telegraphs().is_empty():
+			continue
+		# Turn 2: Ground Slam resolves on player + mounted goat
+		s.wait_turn()
+		if not bool(s.is_mounted()):
+			session_m = s
+			goat_downed_by_tele = true
+			break
+
+	if not goat_downed_by_tele or session_m == null:
+		return "Expected Boss Telegraph to down the 1-HP mounted Homestead Goat"
+	if bool(session_m.is_mounted()):
+		return "Mounted Homestead Goat must be auto-dismounted when downed by Boss Telegraph"
+	var cap_after_dismount: float = float(session_m.get_vitals().get("max_carry_weight", 0.0))
+	if absf(cap_after_dismount - base_cap) > 0.01:
+		return "Carry capacity not synced after Boss Telegraph dismount: expected %s, got %s" % [str(base_cap), str(cap_after_dismount)]
+	var ppos_m: Vector2i = session_m.get_player_pos()
+	for ent: Dictionary in session_m.get_entities():
+		if String(ent.get("companion_id", "")) == "homestead_goat":
+			if (ent.get("pos", Vector2i(-1, -1)) as Vector2i) == ppos_m:
+				return "Downed Mount must be moved off _player_pos %s, not left blocking player tile" % str(ppos_m)
+
+	# Part B: Host Symbiote (Putit Pet) downed by Boss Telegraph absorption must auto-unhost and move off player tile
+	var session_h: Object = null
+	var host_downed_by_tele: bool = false
+	for seed_h: int in range(20301, 20315):
+		var sh: Object = _descend_to_depth_3(seed_h)
+		sh.recruit_companion("putit_pet")
+		var hres: Dictionary = sh.host_companion("putit_pet")
+		if not bool(hres.get("ok", false)) or not bool(sh.is_hosted()):
+			return "Failed to host putit_pet before telegraph test: %s" % str(hres)
+		# Weaken Putit Pet to 1 HP so Gel Cushion absorption during Boss Telegraph downs it
+		sh.damage_companion_for_test("putit_pet", 33)
+		var boss_h: Dictionary = sh.get_active_boss()
+		var bpos_h: Vector2i = boss_h.get("pos", Vector2i(10, 12)) as Vector2i
+		sh.set_player_pos_for_test(bpos_h + Vector2i(1, 0))
+		sh.wait_turn()
+		if sh.get_active_telegraphs().is_empty():
+			continue
+		sh.wait_turn()
+		if not bool(sh.is_hosted()):
+			session_h = sh
+			host_downed_by_tele = true
+			break
+
+	if not host_downed_by_tele or session_h == null:
+		return "Expected Boss Telegraph to down the 1-HP hosted Putit Pet"
+	if bool(session_h.is_hosted()):
+		return "Hosted Putit Pet must be auto-unhosted when downed by Boss Telegraph"
+	var ppos_h: Vector2i = session_h.get_player_pos()
+	for ent_h: Dictionary in session_h.get_entities():
+		if String(ent_h.get("companion_id", "")) == "putit_pet":
+			if (ent_h.get("pos", Vector2i(-1, -1)) as Vector2i) == ppos_h:
+				return "Downed Host Symbiote must be moved off _player_pos %s, not left blocking player tile" % str(ppos_h)
+
+	return "OK"
+
+
+func test_09_shard_barrage_requires_unobstructed_cardinal_alignment(_tree: SceneTree) -> String:
+	var reg: Object = DataRegistryScript.new()
+	if not reg.load_all():
+		return "DataRegistry.load_all() failed"
+	var boss_def: Dictionary = reg.get_enemy("obsidian_warden")
+	var boss: Dictionary = boss_def.duplicate(true)
+	boss["uid"] = "boss_warden_align_test"
+	boss["pos"] = Vector2i(10, 10)
+	boss["hp"] = int(boss_def.get("max_hp", 180)) / 3
+	boss["boss_phase"] = 2
+	boss["has_active_telegraph"] = false
+	boss["ability_cooldowns"] = {}
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 42
+	var open_walk: Callable = func(_p: Vector2i) -> bool: return true
+
+	# Off-axis diagonal target at (12, 12) (Manhattan dist 4 <= range 5, outside 3x3 Ground Slam):
+	# Must NOT prime shard_barrage (cross_line cannot hit diagonal tiles).
+	var diag_act: Dictionary = EnemyAIScript.decide_action(boss, Vector2i(12, 12), open_walk, 0, rng)
+	if String(diag_act.get("action", "")) == "telegraph":
+		return "Phase 2 Obsidian Warden must NOT prime telegraph against off-axis diagonal target (12,12); got %s" % str(diag_act)
+	if String(diag_act.get("action", "")) != "move":
+		return "Expected boss to chase off-axis diagonal target (12,12), got %s" % str(diag_act)
+
+	# Cardinal target at (14, 10) blocked by a pillar at (12, 10):
+	# Must NOT prime shard_barrage into an obstructed ray.
+	var pillar_walk: Callable = func(p: Vector2i) -> bool: return p != Vector2i(12, 10)
+	var blocked_act: Dictionary = EnemyAIScript.decide_action(boss, Vector2i(14, 10), pillar_walk, 0, rng)
+	if String(blocked_act.get("action", "")) == "telegraph":
+		return "Phase 2 Obsidian Warden must NOT prime shard_barrage through a pillar at (12,10); got %s" % str(blocked_act)
+
+	# Unobstructed cardinal target at (14, 10):
+	# MUST prime shard_barrage.
+	var aligned_act: Dictionary = EnemyAIScript.decide_action(boss, Vector2i(14, 10), open_walk, 0, rng)
+	if String(aligned_act.get("action", "")) != "telegraph":
+		return "Phase 2 Obsidian Warden MUST prime telegraph on unobstructed cardinal target (14,10); got %s" % str(aligned_act)
+	if String((aligned_act.get("ability", {}) as Dictionary).get("id", "")) != "shard_barrage":
+		return "Expected shard_barrage on cardinal target (14,10), got %s" % str(aligned_act)
+
+	return "OK"

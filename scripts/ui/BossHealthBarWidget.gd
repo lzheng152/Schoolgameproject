@@ -1,6 +1,6 @@
 extends PanelContainer
 
-## Top-center Minimalist Edge Boss Health Bar HUD Widget.
+## Top-center contextual Boss HUD bar (not a WidgetManager-managed HUD Widget).
 ## Stays hidden until a living Boss is visible on the active floor,
 ## showing Boss name, HP fill, and Phase cue in strictly formula-free prose.
 

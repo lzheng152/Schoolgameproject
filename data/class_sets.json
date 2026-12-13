@@ -1,4 +1,7 @@
 {
+  "reward_tables": {
+    "cavern_class_sets": ["warrior", "rogue", "ranger", "mage", "executioner"]
+  },
   "class_sets": [
     {
       "id": "warrior",

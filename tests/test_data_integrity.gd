@@ -99,6 +99,16 @@ func test_04_dungeon_catalog_and_tile_textures_valid(_tree: SceneTree) -> String
 		return "Dungeons catalog is empty"
 	for did_var: Variant in dungeons.keys():
 		var ddef: Dictionary = reg.get_dungeon(String(did_var))
+		var reward_table_id: String = String(ddef.get("reward_table_id", ""))
+		if reward_table_id.is_empty():
+			return "Dungeon '%s' is missing reward_table_id" % String(did_var)
+		var raw_tables: Dictionary = reg.get_reward_tables()
+		if not raw_tables.has(reward_table_id):
+			return "Dungeon '%s' references unknown reward_table_id '%s'" % [String(did_var), reward_table_id]
+		var resolved_sets: Array[String] = reg.get_reward_table_class_sets(reward_table_id)
+		var raw_list: Array = raw_tables.get(reward_table_id, []) as Array
+		if resolved_sets.is_empty() or resolved_sets.size() != raw_list.size():
+			return "Dungeon '%s' reward_table_id '%s' has unresolved class set entries" % [String(did_var), reward_table_id]
 		var floors_var: Variant = ddef.get("floors", [])
 		if not (floors_var is Array) or (floors_var as Array).is_empty():
 			return "Dungeon '%s' has no floors" % String(did_var)

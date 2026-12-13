@@ -42,6 +42,7 @@ var _classes: Dictionary = {}
 var _spells: Dictionary = {}
 var _dungeons: Dictionary = {}
 var _class_sets: Dictionary = {}
+var _reward_tables: Dictionary = {}
 var _feats: Dictionary = {}
 var _loaded: bool = false
 
@@ -65,6 +66,7 @@ func load_all() -> bool:
 	_spells = _load_indexed_table(DATA_FILES["spells"], "spells")
 	_dungeons = _load_indexed_table(DATA_FILES["dungeons"], "dungeons")
 	_class_sets = _load_indexed_table(DATA_FILES["class_sets"], "class_sets")
+	_reward_tables = _load_reward_tables(DATA_FILES["class_sets"])
 	_index_feats_from_catalogs()
 	_loaded = (
 		not _biomes.is_empty()
@@ -242,6 +244,21 @@ func get_class_set(class_id: String) -> Dictionary:
 	return _class_sets.get(class_id, {}).duplicate(true)
 
 
+func get_reward_tables() -> Dictionary:
+	return _reward_tables.duplicate(true)
+
+
+func get_reward_table_class_sets(reward_table_id: String) -> Array[String]:
+	var out: Array[String] = []
+	var raw_var: Variant = _reward_tables.get(reward_table_id, [])
+	if raw_var is Array:
+		for cid_var: Variant in (raw_var as Array):
+			var cid: String = String(cid_var)
+			if not cid.is_empty() and _class_sets.has(cid):
+				out.append(cid)
+	return out
+
+
 func get_dungeon_floor(dungeon_id: String, depth: int) -> Dictionary:
 	var dungeon: Dictionary = _dungeons.get(dungeon_id, {}) as Dictionary
 	if dungeon.is_empty():
@@ -287,4 +304,25 @@ func _load_indexed_table(path: String, root_key: String) -> Dictionary:
 		if entry is Dictionary and (entry as Dictionary).has("id"):
 			var entry_dict: Dictionary = entry as Dictionary
 			result[String(entry_dict["id"])] = entry_dict
+	return result
+
+
+func _load_reward_tables(path: String) -> Dictionary:
+	var result: Dictionary = {}
+	if not FileAccess.file_exists(path):
+		return result
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		return result
+	var raw_tables: Variant = (parsed as Dictionary).get("reward_tables", {})
+	if raw_tables is Dictionary:
+		for table_key: Variant in (raw_tables as Dictionary).keys():
+			var raw_list: Variant = (raw_tables as Dictionary)[table_key]
+			var ids: Array[String] = []
+			if raw_list is Array:
+				for cid_var: Variant in (raw_list as Array):
+					var cid: String = String(cid_var)
+					if not cid.is_empty():
+						ids.append(cid)
+			result[String(table_key)] = ids
 	return result

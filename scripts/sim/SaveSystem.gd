@@ -117,25 +117,8 @@ static func serialize_map(map_data: Dictionary) -> Dictionary:
 				e["spawn_pos"] = vec2i_to_array(array_to_vec2i(e["spawn_pos"]))
 			entities_out.append(e)
 
-	var raw_tint: Variant = map_data.get("ambient_tint", [1.0, 1.0, 1.0, 1.0])
-	var tint_out: Array[float] = [1.0, 1.0, 1.0, 1.0]
-	if raw_tint is Array and (raw_tint as Array).size() >= 4:
-		var ta: Array = raw_tint as Array
-		tint_out = [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
-
-	var raw_teles: Variant = map_data.get("telegraphs", [])
-	var teles_out: Array[Dictionary] = []
-	if raw_teles is Array:
-		for t_var: Variant in (raw_teles as Array):
-			if t_var is Dictionary:
-				var td: Dictionary = (t_var as Dictionary).duplicate(true)
-				var raw_tiles_t: Variant = td.get("tiles", [])
-				var ser_tiles: Array = []
-				if raw_tiles_t is Array:
-					for p_var: Variant in (raw_tiles_t as Array):
-						ser_tiles.append(vec2i_to_array(array_to_vec2i(p_var)))
-				td["tiles"] = ser_tiles
-				teles_out.append(td)
+	var tint_out: Array[float] = _normalize_ambient_tint(map_data.get("ambient_tint", [1.0, 1.0, 1.0, 1.0]))
+	var teles_out: Array[Dictionary] = _normalize_telegraphs(map_data.get("telegraphs", []), true)
 
 	return {
 		"width": width,
@@ -182,28 +165,8 @@ static func deserialize_map(raw_map: Dictionary) -> Dictionary:
 			if ent_var is Dictionary:
 				entities_out.append(_normalize_entity(ent_var as Dictionary))
 
-	var raw_tint: Variant = raw_map.get("ambient_tint", [1.0, 1.0, 1.0, 1.0])
-	var tint_out: Array[float] = [1.0, 1.0, 1.0, 1.0]
-	if raw_tint is Array and (raw_tint as Array).size() >= 4:
-		var ta: Array = raw_tint as Array
-		tint_out = [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
-
-	var raw_teles: Variant = raw_map.get("telegraphs", [])
-	var teles_out: Array[Dictionary] = []
-	if raw_teles is Array:
-		for t_var: Variant in (raw_teles as Array):
-			if t_var is Dictionary:
-				var td: Dictionary = (t_var as Dictionary).duplicate(true)
-				var raw_tiles_t: Variant = td.get("tiles", [])
-				var deser_tiles: Array[Vector2i] = []
-				if raw_tiles_t is Array:
-					for p_var: Variant in (raw_tiles_t as Array):
-						deser_tiles.append(array_to_vec2i(p_var))
-				td["tiles"] = deser_tiles
-				td["turns_remaining"] = int(td.get("turns_remaining", 1))
-				td["damage_mult"] = float(td.get("damage_mult", 1.0))
-				td["daze_chance"] = float(td.get("daze_chance", 0.0))
-				teles_out.append(td)
+	var tint_out: Array[float] = _normalize_ambient_tint(raw_map.get("ambient_tint", [1.0, 1.0, 1.0, 1.0]))
+	var teles_out: Array[Dictionary] = _normalize_telegraphs(raw_map.get("telegraphs", []), false)
 
 	return {
 		"width": width,
@@ -227,6 +190,41 @@ static func deserialize_map(raw_map: Dictionary) -> Dictionary:
 		"boss_defeated": bool(raw_map.get("boss_defeated", false)),
 		"telegraphs": teles_out,
 	}
+
+
+static func _normalize_ambient_tint(raw_tint: Variant) -> Array[float]:
+	if raw_tint is Array and (raw_tint as Array).size() >= 4:
+		var ta: Array = raw_tint as Array
+		return [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
+	return [1.0, 1.0, 1.0, 1.0]
+
+
+static func _normalize_telegraphs(raw_teles: Variant, for_save: bool) -> Array[Dictionary]:
+	var teles_out: Array[Dictionary] = []
+	if not (raw_teles is Array):
+		return teles_out
+	for t_var: Variant in (raw_teles as Array):
+		if not (t_var is Dictionary):
+			continue
+		var td: Dictionary = (t_var as Dictionary).duplicate(true)
+		var raw_tiles_t: Variant = td.get("tiles", [])
+		if for_save:
+			var ser_tiles: Array = []
+			if raw_tiles_t is Array:
+				for p_var: Variant in (raw_tiles_t as Array):
+					ser_tiles.append(vec2i_to_array(array_to_vec2i(p_var)))
+			td["tiles"] = ser_tiles
+		else:
+			var deser_tiles: Array[Vector2i] = []
+			if raw_tiles_t is Array:
+				for p_var: Variant in (raw_tiles_t as Array):
+					deser_tiles.append(array_to_vec2i(p_var))
+			td["tiles"] = deser_tiles
+			td["turns_remaining"] = int(td.get("turns_remaining", 1))
+			td["damage_mult"] = float(td.get("damage_mult", 1.0))
+			td["daze_chance"] = float(td.get("daze_chance", 0.0))
+		teles_out.append(td)
+	return teles_out
 
 
 static func _normalize_tile(raw: Dictionary) -> Dictionary:
