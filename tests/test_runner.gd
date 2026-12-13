@@ -37,6 +37,7 @@ const SUITE_PATHS: Array[String] = [
 	"res://tests/test_depth_escalation.gd",
 	"res://tests/test_boss_and_telegraphs.gd",
 	"res://tests/test_boss_rewards.gd",
+	"res://tests/test_multi_floor_boss_e2e.gd",
 ]
 
 
