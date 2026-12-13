@@ -19,4 +19,10 @@ Place new homestead NPCs or landmarks away from `(6, 11)` and `(10, 12)`.
 - `PartyManager.gd`: Companion roster, active Party, Bond Slots (`riding`, `host`), Companion Gear, and combat defense hooks.
 - `CombatSystem.gd` / `EnemyAI.gd`: Tabletop combat resolution and enemy AI behaviors.
 - `InventoryManager.gd` / `ItemFactory.gd` / `CraftingSystem.gd` / `CookingSystem.gd`: Items, stacking, equipment, recipes, meals.
-- `FarmingSystem.gd` / `BuildingSystem.gd` / `SaveSystem.gd`: Crops, structures/chests, JSON persistence.
+- `FarmingSystem.gd` / `BuildingSystem.gd` / `SaveSystem.gd`: Crops, structures/chests, JSON persistence (including per-map metadata).
+- `DataRegistry.gd` / `DungeonGenerator.gd`: JSON catalog loading (`data/*.json`) and deterministic multi-floor cavern / `boss_sanctum` generation.
+
+## Dungeon & Boss Seams
+
+- **Catalogs:** `data/dungeons.json` (ordered **Floors**, `reset_policy`, `reward_table_id`), `data/class_sets.json` (**Class Set** reward tables), `data/enemies.json` (including reusable **Boss** phases/telegraphs).
+- **Map identity & persistence:** `GameSession.is_in_dungeon()` reads active map metadata (`is_dungeon`, `dungeon_id`, `depth`, landmark coords) persisted by `SaveSystem`; see `docs/adr/0004-data-driven-multi-floor-dungeons-and-boss-rewards.md`.

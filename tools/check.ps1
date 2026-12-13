@@ -49,7 +49,7 @@ try {
         }
     }
 
-    Write-Host "=== 2. Checking test suite registration ==="
+    Write-Host "=== 2. Checking test suite registration & UI naming ==="
     $runnerText = Get-Content -Raw (Join-Path $repoRoot "tests\test_runner.gd")
     $testFiles = Get-ChildItem -Path "tests" -Filter "test_*.gd" | Where-Object { $_.Name -ne "test_runner.gd" }
     foreach ($tf in $testFiles) {
@@ -58,6 +58,39 @@ try {
             Write-Error "Unregistered test suite: $expectedRef is missing from tests/test_runner.gd" -ErrorAction Continue
             $failed = $true
         }
+    }
+
+    $legacyModals = @(
+        "BuildModal.gd",
+        "CharacterSheetModal.gd",
+        "ChestModal.gd",
+        "CookingModal.gd",
+        "CraftingModal.gd",
+        "InventoryModal.gd",
+        "PauseMenuModal.gd"
+    )
+    $modalFiles = Get-ChildItem -Path "scripts\ui" -Filter "*Modal.gd" -Recurse -ErrorAction SilentlyContinue
+    foreach ($mf in $modalFiles) {
+        if ($legacyModals -notcontains $mf.Name) {
+            Write-Error "Disallowed new '*Modal.gd' filename: $($mf.FullName) — name new Floating Windows '*Window.gd' (see GLOSSARY.md)." -ErrorAction Continue
+            $failed = $true
+        }
+    }
+
+    $missingCtex = @()
+    $pngImports = Get-ChildItem -Path "assets" -Filter "*.png.import" -Recurse -ErrorAction SilentlyContinue
+    foreach ($imp in $pngImports) {
+        $impText = Get-Content -Raw $imp.FullName
+        if ($impText -match 'path="res://(\.godot/imported/[^"]+)"') {
+            $ctexRel = $Matches[1] -replace '/', '\'
+            $ctexAbs = Join-Path $repoRoot $ctexRel
+            if (-not (Test-Path $ctexAbs)) {
+                $missingCtex += $imp.Name
+            }
+        }
+    }
+    if ($missingCtex.Count -gt 0) {
+        Write-Warning "Missing $($missingCtex.Count) imported .ctex cache file(s) ($($missingCtex[0])...). Run 'godot --headless --path . --import' to refresh local .godot/imported/."
     }
 
     if ($failed) {
@@ -82,14 +115,35 @@ try {
         exit 1
     }
 
-    if ([string]::IsNullOrWhiteSpace($Suite)) {
-        & $godotBin --headless --path . --script res://tests/test_runner.gd
-    } else {
-        Write-Host "Filtering test suites matching: $Suite"
-        & $godotBin --headless --path . --script res://tests/test_runner.gd -- "--suite=$Suite"
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        if ([string]::IsNullOrWhiteSpace($Suite)) {
+            $godotOutput = & $godotBin --headless --path . --script res://tests/test_runner.gd 2>&1
+        } else {
+            Write-Host "Filtering test suites matching: $Suite"
+            $godotOutput = & $godotBin --headless --path . --script res://tests/test_runner.gd -- "--suite=$Suite" 2>&1
+        }
+        $godotExit = $LASTEXITCODE
     }
-    if ($LASTEXITCODE -ne 0) {
-        exit $LASTEXITCODE
+    finally {
+        $ErrorActionPreference = $prevEAP
+    }
+
+    $scriptErrors = @()
+    foreach ($line in $godotOutput) {
+        $text = $line.ToString()
+        Write-Host $text
+        if ($text -match 'SCRIPT ERROR:') {
+            $scriptErrors += $text
+        }
+    }
+    if ($godotExit -ne 0) {
+        exit $godotExit
+    }
+    if ($scriptErrors.Count -gt 0) {
+        Write-Error "Headless test run emitted $($scriptErrors.Count) GDScript SCRIPT ERROR(s): $($scriptErrors[0])" -ErrorAction Continue
+        exit 1
     }
 
     if ($Screenshots) {
