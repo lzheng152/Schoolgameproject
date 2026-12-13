@@ -131,10 +131,14 @@ static func serialize_map(map_data: Dictionary) -> Dictionary:
 		"dungeon_name": String(map_data.get("dungeon_name", "")),
 		"depth": int(map_data.get("depth", 0)),
 		"floor_name": String(map_data.get("floor_name", "")),
+		"chest_tier": String(map_data.get("chest_tier", "shallow")),
+		"layout_type": String(map_data.get("layout_type", "quadrant_rooms")),
 		"ambient_tint": tint_out,
 		"stairs_up_pos": vec2i_to_array(array_to_vec2i(map_data.get("stairs_up_pos", [-1, -1]), Vector2i(-1, -1))),
 		"stairs_down_pos": vec2i_to_array(array_to_vec2i(map_data.get("stairs_down_pos", [-1, -1]), Vector2i(-1, -1))),
 		"chest_pos": vec2i_to_array(array_to_vec2i(map_data.get("chest_pos", [-1, -1]), Vector2i(-1, -1))),
+		"boss_spawn_pos": vec2i_to_array(array_to_vec2i(map_data.get("boss_spawn_pos", [-1, -1]), Vector2i(-1, -1))),
+		"boss_reward_chest_pos": vec2i_to_array(array_to_vec2i(map_data.get("boss_reward_chest_pos", [-1, -1]), Vector2i(-1, -1))),
 		"return_portal_pos": vec2i_to_array(array_to_vec2i(map_data.get("return_portal_pos", [-1, -1]), Vector2i(-1, -1))),
 	}
 
@@ -176,10 +180,14 @@ static func deserialize_map(raw_map: Dictionary) -> Dictionary:
 		"dungeon_name": String(raw_map.get("dungeon_name", "")),
 		"depth": int(raw_map.get("depth", 0)),
 		"floor_name": String(raw_map.get("floor_name", "")),
+		"chest_tier": String(raw_map.get("chest_tier", "shallow")),
+		"layout_type": String(raw_map.get("layout_type", "quadrant_rooms")),
 		"ambient_tint": tint_out,
 		"stairs_up_pos": array_to_vec2i(raw_map.get("stairs_up_pos", [-1, -1]), Vector2i(-1, -1)),
 		"stairs_down_pos": array_to_vec2i(raw_map.get("stairs_down_pos", [-1, -1]), Vector2i(-1, -1)),
 		"chest_pos": array_to_vec2i(raw_map.get("chest_pos", [-1, -1]), Vector2i(-1, -1)),
+		"boss_spawn_pos": array_to_vec2i(raw_map.get("boss_spawn_pos", [-1, -1]), Vector2i(-1, -1)),
+		"boss_reward_chest_pos": array_to_vec2i(raw_map.get("boss_reward_chest_pos", [-1, -1]), Vector2i(-1, -1)),
 		"return_portal_pos": array_to_vec2i(raw_map.get("return_portal_pos", [-1, -1]), Vector2i(-1, -1)),
 	}
 
@@ -203,7 +211,7 @@ static func _normalize_entity(raw: Dictionary) -> Dictionary:
 		"hp", "max_hp", "dv", "pv", "pen", "to_hit",
 		"dice_count", "dice_sides", "dice_bonus", "perception",
 		"status_dazed", "status_asleep", "heavy_cooldown_left",
-		"heavy_attack_cooldown", "aggro_range",
+		"heavy_attack_cooldown", "aggro_range", "attack_range", "preferred_range",
 	]:
 		if e.has(int_key):
 			e[int_key] = int(e[int_key])
