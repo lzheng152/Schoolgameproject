@@ -160,7 +160,7 @@ func _build_hud_widgets() -> void:
 
 	# 3. Top-Right: Live Minimap (128x128 pixel-crisp Overworld/Dungeon map + header)
 	var minimap_w: PanelContainer = HudWidgetFrame.new()
-	var minimap_body: VBoxContainer = minimap_w.setup("minimap", "Minimap", Vector2(1108, 10), Vector2(162, 160), false, true)
+	var minimap_body: VBoxContainer = minimap_w.setup("minimap", "Minimap", Vector2(1078, 10), Vector2(192, 160), false, true)
 	_hud_widgets_layer.add_child(minimap_w)
 	_build_minimap_content(minimap_body)
 	_register_hud_widget(minimap_w)
@@ -292,7 +292,7 @@ func _build_minimap_content(parent: VBoxContainer) -> void:
 	_minimap_header_label.text = "Overworld"
 	_minimap_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_minimap_header_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_minimap_header_label.custom_minimum_size = Vector2(144, 14)
+	_minimap_header_label.custom_minimum_size = Vector2(178, 14)
 	_minimap_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	MinimalistTheme.style_label(_minimap_header_label, 10, "accent")
 	parent.add_child(_minimap_header_label)
@@ -1040,9 +1040,19 @@ func _show_toast(msg: String, is_error: bool = false) -> void:
 		MinimalistTheme.COLOR_DANGER if is_error else MinimalistTheme.COLOR_SUCCESS
 	)
 	_toast_panel.visible = true
+	_position_toast_panel()
 	_toast_panel.move_to_front()
 	if _toast_timer != null:
 		_toast_timer.start()
+
+
+func _position_toast_panel() -> void:
+	if _toast_panel == null:
+		return
+	var boss_visible: bool = _boss_health_bar_widget != null and _boss_health_bar_widget.visible
+	var top_y: float = 102.0 if boss_visible else 48.0
+	_toast_panel.offset_top = top_y
+	_toast_panel.offset_bottom = top_y + 34.0
 
 
 func toggle_character_sheet() -> void:
@@ -1839,6 +1849,7 @@ func _update_hud() -> void:
 	_hp_bar.value = hp
 	if _boss_health_bar_widget != null:
 		_boss_health_bar_widget.call("refresh_from_session", _session)
+	_position_toast_panel()
 	_hp_label.text = "HP %d/%d" % [hp, max_hp]
 
 	if _mp_bar != null and _mp_label != null:

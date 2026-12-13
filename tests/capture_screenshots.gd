@@ -185,7 +185,7 @@ func _capture() -> void:
 	main_scene.call("close_pause_menu")
 	await _wait_frames(2)
 
-	# 11. Underground Dungeon + Solo Elin Combat + Hover Tooltip + Auto-Combat
+	# 11. Underground Dungeon Depth 1 + Solo Elin Combat + Hover Tooltip + Auto-Combat
 	session.set_player_pos_for_test(session.get_dungeon_entrance_pos())
 	main_scene.call("execute_interact")
 	await _wait_frames(3)
@@ -197,13 +197,82 @@ func _capture() -> void:
 	main_scene.call("hover_tile", adj)
 	await _wait_frames(4)
 	_save_viewport(out_dir.path_join("11_dungeon_combat.png"))
+	main_scene.call("execute_toggle_auto_combat", String(enemy["uid"]))
+
+	# 12. Depth 2 (Deep Mines): deep enemies (Obsidian Stalker & Bone Archer), Stairs Down & Minimap depth header
+	session.set_player_pos_for_test(session.get_dungeon_stairs_down_pos())
+	main_scene.call("execute_interact")
+	await _wait_frames(3)
+	var d2_down: Vector2i = session.get_dungeon_stairs_down_pos()
+	var d2_stand: Vector2i = _find_walkable_adjacent(session, d2_down)
+	session.set_player_pos_for_test(d2_stand)
+	var stalker_pos: Vector2i = _find_walkable_adjacent(session, d2_stand)
+	if stalker_pos != d2_stand and stalker_pos != d2_down:
+		session.spawn_enemy_for_test("obsidian_stalker", stalker_pos)
+	var archer_pos: Vector2i = _find_walkable_adjacent(session, d2_down)
+	if archer_pos != d2_down and archer_pos != d2_stand and archer_pos != stalker_pos:
+		session.spawn_enemy_for_test("bone_archer", archer_pos)
+	main_scene.call("refresh_ui")
+	await _wait_frames(4)
+	_save_viewport(out_dir.path_join("15_dungeon_depth2_deep_mines.png"))
+
+	# 13. Depth 3 (Abyssal Sanctum): The Obsidian Warden, Boss Health Bar HUD & Ground Telegraph
+	session.set_player_pos_for_test(d2_down)
+	main_scene.call("execute_interact")
+	await _wait_frames(3)
+	var boss: Dictionary = session.get_active_boss()
+	if not boss.is_empty():
+		var bpos: Vector2i = boss.get("pos", Vector2i(10, 12)) as Vector2i
+		var badj: Vector2i = _find_walkable_adjacent(session, bpos)
+		session.set_player_pos_for_test(badj)
+		main_scene.call("execute_wait")  # Primes Phase 1 Ground Slam Telegraph
+		main_scene.call("refresh_ui")
+		await _wait_frames(4)
+		_save_viewport(out_dir.path_join("16_dungeon_depth3_boss_telegraph.png"))
+
+		# 14. Boss Defeat -> Unobstructed Boss Reward Chest & Return Portal view
+		var strong_axe: Dictionary = session.create_item("greataxe", "mithril", "masterwork", 1)
+		session.add_item_to_inventory(strong_axe)
+		session.equip_item(String(strong_axe["uid"]))
+		var guard: int = 0
+		while not session.get_active_boss().is_empty() and guard < 30:
+			guard += 1
+			var cur_boss: Dictionary = session.get_active_boss()
+			var cur_bpos: Vector2i = cur_boss.get("pos", bpos) as Vector2i
+			session.set_player_pos_for_test(_find_walkable_adjacent(session, cur_bpos))
+			session.set_enemy_hp_for_test(String(cur_boss.get("uid", "")), 1)
+			session.attack_enemy(String(cur_boss.get("uid", "")))
+		var reward_pos: Vector2i = session.get_dungeon_boss_reward_chest_pos()
+		session.set_player_pos_for_test(_find_walkable_adjacent(session, reward_pos))
+		main_scene.call("refresh_ui")
+		await _wait_frames(4)
+		_save_viewport(out_dir.path_join("17_dungeon_boss_defeated_portal.png"))
+
+		# 15. Open Boss Reward Chest -> Dungeon Clear Floating Window
+		main_scene.call("execute_interact")
+		main_scene.call("refresh_ui")
+		await _wait_frames(4)
+		_save_viewport(out_dir.path_join("18_dungeon_clear_modal.png"))
+
+		# 16. Character Sheet showing Cleared x1
+		var clear_modal: Control = main_scene.call("get_dungeon_clear_modal") as Control
+		if clear_modal != null and clear_modal.visible:
+			var cont_btn: Button = clear_modal.call("get_continue_button") as Button
+			if cont_btn != null:
+				cont_btn.emit_signal("pressed")
+		await _wait_frames(2)
+		main_scene.call("toggle_character_sheet")
+		await _wait_frames(4)
+		_save_viewport(out_dir.path_join("19_character_sheet_dungeon_clears.png"))
+		main_scene.call("toggle_character_sheet")
+		await _wait_frames(2)
 
 	GameSessionScript.delete_save_file(CAPTURE_SAVE_PATH)
 	if FileAccess.file_exists(CAPTURE_LAYOUT_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAPTURE_LAYOUT_PATH))
 	main_scene.queue_free()
 	await _wait_frames(2)
-	print("All 14 Variant E UI screenshots captured to: %s" % out_dir)
+	print("All 19 Variant E UI screenshots captured to: %s" % out_dir)
 	quit(0)
 
 
