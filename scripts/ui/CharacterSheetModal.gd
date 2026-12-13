@@ -21,10 +21,12 @@ var _skill_rows: Dictionary = {}
 var _feats_label: Label = null
 var _spells_box: HFlowContainer = null
 var _spell_buttons: Dictionary = {}
+var _dungeon_clears_label: Label = null
 var _summary_label: Label = null
 var _close_button: Button = null
 var _last_summary_text: String = ""
 var _last_feats_text: String = ""
+var _last_dungeon_clears_text: String = ""
 
 
 func _ready() -> void:
@@ -119,6 +121,19 @@ func _build_ui() -> void:
 	_spells_box.add_theme_constant_override("h_separation", 6)
 	_spells_box.add_theme_constant_override("v_separation", 4)
 	content.add_child(_spells_box)
+
+	var sep_clears: HSeparator = HSeparator.new()
+	content.add_child(sep_clears)
+
+	var clears_hdr: Label = Label.new()
+	clears_hdr.text = "CLEARED DUNGEONS"
+	MinimalistTheme.style_label(clears_hdr, 11, "accent")
+	content.add_child(clears_hdr)
+
+	_dungeon_clears_label = Label.new()
+	_dungeon_clears_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	MinimalistTheme.style_label(_dungeon_clears_label, 10, "text")
+	content.add_child(_dungeon_clears_label)
 
 	var sep_bottom: HSeparator = HSeparator.new()
 	content.add_child(sep_bottom)
@@ -264,6 +279,7 @@ func refresh_from_session(session: Object) -> void:
 		lines.append("%s %s %.1f/%d %s" % [label_text, lv_text, xp_val, req_val, pot_text])
 
 	_refresh_known_spells(session, lines)
+	_refresh_dungeon_clears(session, lines)
 
 	var vitals: Dictionary = session.get_vitals()
 	var enc: Dictionary = session.get_encumbrance_state()
@@ -290,6 +306,27 @@ func get_summary_text() -> String:
 
 func get_feats_text() -> String:
 	return _last_feats_text
+
+
+func get_dungeon_clears_text() -> String:
+	return _last_dungeon_clears_text
+
+
+func _refresh_dungeon_clears(session: Object, lines: PackedStringArray) -> void:
+	var clear_lines: PackedStringArray = PackedStringArray()
+	if session.has_method("get_cleared_dungeons"):
+		var cleared: Array = session.get_cleared_dungeons() as Array
+		for entry_var: Variant in cleared:
+			if entry_var is Dictionary:
+				var entry: Dictionary = entry_var as Dictionary
+				var dname: String = String(entry.get("display_name", "Dungeon"))
+				var cnt: int = int(entry.get("clear_count", 0))
+				if cnt > 0:
+					clear_lines.append("%s — Cleared ×%d" % [dname, cnt])
+	_last_dungeon_clears_text = "\n".join(clear_lines) if not clear_lines.is_empty() else "None yet."
+	if _dungeon_clears_label != null:
+		_dungeon_clears_label.text = _last_dungeon_clears_text
+	lines.append(_last_dungeon_clears_text)
 
 
 func get_spell_buttons() -> Dictionary:

@@ -121,3 +121,50 @@ func test_04_dungeon_catalog_and_tile_textures_valid(_tree: SceneTree) -> String
 			if not boss_id.is_empty() and reg.get_enemy(boss_id).is_empty():
 				return "Dungeon '%s' depth %d references unknown boss_id '%s'" % [String(did_var), int(f.get("depth", 0)), boss_id]
 	return "OK"
+
+
+func test_05_class_set_catalog_references_valid(_tree: SceneTree) -> String:
+	var reg: Object = DataRegistryScript.new()
+	if not reg.load_all():
+		return "DataRegistry.load_all() failed"
+
+	var expected_classes: Array[String] = ["warrior", "rogue", "ranger", "mage", "executioner"]
+	var class_sets: Dictionary = reg.get_class_sets()
+	if class_sets.size() < expected_classes.size():
+		return "Expected at least %d class sets, got %d" % [expected_classes.size(), class_sets.size()]
+
+	for cid: String in expected_classes:
+		var cset: Dictionary = reg.get_class_set(cid)
+		if cset.is_empty():
+			return "Missing class set for class '%s'" % cid
+		if reg.get_class_def(cid).is_empty():
+			return "Class set '%s' references unknown class" % cid
+		if String(cset.get("display_name", "")).is_empty():
+			return "Class set '%s' missing display_name" % cid
+		var items_var: Variant = cset.get("items", [])
+		if not (items_var is Array) or (items_var as Array).size() < 3:
+			return "Class set '%s' must define at least 3 items" % cid
+		for item_var: Variant in (items_var as Array):
+			if not (item_var is Dictionary):
+				return "Class set '%s' contains non-Dictionary item" % cid
+			var item_spec: Dictionary = item_var as Dictionary
+			if bool(item_spec.get("random_spellbook", false)):
+				var pool_var: Variant = item_spec.get("pool", [])
+				if not (pool_var is Array) or (pool_var as Array).is_empty():
+					return "Class set '%s' random_spellbook missing pool" % cid
+				for sb_var: Variant in (pool_var as Array):
+					var sbid: String = String(sb_var)
+					if reg.get_item_type(sbid).is_empty():
+						return "Class set '%s' references unknown spellbook '%s'" % [cid, sbid]
+			else:
+				var itid: String = String(item_spec.get("item_type_id", ""))
+				var mat_id: String = String(item_spec.get("material_id", ""))
+				var qual_id: String = String(item_spec.get("quality_id", ""))
+				if reg.get_item_type(itid).is_empty():
+					return "Class set '%s' references unknown item_type '%s'" % [cid, itid]
+				if not mat_id.is_empty() and reg.get_material(mat_id).is_empty():
+					return "Class set '%s' references unknown material '%s'" % [cid, mat_id]
+				if not qual_id.is_empty() and reg.get_quality(qual_id).is_empty():
+					return "Class set '%s' references unknown quality '%s'" % [cid, qual_id]
+
+	return "OK"

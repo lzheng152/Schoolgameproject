@@ -119,6 +119,24 @@
       "display_name": "Opened Treasure Chest",
       "walkable": true,
       "texture": "res://assets/tiles/treasure_chest_open.png"
+    },
+    {
+      "id": "boss_reward_chest",
+      "display_name": "Boss Reward Chest",
+      "walkable": false,
+      "texture": "res://assets/tiles/boss_reward_chest.png"
+    },
+    {
+      "id": "boss_reward_chest_open",
+      "display_name": "Opened Boss Reward Chest",
+      "walkable": true,
+      "texture": "res://assets/tiles/boss_reward_chest_open.png"
+    },
+    {
+      "id": "return_portal",
+      "display_name": "Return Portal",
+      "walkable": true,
+      "texture": "res://assets/tiles/return_portal.png"
     }
   ]
 }

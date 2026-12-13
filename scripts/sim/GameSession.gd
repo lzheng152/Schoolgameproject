@@ -3,6 +3,7 @@ extends RefCounted
 
 signal run_over(summary: Dictionary)
 signal boss_defeated(info: Dictionary)
+signal dungeon_cleared(summary: Dictionary)
 
 ## Single headless simulation facade for Echoes of the Wild.
 ## Owns seeded RNG, overworld map, entities, turn scheduling, vitals, and action log.
@@ -28,6 +29,8 @@ const DEFAULT_SAVE_PATH: String = SaveSystemScript.DEFAULT_SAVE_PATH
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
 const MAX_ACTION_LOG_ENTRIES: int = 200
+const CLASS_SET_ROLL_ORDER: Array[String] = ["warrior", "rogue", "ranger", "mage", "executioner"]
+const CLASS_SET_PLAYER_WEIGHT: float = 0.60
 
 const BASE_MOVE_STAMINA_COST: int = 1
 const ENCUMBERED_EXTRA_STAMINA_COST: int = 2
@@ -149,6 +152,7 @@ var _action_log: Array[Dictionary] = []
 
 var _active_map_id: String = "overworld"
 var _maps: Dictionary = {}
+var _dungeon_progress: Dictionary = {}
 var _dungeon_stairs_up_pos: Vector2i = Vector2i.ZERO
 var _dungeon_chest_pos: Vector2i = Vector2i.ZERO
 var _auto_combat_enabled: bool = false
@@ -218,6 +222,7 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_spawn_overworld_enemies()
 	_dungeon_stairs_up_pos = Vector2i(-1, -1)
 	_dungeon_chest_pos = Vector2i(-1, -1)
+	_dungeon_progress.clear()
 	_maps = {
 		"overworld": {
 			"width": _map_width,
@@ -2351,10 +2356,12 @@ func gather_at(target_pos: Vector2i) -> Dictionary:
 func interact() -> Dictionary:
 	if _is_run_over:
 		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
-	# 0. Standing on dungeon stairs (descend or ascend)
+	# 0. Standing on dungeon stairs or return portal
 	var cur_tid: String = String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", ""))
 	if cur_tid == "dungeon_entrance" and not is_in_dungeon():
 		return descend_dungeon()
+	if cur_tid == "return_portal" and is_in_dungeon():
+		return use_return_portal()
 	if cur_tid == "dungeon_stairs_down" and is_in_dungeon():
 		return descend_dungeon()
 	if cur_tid == "dungeon_stairs_up" and is_in_dungeon():
@@ -2366,8 +2373,13 @@ func interact() -> Dictionary:
 		var adj: Vector2i = _player_pos + d
 		if not is_in_bounds(adj):
 			continue
-		if String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", "")) == "treasure_chest":
+		var adj_tid: String = String((_tiles[adj.y][adj.x] as Dictionary).get("tile_id", ""))
+		if adj_tid == "treasure_chest":
 			return open_treasure_chest(adj)
+		if adj_tid == "boss_reward_chest":
+			return open_boss_reward_chest(adj)
+		if adj_tid == "return_portal" and is_in_dungeon():
+			return use_return_portal()
 		var adj_ent: Dictionary = get_entity_at(adj)
 		if not adj_ent.is_empty() and String(adj_ent.get("kind", "")) == "enemy":
 			return attack_enemy(String(adj_ent.get("uid", "")))
@@ -2586,6 +2598,8 @@ func move_player(dir: Vector2i) -> Dictionary:
 	if not _registry.is_tile_walkable(tile_id):
 		if tile_id == "treasure_chest":
 			return open_treasure_chest(target)
+		if tile_id == "boss_reward_chest":
+			return open_boss_reward_chest(target)
 		if tile_id == "tree":
 			return chop_tree(target)
 		if tile_id == "rock_wall" or tile_id == "ore_vein":
@@ -3219,7 +3233,9 @@ func _ensure_dungeon_floor_generated(dungeon_id: String, depth: int) -> String:
 	if dungeon_def.is_empty() or floor_def.is_empty():
 		return ""
 	var has_deeper: bool = not _registry.get_dungeon_floor(dungeon_id, depth + 1).is_empty()
-	var gen: Dictionary = DungeonGeneratorScript.generate_floor(_world_seed, _registry, dungeon_def, floor_def, has_deeper)
+	var clear_count: int = get_dungeon_clear_count(dungeon_id)
+	var expedition_seed: int = _world_seed + clear_count * 10007
+	var gen: Dictionary = DungeonGeneratorScript.generate_floor(expedition_seed, _registry, dungeon_def, floor_def, has_deeper)
 	_maps[map_id] = {
 		"width": int(gen["width"]),
 		"height": int(gen["height"]),
@@ -3512,6 +3528,7 @@ func descend_dungeon() -> Dictionary:
 		if not _is_adjacent_or_same(_dungeon_entrance_pos):
 			_log("Move onto or beside the Cavern Dungeon Entrance to descend.", "blocked")
 			return {"ok": false, "reason": "not_at_entrance", "turns_spent": 0, "sfx": "bump"}
+		_maybe_reset_cleared_dungeon(target_dungeon_id)
 	else:
 		var stairs_down: Vector2i = get_dungeon_stairs_down_pos()
 		if stairs_down.x < 0:
@@ -3596,6 +3613,8 @@ func use_stairs() -> Dictionary:
 	if not is_in_dungeon():
 		return descend_dungeon()
 	var cur_tid: String = String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", ""))
+	if cur_tid == "return_portal":
+		return use_return_portal()
 	if cur_tid == "dungeon_stairs_down":
 		return descend_dungeon()
 	if cur_tid == "dungeon_stairs_up":
@@ -3659,6 +3678,296 @@ func open_treasure_chest(target_pos: Vector2i) -> Dictionary:
 		"pos": target_pos,
 		"rewards": rewards,
 		"gold_bonus": gold_bonus,
+		"turns_spent": 1,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "chest",
+	}
+
+
+func _serialize_dungeon_progress() -> Dictionary:
+	var out: Dictionary = {}
+	for did_var: Variant in _dungeon_progress.keys():
+		var did: String = String(did_var)
+		var entry: Dictionary = _dungeon_progress[did] as Dictionary
+		out[did] = {
+			"clear_count": maxi(0, int(entry.get("clear_count", 0))),
+			"boss_defeated": bool(entry.get("boss_defeated", false)),
+			"reward_claimed": bool(entry.get("reward_claimed", false)),
+			"pending_reset": bool(entry.get("pending_reset", false)),
+		}
+	return out
+
+
+func _deserialize_dungeon_progress(raw_var: Variant) -> void:
+	_dungeon_progress.clear()
+	if not (raw_var is Dictionary):
+		return
+	var raw_dict: Dictionary = raw_var as Dictionary
+	for did_var: Variant in raw_dict.keys():
+		var did: String = String(did_var)
+		var entry_var: Variant = raw_dict[did_var]
+		if entry_var is Dictionary:
+			var entry: Dictionary = entry_var as Dictionary
+			_dungeon_progress[did] = {
+				"clear_count": maxi(0, int(entry.get("clear_count", 0))),
+				"boss_defeated": bool(entry.get("boss_defeated", false)),
+				"reward_claimed": bool(entry.get("reward_claimed", false)),
+				"pending_reset": bool(entry.get("pending_reset", false)),
+			}
+
+
+func _get_or_init_dungeon_progress(dungeon_id: String) -> Dictionary:
+	var did: String = dungeon_id if not dungeon_id.is_empty() else "underground_cavern"
+	if not _dungeon_progress.has(did):
+		_dungeon_progress[did] = {
+			"clear_count": 0,
+			"boss_defeated": false,
+			"reward_claimed": false,
+			"pending_reset": false,
+		}
+	return _dungeon_progress[did] as Dictionary
+
+
+func get_dungeon_progress(dungeon_id: String = "underground_cavern") -> Dictionary:
+	return _get_or_init_dungeon_progress(dungeon_id).duplicate(true)
+
+
+func get_dungeon_clear_count(dungeon_id: String = "underground_cavern") -> int:
+	return int(_get_or_init_dungeon_progress(dungeon_id).get("clear_count", 0))
+
+
+func get_all_dungeon_progress() -> Dictionary:
+	var out: Dictionary = {}
+	for did_var: Variant in _dungeon_progress.keys():
+		var did: String = String(did_var)
+		var entry: Dictionary = (_dungeon_progress[did] as Dictionary).duplicate(true)
+		var ddef: Dictionary = _registry.get_dungeon(did)
+		entry["dungeon_id"] = did
+		entry["display_name"] = String(ddef.get("display_name", did.capitalize()))
+		out[did] = entry
+	return out
+
+
+func get_cleared_dungeons() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var keys: Array = _dungeon_progress.keys()
+	keys.sort()
+	for did_var: Variant in keys:
+		var did: String = String(did_var)
+		var entry: Dictionary = _dungeon_progress[did] as Dictionary
+		var cnt: int = int(entry.get("clear_count", 0))
+		if cnt > 0:
+			var ddef: Dictionary = _registry.get_dungeon(did)
+			out.append({
+				"dungeon_id": did,
+				"display_name": String(ddef.get("display_name", did.capitalize())),
+				"clear_count": cnt,
+			})
+	return out
+
+
+func _unlock_boss_chamber_rewards() -> void:
+	var chest_pos: Vector2i = get_dungeon_boss_reward_chest_pos()
+	if is_in_bounds(chest_pos):
+		var ctile: Dictionary = _tiles[chest_pos.y][chest_pos.x] as Dictionary
+		if String(ctile.get("tile_id", "")) != "boss_reward_chest_open":
+			ctile["tile_id"] = "boss_reward_chest"
+			ctile["chest_looted"] = false
+			_emit_popup(chest_pos, "BOSS CHEST!", Color(1.0, 0.88, 0.35, 1.0), "loot")
+	var portal_pos: Vector2i = get_dungeon_return_portal_pos()
+	if is_in_bounds(portal_pos):
+		var ptile: Dictionary = _tiles[portal_pos.y][portal_pos.x] as Dictionary
+		ptile["tile_id"] = "return_portal"
+		_emit_popup(portal_pos, "RETURN PORTAL!", Color(0.55, 0.92, 1.0, 1.0), "world")
+
+
+func roll_class_set_id(player_class_id: String = "", rng_override: RandomNumberGenerator = null) -> String:
+	var target_class: String = player_class_id if not player_class_id.is_empty() else _class_id
+	var rng: RandomNumberGenerator = rng_override if rng_override != null else _rng
+	var available: Array[String] = []
+	for cid: String in CLASS_SET_ROLL_ORDER:
+		if not _registry.get_class_set(cid).is_empty():
+			available.append(cid)
+	if available.is_empty():
+		return target_class
+	if not (target_class in available):
+		return available[rng.randi_range(0, available.size() - 1)]
+	var others: Array[String] = []
+	for cid: String in available:
+		if cid != target_class:
+			others.append(cid)
+	var roll: float = rng.randf()
+	if roll < CLASS_SET_PLAYER_WEIGHT or others.is_empty():
+		return target_class
+	var remainder: float = roll - CLASS_SET_PLAYER_WEIGHT
+	var other_weight: float = (1.0 - CLASS_SET_PLAYER_WEIGHT) / float(others.size())
+	var idx: int = clampi(int(floor(remainder / other_weight)), 0, others.size() - 1)
+	return others[idx]
+
+
+func build_class_set_items_for_class(class_id: String, rng_override: RandomNumberGenerator = null) -> Array[Dictionary]:
+	var rng: RandomNumberGenerator = rng_override if rng_override != null else _rng
+	var class_set_def: Dictionary = _registry.get_class_set(class_id)
+	if class_set_def.is_empty():
+		return []
+	return _build_class_set_items(class_set_def, rng)
+
+
+func _maybe_reset_cleared_dungeon(dungeon_id: String) -> void:
+	var ddef: Dictionary = _registry.get_dungeon(dungeon_id)
+	if String(ddef.get("reset_policy", "")) != "on_clear":
+		return
+	var dprog: Dictionary = _get_or_init_dungeon_progress(dungeon_id)
+	if not bool(dprog.get("pending_reset", false)):
+		return
+	var to_erase: Array[String] = []
+	for map_id_var: Variant in _maps.keys():
+		var mid: String = String(map_id_var)
+		if mid == "overworld":
+			continue
+		var m: Dictionary = _maps[mid] as Dictionary
+		if bool(m.get("is_dungeon", false)) and String(m.get("dungeon_id", "")) == dungeon_id:
+			to_erase.append(mid)
+		elif mid == "dungeon" and dungeon_id == "underground_cavern":
+			to_erase.append(mid)
+	for mid: String in to_erase:
+		_maps.erase(mid)
+	dprog["boss_defeated"] = false
+	dprog["reward_claimed"] = false
+	dprog["pending_reset"] = false
+	_dungeon_progress[dungeon_id] = dprog
+	var dname: String = String(ddef.get("display_name", dungeon_id.capitalize()))
+	_log("The depths of %s have shifted anew." % dname, "world")
+
+
+func use_return_portal() -> Dictionary:
+	if not is_in_dungeon():
+		return {"ok": false, "reason": "not_in_dungeon", "turns_spent": 0, "sfx": "bump"}
+	var portal_pos: Vector2i = get_dungeon_return_portal_pos()
+	if not is_in_bounds(portal_pos) or String((_tiles[portal_pos.y][portal_pos.x] as Dictionary).get("tile_id", "")) != "return_portal":
+		_log("No active Return Portal is open on this floor.", "blocked")
+		return {"ok": false, "reason": "no_return_portal", "turns_spent": 0, "sfx": "bump"}
+	if not _is_adjacent_or_same(portal_pos):
+		_log("Move onto or beside the Return Portal to return to the surface.", "blocked")
+		return {"ok": false, "reason": "not_at_portal", "turns_spent": 0, "sfx": "bump"}
+	var dname: String = get_active_dungeon_name()
+	_auto_combat_enabled = false
+	_auto_combat_target_uid = ""
+	_switch_map("overworld")
+	_player_pos = _dungeon_entrance_pos
+	_place_party_near_player()
+	_mark_explored_around(_player_pos, 4)
+	_log("You step through the Return Portal and emerge at the %s entrance." % dname, "world")
+	_emit_popup(_player_pos, "RETURNED!", Color(0.55, 0.92, 1.0, 1.0), "world")
+	return {
+		"ok": true,
+		"action": "use_return_portal",
+		"map_id": _active_map_id,
+		"pos": _player_pos,
+		"turns_spent": 0,
+		"sfx": "spell_blink",
+	}
+
+
+func _build_class_set_items(class_set_def: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var items_out: Array[Dictionary] = []
+	var specs_var: Variant = class_set_def.get("items", [])
+	if not (specs_var is Array):
+		return items_out
+	for spec_var: Variant in (specs_var as Array):
+		if not (spec_var is Dictionary):
+			continue
+		var spec: Dictionary = spec_var as Dictionary
+		var cnt: int = maxi(1, int(spec.get("count", 1)))
+		if bool(spec.get("random_spellbook", false)):
+			var pool_var: Variant = spec.get("pool", [])
+			var pool: Array[String] = []
+			if pool_var is Array:
+				for sb_var: Variant in (pool_var as Array):
+					pool.append(String(sb_var))
+			if pool.is_empty():
+				pool = ["spellbook_arcane_bolt", "spellbook_ember_burst", "spellbook_mend", "spellbook_phase_step"]
+			var picked_book: String = pool[rng.randi_range(0, pool.size() - 1)]
+			var book_item: Dictionary = create_item(picked_book, "", "normal", cnt)
+			if not book_item.is_empty():
+				items_out.append(book_item)
+		else:
+			var itid: String = String(spec.get("item_type_id", ""))
+			var mat_id: String = String(spec.get("material_id", "mithril"))
+			var qual_id: String = String(spec.get("quality_id", "normal"))
+			var created: Dictionary = create_item(itid, mat_id, qual_id, cnt)
+			if not created.is_empty():
+				items_out.append(created)
+	return items_out
+
+
+func open_boss_reward_chest(target_pos: Vector2i = Vector2i(-1, -1), rng_override: RandomNumberGenerator = null) -> Dictionary:
+	var pos: Vector2i = target_pos if target_pos.x >= 0 else get_dungeon_boss_reward_chest_pos()
+	if not is_in_bounds(pos) or not _is_adjacent_or_same(pos):
+		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
+	var tile: Dictionary = _tiles[pos.y][pos.x] as Dictionary
+	if String(tile.get("tile_id", "")) != "boss_reward_chest" or bool(tile.get("chest_looted", false)):
+		return {"ok": false, "reason": "already_looted", "turns_spent": 0, "sfx": "bump"}
+
+	tile["tile_id"] = "boss_reward_chest_open"
+	tile["chest_looted"] = true
+
+	var rng: RandomNumberGenerator = rng_override if rng_override != null else _rng
+	var rolled_class_id: String = roll_class_set_id(_class_id, rng)
+	var class_set_def: Dictionary = _registry.get_class_set(rolled_class_id)
+	var set_name: String = String(class_set_def.get("display_name", "%s Set" % rolled_class_id.capitalize()))
+	var class_def: Dictionary = _registry.get_class_def(rolled_class_id)
+	var class_display_name: String = String(class_def.get("display_name", rolled_class_id.capitalize()))
+
+	var awarded_items: Array[Dictionary] = _build_class_set_items(class_set_def, rng)
+	var reward_names: PackedStringArray = PackedStringArray()
+	for it: Dictionary in awarded_items:
+		# InventoryManager.add_item always delivers items cleanly regardless of carry weight
+		add_item_to_inventory(it)
+		var cnt: int = int(it.get("count", 1))
+		reward_names.append("%s%s" % [String(it["display_name"]), " x%d" % cnt if cnt > 1 else ""])
+
+	var dungeon_id: String = get_active_dungeon_id()
+	if dungeon_id.is_empty():
+		dungeon_id = "underground_cavern"
+	var dungeon_def: Dictionary = _registry.get_dungeon(dungeon_id)
+	var dungeon_name: String = String(dungeon_def.get("display_name", get_active_dungeon_name()))
+	var reset_policy: String = String(dungeon_def.get("reset_policy", "on_clear"))
+
+	var dprog: Dictionary = _get_or_init_dungeon_progress(dungeon_id)
+	dprog["boss_defeated"] = true
+	dprog["reward_claimed"] = true
+	dprog["clear_count"] = int(dprog.get("clear_count", 0)) + 1
+	if reset_policy == "on_clear":
+		dprog["pending_reset"] = true
+	_dungeon_progress[dungeon_id] = dprog
+	var clear_count: int = int(dprog["clear_count"])
+
+	_log("You unlock the Boss Reward Chest and claim the %s (%s): %s!" % [set_name, class_display_name, ", ".join(reward_names)], "level_up")
+	_emit_popup(pos, "+%s!" % set_name.to_upper(), Color(1.0, 0.88, 0.35, 1.0), "loot")
+
+	var summary: Dictionary = {
+		"dungeon_id": dungeon_id,
+		"dungeon_name": dungeon_name,
+		"class_id": rolled_class_id,
+		"class_name": class_display_name,
+		"set_name": set_name,
+		"items": awarded_items,
+		"clear_count": clear_count,
+	}
+	dungeon_cleared.emit(summary)
+
+	var adv: Dictionary = _advance_turns(1, true)
+	return {
+		"ok": true,
+		"action": "open_boss_reward_chest",
+		"pos": pos,
+		"summary": summary,
+		"rewards": awarded_items,
+		"set_name": set_name,
+		"class_id": rolled_class_id,
+		"clear_count": clear_count,
 		"turns_spent": 1,
 		"day_changed": bool(adv["day_changed"]),
 		"collapsed": bool(adv["collapsed"]),
@@ -5135,6 +5444,7 @@ func to_save_dict() -> Dictionary:
 		"building": _building.to_dict(),
 		"party": _party.to_dict(),
 		"merchant": _merchant.to_dict(),
+		"dungeon_progress": _serialize_dungeon_progress(),
 		"maps": serialized_maps,
 		"action_log": SaveSystemScript.serialize_action_log(_action_log),
 	}
@@ -5172,6 +5482,7 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	for map_id: Variant in raw_maps.keys():
 		var mid: String = String(map_id)
 		_maps[mid] = SaveSystemScript.deserialize_map(raw_maps[map_id] as Dictionary)
+	_deserialize_dungeon_progress(data.get("dungeon_progress", {}))
 
 	_active_map_id = String(world_data.get("active_map_id", "overworld"))
 	_migrate_legacy_dungeon_map_if_needed()
@@ -6140,9 +6451,16 @@ func _finalize_enemy_defeat(
 	_award_party_kill_xp(xp_reward)
 	if bool(enemy.get("is_boss", false)):
 		_clear_telegraphs_for_source(enemy_uid)
+		var active_dungeon_id: String = get_active_dungeon_id()
+		if active_dungeon_id.is_empty():
+			active_dungeon_id = "underground_cavern"
 		if _maps.has(_active_map_id):
 			(_maps[_active_map_id] as Dictionary)["boss_defeated"] = true
-		_log("%s has been vanquished!" % def_name, "level_up")
+		var dprog: Dictionary = _get_or_init_dungeon_progress(active_dungeon_id)
+		dprog["boss_defeated"] = true
+		_dungeon_progress[active_dungeon_id] = dprog
+		_unlock_boss_chamber_rewards()
+		_log("%s has been vanquished! A gleaming Boss Reward Chest and a shimmering Return Portal awaken in the sanctum!" % def_name, "level_up")
 		_emit_popup(epos, "BOSS DEFEATED!", Color(1.0, 0.88, 0.36, 1.0), "level_up")
 		boss_defeated.emit({
 			"boss_uid": enemy_uid,
@@ -6150,7 +6468,7 @@ func _finalize_enemy_defeat(
 			"display_name": def_name,
 			"pos": epos,
 			"map_id": _active_map_id,
-			"dungeon_id": get_active_dungeon_id(),
+			"dungeon_id": active_dungeon_id,
 			"depth": get_active_dungeon_depth(),
 		})
 	return {
