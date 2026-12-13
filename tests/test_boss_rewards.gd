@@ -438,50 +438,50 @@ func test_07_ui_dungeon_clear_window_character_sheet_and_minimap(tree: SceneTree
 		main_scene.queue_free()
 		return "Opening Boss Reward Chest must NOT end the run"
 
-	var clear_modal: Control = main_scene.call("get_dungeon_clear_modal") as Control
-	if clear_modal == null:
+	var clear_window: Control = main_scene.call("get_dungeon_clear_window") as Control
+	if clear_window == null:
 		main_scene.queue_free()
-		return "Main missing DungeonClearModal"
-	if clear_modal.get_parent() != main_scene.call("get_floating_windows_layer"):
+		return "Main missing DungeonClearWindow"
+	if clear_window.get_parent() != main_scene.call("get_floating_windows_layer"):
 		main_scene.queue_free()
-		return "DungeonClearModal must be a direct child of FloatingWindowsLayer"
-	if clear_modal.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		return "DungeonClearWindow must be a direct child of FloatingWindowsLayer"
+	if clear_window.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		main_scene.queue_free()
-		return "DungeonClearModal root must use MOUSE_FILTER_IGNORE (non-blocking)"
-	var frame: PanelContainer = clear_modal.call("get_window_frame") as PanelContainer
+		return "DungeonClearWindow root must use MOUSE_FILTER_IGNORE (non-blocking)"
+	var frame: PanelContainer = clear_window.call("get_window_frame") as PanelContainer
 	if frame == null or frame.mouse_filter != Control.MOUSE_FILTER_STOP:
 		main_scene.queue_free()
-		return "DungeonClearModal window frame must use MOUSE_FILTER_STOP"
-	if not clear_modal.visible:
+		return "DungeonClearWindow window frame must use MOUSE_FILTER_STOP"
+	if not clear_window.visible:
 		main_scene.queue_free()
-		return "DungeonClearModal must become visible when Boss Reward Chest is opened"
+		return "DungeonClearWindow must become visible when Boss Reward Chest is opened"
 
-	var state: Dictionary = clear_modal.call("get_state") as Dictionary
+	var state: Dictionary = clear_window.call("get_state") as Dictionary
 	if String(state.get("dungeon_name", "")) != "Underground Cavern":
 		main_scene.queue_free()
-		return "DungeonClearModal missing dungeon_name, got %s" % str(state)
+		return "DungeonClearWindow missing dungeon_name, got %s" % str(state)
 	if String(state.get("set_name", "")) != String(open_res.get("set_name", "")):
 		main_scene.queue_free()
-		return "DungeonClearModal set_name mismatch: %s" % str(state)
+		return "DungeonClearWindow set_name mismatch: %s" % str(state)
 	if int(state.get("clear_count", 0)) != 1:
 		main_scene.queue_free()
-		return "DungeonClearModal clear_count mismatch: %s" % str(state)
+		return "DungeonClearWindow clear_count mismatch: %s" % str(state)
 	var body_text: String = String(state.get("body_text", ""))
 	for it_var: Variant in (open_res.get("rewards", []) as Array):
 		var dname: String = String((it_var as Dictionary).get("display_name", ""))
 		if not body_text.contains(dname):
 			main_scene.queue_free()
-			return "DungeonClearModal missing awarded item '%s' in body_text: %s" % [dname, body_text]
+			return "DungeonClearWindow missing awarded item '%s' in body_text: %s" % [dname, body_text]
 
 	# Dismiss via Continue/Close button
-	var cont_btn: Button = clear_modal.call("get_continue_button") as Button
+	var cont_btn: Button = clear_window.call("get_continue_button") as Button
 	if cont_btn == null:
 		main_scene.queue_free()
-		return "DungeonClearModal missing Continue/Close button"
+		return "DungeonClearWindow missing Continue/Close button"
 	cont_btn.emit_signal("pressed")
-	if clear_modal.visible:
+	if clear_window.visible:
 		main_scene.queue_free()
-		return "DungeonClearModal should hide when Continue button is pressed"
+		return "DungeonClearWindow should hide when Continue button is pressed"
 
 	# 3. Minimap removes boss_reward_chest marker once looted, keeps return_portal
 	var snap2: Dictionary = minimap.call("get_snapshot") as Dictionary

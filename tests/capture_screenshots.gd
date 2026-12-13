@@ -252,12 +252,12 @@ func _capture() -> void:
 		main_scene.call("execute_interact")
 		main_scene.call("refresh_ui")
 		await _wait_frames(4)
-		_save_viewport(out_dir.path_join("18_dungeon_clear_modal.png"))
+		_save_viewport(out_dir.path_join("18_dungeon_clear_window.png"))
 
 		# 16. Character Sheet showing Cleared x1
-		var clear_modal: Control = main_scene.call("get_dungeon_clear_modal") as Control
-		if clear_modal != null and clear_modal.visible:
-			var cont_btn: Button = clear_modal.call("get_continue_button") as Button
+		var clear_window: Control = main_scene.call("get_dungeon_clear_window") as Control
+		if clear_window != null and clear_window.visible:
+			var cont_btn: Button = clear_window.call("get_continue_button") as Button
 			if cont_btn != null:
 				cont_btn.emit_signal("pressed")
 		await _wait_frames(2)

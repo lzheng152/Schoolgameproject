@@ -4,6 +4,7 @@
       "id": "underground_cavern",
       "display_name": "Underground Cavern",
       "reset_policy": "on_clear",
+      "reward_table_id": "cavern_class_sets",
       "floors": [
         {
           "depth": 1,

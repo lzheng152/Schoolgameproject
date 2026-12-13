@@ -82,10 +82,10 @@ func test_01_complete_multi_floor_boss_expedition_e2e(tree: SceneTree) -> String
 
 	var minimap: Control = main_scene.call("get_minimap_widget") as Control
 	var boss_hud: Control = main_scene.call("get_boss_health_bar_widget") as Control
-	var clear_modal: Control = main_scene.call("get_dungeon_clear_modal") as Control
-	if minimap == null or boss_hud == null or clear_modal == null:
+	var clear_window: Control = main_scene.call("get_dungeon_clear_window") as Control
+	if minimap == null or boss_hud == null or clear_window == null:
 		main_scene.queue_free()
-		return "Main scene missing MinimapWidget, BossHealthBarWidget, or DungeonClearModal"
+		return "Main scene missing MinimapWidget, BossHealthBarWidget, or DungeonClearWindow"
 
 	# -------------------------------------------------------------------------
 	# 1. Overworld baseline
@@ -96,9 +96,9 @@ func test_01_complete_multi_floor_boss_expedition_e2e(tree: SceneTree) -> String
 	if String(minimap.call("get_header_text")) != "Overworld":
 		main_scene.queue_free()
 		return "Expected Overworld minimap header, got '%s'" % String(minimap.call("get_header_text"))
-	if boss_hud.visible or clear_modal.visible:
+	if boss_hud.visible or clear_window.visible:
 		main_scene.queue_free()
-		return "Boss HUD and Dungeon Clear modal must be hidden on Overworld"
+		return "Boss HUD and Dungeon Clear Window must be hidden on Overworld"
 
 	# -------------------------------------------------------------------------
 	# 2. Overworld -> Depth 1 (Shallow Cavern)
@@ -361,17 +361,17 @@ func test_01_complete_multi_floor_boss_expedition_e2e(tree: SceneTree) -> String
 			main_scene.queue_free()
 			return "Awarded Class Set item '%s' missing from inventory" % uid
 
-	if not clear_modal.visible:
+	if not clear_window.visible:
 		main_scene.queue_free()
 		return "Dungeon Clear Floating Window must open on claiming Boss Reward Chest"
-	var clear_state: Dictionary = clear_modal.call("get_state") as Dictionary
+	var clear_state: Dictionary = clear_window.call("get_state") as Dictionary
 	if String(clear_state.get("dungeon_name", "")) != "Underground Cavern" or int(clear_state.get("clear_count", 0)) != 1:
 		main_scene.queue_free()
 		return "Unexpected Dungeon Clear Window state: %s" % str(clear_state)
-	var cont_btn: Button = clear_modal.call("get_continue_button") as Button
+	var cont_btn: Button = clear_window.call("get_continue_button") as Button
 	cont_btn.emit_signal("pressed")
 	await tree.process_frame
-	if clear_modal.visible:
+	if clear_window.visible:
 		main_scene.queue_free()
 		return "Dungeon Clear Floating Window did not dismiss on Continue"
 

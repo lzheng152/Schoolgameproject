@@ -12,7 +12,7 @@ const WidgetManagerWindow := preload("res://scripts/ui/WidgetManagerWindow.gd")
 const MinimapWidget := preload("res://scripts/ui/MinimapWidget.gd")
 const PartyWindowScript := preload("res://scripts/ui/PartyWindow.gd")
 const MerchantWindowScript := preload("res://scripts/ui/MerchantWindow.gd")
-const DungeonClearModalScript := preload("res://scripts/ui/DungeonClearModal.gd")
+const DungeonClearWindowScript := preload("res://scripts/ui/DungeonClearWindow.gd")
 const RunOverOverlayScript := preload("res://scripts/ui/RunOverOverlay.gd")
 
 const TITLE_SCENE_PATH: String = "res://scenes/TitleScreen.tscn"
@@ -89,7 +89,7 @@ var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_timer: Timer = null
 var _run_over_overlay: Control = null
-var _dungeon_clear_modal: Control = null
+var _dungeon_clear_window: Control = null
 
 @onready var _world_renderer: Node2D = %WorldRenderer
 @onready var _camera: Camera2D = %PlayerCamera
@@ -126,7 +126,7 @@ func _ready() -> void:
 	_build_hud_widgets()
 	_setup_party_modal()
 	_setup_merchant_modal()
-	_setup_dungeon_clear_modal()
+	_setup_dungeon_clear_window()
 	_setup_widget_manager()
 	_setup_banners_and_timers()
 	_setup_run_over_overlay()
@@ -434,32 +434,32 @@ func _setup_merchant_modal() -> void:
 	_merchant_modal.connect("session_changed", _on_inventory_session_changed)
 
 
-func _setup_dungeon_clear_modal() -> void:
+func _setup_dungeon_clear_window() -> void:
 	if _floating_windows_layer == null:
 		return
-	_dungeon_clear_modal = DungeonClearModalScript.new()
-	_dungeon_clear_modal.visible = false
-	_floating_windows_layer.add_child(_dungeon_clear_modal)
-	_register_unique_node(_dungeon_clear_modal, "DungeonClearModal")
-	_dungeon_clear_modal.connect("close_requested", _close_dungeon_clear_modal)
+	_dungeon_clear_window = DungeonClearWindowScript.new()
+	_dungeon_clear_window.visible = false
+	_floating_windows_layer.add_child(_dungeon_clear_window)
+	_register_unique_node(_dungeon_clear_window, "DungeonClearWindow")
+	_dungeon_clear_window.connect("close_requested", _close_dungeon_clear_window)
 
 
 func _on_session_dungeon_cleared(summary: Dictionary) -> void:
-	if _dungeon_clear_modal == null:
+	if _dungeon_clear_window == null:
 		return
-	_dungeon_clear_modal.call("show_summary", summary)
-	_dungeon_clear_modal.visible = true
-	_dungeon_clear_modal.move_to_front()
+	_dungeon_clear_window.call("show_summary", summary)
+	_dungeon_clear_window.visible = true
+	_dungeon_clear_window.move_to_front()
 
 
-func _close_dungeon_clear_modal() -> void:
-	if _dungeon_clear_modal != null and _dungeon_clear_modal.visible:
+func _close_dungeon_clear_window() -> void:
+	if _dungeon_clear_window != null and _dungeon_clear_window.visible:
 		_play_sfx("ui_click")
-		_dungeon_clear_modal.visible = false
+		_dungeon_clear_window.visible = false
 
 
-func get_dungeon_clear_modal() -> Control:
-	return _dungeon_clear_modal
+func get_dungeon_clear_window() -> Control:
+	return _dungeon_clear_window
 
 
 func _make_quick_btn(label_text: String, unique_node_name: String, cb: Callable, parent: HBoxContainer) -> Button:
@@ -881,8 +881,8 @@ func _close_all_modals() -> void:
 		_party_modal.visible = false
 	if _merchant_modal != null:
 		_merchant_modal.visible = false
-	if _dungeon_clear_modal != null:
-		_dungeon_clear_modal.visible = false
+	if _dungeon_clear_window != null:
+		_dungeon_clear_window.visible = false
 	if _widget_manager != null:
 		_widget_manager.visible = false
 	if _pause_menu_modal != null:
@@ -918,8 +918,8 @@ func _close_floating_window(win: Control) -> void:
 		_close_party_modal()
 	elif win == _merchant_modal:
 		_close_merchant_modal()
-	elif win == _dungeon_clear_modal:
-		_close_dungeon_clear_modal()
+	elif win == _dungeon_clear_window:
+		_close_dungeon_clear_window()
 	elif win == _widget_manager:
 		close_widget_manager()
 	elif win != null:

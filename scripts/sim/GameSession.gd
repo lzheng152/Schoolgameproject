@@ -29,7 +29,6 @@ const DEFAULT_SAVE_PATH: String = SaveSystemScript.DEFAULT_SAVE_PATH
 const TURNS_PER_DAY: int = 240
 const DAY_TURN_LIMIT: int = 160  # Day: 0..159, Night: 160..239
 const MAX_ACTION_LOG_ENTRIES: int = 200
-const CLASS_SET_ROLL_ORDER: Array[String] = ["warrior", "rogue", "ranger", "mage", "executioner"]
 const CLASS_SET_PLAYER_WEIGHT: float = 0.60
 
 const BASE_MOVE_STAMINA_COST: int = 1
@@ -182,6 +181,7 @@ var _is_run_over: bool = false
 var _save_file_path: String = DEFAULT_SAVE_PATH
 var _active_telegraphs: Array[Dictionary] = []
 var _telegraph_counter: int = 1
+var _boss_summon_counter: int = 1
 
 
 func _init() -> void:
@@ -218,6 +218,7 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_floating_popups.clear()
 	_active_telegraphs.clear()
 	_telegraph_counter = 1
+	_boss_summon_counter = 1
 	_test_enemy_counter = 1
 	_spawn_overworld_enemies()
 	_dungeon_stairs_up_pos = Vector2i(-1, -1)
@@ -3782,13 +3783,25 @@ func _unlock_boss_chamber_rewards() -> void:
 		_emit_popup(portal_pos, "RETURN PORTAL!", Color(0.55, 0.92, 1.0, 1.0), "world")
 
 
-func roll_class_set_id(player_class_id: String = "", rng_override: RandomNumberGenerator = null) -> String:
+func roll_class_set_id(player_class_id: String = "", rng_override: RandomNumberGenerator = null, reward_table_id: String = "") -> String:
 	var target_class: String = player_class_id if not player_class_id.is_empty() else _class_id
 	var rng: RandomNumberGenerator = rng_override if rng_override != null else _rng
+	var table_id: String = reward_table_id
+	if table_id.is_empty():
+		var active_did: String = get_active_dungeon_id()
+		if active_did.is_empty():
+			active_did = "underground_cavern"
+		var active_ddef: Dictionary = _registry.get_dungeon(active_did)
+		table_id = String(active_ddef.get("reward_table_id", ""))
 	var available: Array[String] = []
-	for cid: String in CLASS_SET_ROLL_ORDER:
-		if not _registry.get_class_set(cid).is_empty():
-			available.append(cid)
+	if not table_id.is_empty():
+		available = _registry.get_reward_table_class_sets(table_id)
+	if available.is_empty():
+		var all_sets: Dictionary = _registry.get_class_sets()
+		var keys: Array = all_sets.keys()
+		keys.sort()
+		for k_var: Variant in keys:
+			available.append(String(k_var))
 	if available.is_empty():
 		return target_class
 	if not (target_class in available):
@@ -3913,8 +3926,16 @@ func open_boss_reward_chest(target_pos: Vector2i = Vector2i(-1, -1), rng_overrid
 	tile["tile_id"] = "boss_reward_chest_open"
 	tile["chest_looted"] = true
 
+	var dungeon_id: String = get_active_dungeon_id()
+	if dungeon_id.is_empty():
+		dungeon_id = "underground_cavern"
+	var dungeon_def: Dictionary = _registry.get_dungeon(dungeon_id)
+	var dungeon_name: String = String(dungeon_def.get("display_name", get_active_dungeon_name()))
+	var reset_policy: String = String(dungeon_def.get("reset_policy", "on_clear"))
+	var reward_table_id: String = String(dungeon_def.get("reward_table_id", ""))
+
 	var rng: RandomNumberGenerator = rng_override if rng_override != null else _rng
-	var rolled_class_id: String = roll_class_set_id(_class_id, rng)
+	var rolled_class_id: String = roll_class_set_id(_class_id, rng, reward_table_id)
 	var class_set_def: Dictionary = _registry.get_class_set(rolled_class_id)
 	var set_name: String = String(class_set_def.get("display_name", "%s Set" % rolled_class_id.capitalize()))
 	var class_def: Dictionary = _registry.get_class_def(rolled_class_id)
@@ -3927,13 +3948,6 @@ func open_boss_reward_chest(target_pos: Vector2i = Vector2i(-1, -1), rng_overrid
 		add_item_to_inventory(it)
 		var cnt: int = int(it.get("count", 1))
 		reward_names.append("%s%s" % [String(it["display_name"]), " x%d" % cnt if cnt > 1 else ""])
-
-	var dungeon_id: String = get_active_dungeon_id()
-	if dungeon_id.is_empty():
-		dungeon_id = "underground_cavern"
-	var dungeon_def: Dictionary = _registry.get_dungeon(dungeon_id)
-	var dungeon_name: String = String(dungeon_def.get("display_name", get_active_dungeon_name()))
-	var reset_policy: String = String(dungeon_def.get("reset_policy", "on_clear"))
 
 	var dprog: Dictionary = _get_or_init_dungeon_progress(dungeon_id)
 	dprog["boss_defeated"] = true
@@ -5108,8 +5122,13 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 				return _is_tile_walkable_for_actor(p, euid)
 			var los_fn: Callable = func(a: Vector2i, b: Vector2i) -> bool:
 				return has_line_of_sight(a, b)
+			var tile_passable_fn: Callable = func(p: Vector2i) -> bool:
+				if not is_in_bounds(p):
+					return false
+				var tid: String = String((_tiles[p.y][p.x] as Dictionary).get("tile_id", ""))
+				return _registry.is_tile_walkable(tid)
 			var party_targets: Array[Dictionary] = _build_enemy_targets()
-			var act: Dictionary = EnemyAIScript.decide_action_against_party(enemy, party_targets, walk_fn, night_bonus, _rng, los_fn)
+			var act: Dictionary = EnemyAIScript.decide_action_against_party(enemy, party_targets, walk_fn, night_bonus, _rng, los_fn, tile_passable_fn)
 			var act_type: String = String(act.get("action", "idle"))
 			if act_type == "resolve_telegraph":
 				var tele_res: Dictionary = _resolve_boss_telegraph(enemy)
@@ -5138,6 +5157,38 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 		if collapsed or _is_run_over:
 			break
 	return {"collapsed": collapsed, "run_over": _is_run_over}
+
+
+func _handle_companion_damage_aftermath(
+	companion_id: String,
+	dmg_res: Dictionary,
+	popup_pos: Vector2i,
+	from_absorb: bool = false
+) -> void:
+	var cid: String = companion_id if not companion_id.is_empty() else String(dmg_res.get("companion_id", ""))
+	if bool(dmg_res.get("auto_dismounted", false)):
+		var drop_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
+		var cref: Dictionary = _party.get_companion_ref(cid)
+		if not cref.is_empty():
+			cref["pos"] = drop_pos
+		_sync_carry_capacity()
+		_log("%s is Downed and you are thrown from the saddle!" % String(dmg_res.get("name", "Your mount")), "warning")
+		_emit_popup(_player_pos, "DISMOUNTED!", Color(1.0, 0.72, 0.3, 1.0), "warning")
+	elif bool(dmg_res.get("auto_unhosted", false)):
+		var drop_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
+		var cref: Dictionary = _party.get_companion_ref(cid)
+		if not cref.is_empty():
+			cref["pos"] = drop_pos
+		_sync_carry_capacity()
+		_log("%s slips from your shoulder and is Downed!" % String(dmg_res.get("name", "Companion")), "warning")
+		_emit_popup(_player_pos, "UNHOSTED!", Color(1.0, 0.56, 0.36, 1.0), "warning")
+	elif bool(dmg_res.get("became_downed", false)):
+		if from_absorb:
+			_log("%s is Downed after absorbing the blow!" % String(dmg_res.get("name", "Companion")), "warning")
+		else:
+			_log("%s is Downed! Rest at camp or feed them to revive." % String(dmg_res.get("name", "Companion")), "warning")
+		_emit_popup(popup_pos, "DOWNED!", Color(1.0, 0.42, 0.42, 1.0), "warning")
+	_sync_party_entities_on_map()
 
 
 func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
@@ -5211,18 +5262,7 @@ func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
 		_log(String(res["formula_text"]), "crit" if cis_crit else "combat")
 		_emit_popup(hpos, ("CRIT! -%d" if cis_crit else "-%d") % cdmg, Color(1.0, 0.52, 0.32, 1.0), "crit" if cis_crit else "hit")
 		var c_res: Dictionary = _party.apply_damage(hit_comp_id, cdmg)
-		if bool(c_res.get("auto_dismounted", false)):
-			var drop_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
-			var cref: Dictionary = _party.get_companion_ref(hit_comp_id)
-			if not cref.is_empty():
-				cref["pos"] = drop_pos
-			_sync_carry_capacity()
-			_log("%s is Downed and you are thrown from the saddle!" % String(c_res.get("name", "Your mount")), "warning")
-			_emit_popup(_player_pos, "DISMOUNTED!", Color(1.0, 0.72, 0.3, 1.0), "warning")
-		elif bool(c_res.get("became_downed", false)):
-			_log("%s is Downed! Rest at camp or feed them to revive." % String(c_res.get("name", "Companion")), "warning")
-			_emit_popup(hpos, "DOWNED!", Color(1.0, 0.42, 0.42, 1.0), "warning")
-		_sync_party_entities_on_map()
+		_handle_companion_damage_aftermath(hit_comp_id, c_res, hpos)
 		return {"collapsed": false}
 
 	if not bool(res["hit"]):
@@ -5245,16 +5285,7 @@ func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
 		var abs_pos: Vector2i = abs_comp.get("pos", _player_pos)
 		_log("%s cushions %d damage for you." % [String(res.get("absorber_name", "Companion")), absorbed_amt], "combat")
 		_emit_popup(abs_pos, "ABSORB -%d" % absorbed_amt, Color(0.55, 0.85, 1.0, 1.0), "info")
-		if bool(abs_res.get("became_downed", false)):
-			if bool(abs_res.get("auto_unhosted", false)):
-				var drop_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
-				var abs_ref: Dictionary = _party.get_companion_ref(String(abs_res.get("companion_id", "")))
-				if not abs_ref.is_empty():
-					abs_ref["pos"] = drop_pos
-				_log("%s slips from your shoulder and is Downed!" % String(abs_res.get("name", "Companion")), "warning")
-			else:
-				_log("%s is Downed after absorbing the blow!" % String(abs_res.get("name", "Companion")), "warning")
-		_sync_party_entities_on_map()
+		_handle_companion_damage_aftermath(absorber_id, abs_res, abs_pos, true)
 
 	# Thief steal attempt
 	if bool(act.get("attempt_steal", false)) and _rng.randf() < float(enemy.get("steal_chance", 0.0)):
@@ -5401,6 +5432,7 @@ func to_save_dict() -> Dictionary:
 			"dungeon_chest_pos": SaveSystemScript.vec2i_to_array(_dungeon_chest_pos),
 			"next_item_uid": _item_factory.get_next_uid_counter(),
 			"test_enemy_counter": _test_enemy_counter,
+			"boss_summon_counter": _boss_summon_counter,
 		},
 		"time": {
 			"day": _day,
@@ -5477,6 +5509,7 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_dungeon_chest_pos = SaveSystemScript.array_to_vec2i(world_data.get("dungeon_chest_pos", [0, 0]))
 	_item_factory.reset_uid_counter(int(world_data.get("next_item_uid", 1)))
 	_test_enemy_counter = maxi(1, int(world_data.get("test_enemy_counter", 1)))
+	_boss_summon_counter = maxi(1, int(world_data.get("boss_summon_counter", 1)))
 
 	_maps.clear()
 	for map_id: Variant in raw_maps.keys():
@@ -6902,8 +6935,8 @@ func _summon_boss_minions(boss_uid: String, boss_pos: Vector2i, summon_cfg: Dict
 		var spot: Vector2i = _find_open_summon_tile_near(boss_pos)
 		if spot.x < 0:
 			break
-		var uid: String = "boss_summon_%d" % _test_enemy_counter
-		_test_enemy_counter += 1
+		var uid: String = "boss_summon_%d" % _boss_summon_counter
+		_boss_summon_counter += 1
 		var minion: Dictionary = DungeonGeneratorScript.create_enemy_entity(_registry, eid, spot, uid)
 		if not minion.is_empty():
 			minion["is_boss_summon"] = true
@@ -7053,8 +7086,8 @@ func _resolve_boss_telegraph(enemy: Dictionary) -> Dictionary:
 				var cdmg: int = int(res["final_damage"])
 				_log("%s absorbs the %s for %d damage!" % [String(hcomp.get("name", "Companion")), display_name, cdmg], "combat")
 				_emit_popup(hpos, "-%d" % cdmg, Color(1.0, 0.48, 0.28, 1.0), "hit")
-				_party.apply_damage(hit_comp_id, cdmg)
-				_sync_party_entities_on_map()
+				var c_res: Dictionary = _party.apply_damage(hit_comp_id, cdmg)
+				_handle_companion_damage_aftermath(hit_comp_id, c_res, hpos)
 			else:
 				_log("%s narrowly evades the %s!" % [String(hcomp.get("name", "Companion")), display_name], "combat")
 				_emit_popup(hpos, "DODGE", Color(0.65, 0.92, 1.0, 1.0), "dodge")
@@ -7070,8 +7103,12 @@ func _resolve_boss_telegraph(enemy: Dictionary) -> Dictionary:
 			var absorbed_amt: int = int(res.get("absorbed_by_hook", 0))
 			var absorber_id: String = String(res.get("absorber_id", ""))
 			if absorbed_amt > 0 and not absorber_id.is_empty() and _party.is_active(absorber_id):
-				_party.apply_damage(absorber_id, absorbed_amt)
-				_sync_party_entities_on_map()
+				var abs_comp: Dictionary = _party.get_companion(absorber_id)
+				var abs_pos: Vector2i = abs_comp.get("pos", _player_pos) as Vector2i
+				_log("%s cushions %d damage for you." % [String(res.get("absorber_name", "Companion")), absorbed_amt], "combat")
+				_emit_popup(abs_pos, "ABSORB -%d" % absorbed_amt, Color(0.55, 0.85, 1.0, 1.0), "info")
+				var abs_res: Dictionary = _party.apply_damage(absorber_id, absorbed_amt)
+				_handle_companion_damage_aftermath(absorber_id, abs_res, abs_pos, true)
 			if daze_ch > 0.0 and _rng.randf() < daze_ch:
 				_player_dazed_turns = 2
 				_log("The impact of %s leaves you dazed!" % display_name, "warning")
@@ -7089,7 +7126,7 @@ func _resolve_boss_telegraph(enemy: Dictionary) -> Dictionary:
 				continue
 			var comp: Dictionary = comp_var as Dictionary
 			var cid: String = String(comp.get("id", ""))
-			if cid.is_empty() or _party.is_companion_downed(cid) or _party.is_companion_mounted(cid) or _party.is_companion_hosted(cid):
+			if cid.is_empty() or bool(comp.get("downed", false)) or _party.is_companion_mounted(cid) or _party.is_companion_hosted(cid):
 				continue
 			var cpos: Vector2i = comp.get("pos", Vector2i(-1, -1)) as Vector2i
 			if not tile_set.has(cpos):
@@ -7101,8 +7138,8 @@ func _resolve_boss_telegraph(enemy: Dictionary) -> Dictionary:
 				var cdmg: int = int(cres["final_damage"])
 				_log("%s is caught in %s for %d damage!" % [String(comp.get("name", "Companion")), display_name, cdmg], "combat")
 				_emit_popup(cpos, "-%d" % cdmg, Color(1.0, 0.48, 0.28, 1.0), "hit")
-				_party.apply_damage(cid, cdmg)
-				_sync_party_entities_on_map()
+				var c_res: Dictionary = _party.apply_damage(cid, cdmg)
+				_handle_companion_damage_aftermath(cid, c_res, cpos)
 			else:
 				_log("%s dodges the %s!" % [String(comp.get("name", "Companion")), display_name], "combat")
 				_emit_popup(cpos, "DODGE", Color(0.65, 0.92, 1.0, 1.0), "dodge")
