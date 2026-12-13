@@ -326,6 +326,32 @@ func _draw() -> void:
 				var srect: Rect2 = Rect2(Vector2(float(x * TILE_SIZE), float(y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 				draw_rect(srect, FOG_SHROUD_OVERLAY)
 
+	# Draw active Boss Telegraph warning overlays (pulsing crimson/amber hazard tiles)
+	if _session.has_method("get_active_telegraphs"):
+		var telegraphs: Array = _session.get_active_telegraphs()
+		if not telegraphs.is_empty():
+			var pulse: float = 0.5 + 0.5 * sin(_anim_time * 7.0)
+			var fill_col: Color = Color(0.96, 0.24, 0.14, 0.24 + 0.20 * pulse)
+			var border_col: Color = Color(1.0, 0.64, 0.20, 0.72 + 0.25 * pulse)
+			for t_var: Variant in telegraphs:
+				if not (t_var is Dictionary):
+					continue
+				var t_tiles: Array = (t_var as Dictionary).get("tiles", []) as Array
+				for tp_var: Variant in t_tiles:
+					if not (tp_var is Vector2i):
+						continue
+					var tp: Vector2i = tp_var as Vector2i
+					if tp.x < 0 or tp.y < 0 or tp.x >= map_size.x or tp.y >= map_size.y:
+						continue
+					if int(_session.get_tile_visibility(tp)) == 0:
+						continue
+					var trect: Rect2 = Rect2(
+						Vector2(float(tp.x * TILE_SIZE), float(tp.y * TILE_SIZE)),
+						Vector2(float(TILE_SIZE), float(TILE_SIZE))
+					)
+					draw_rect(trect, fill_col, true)
+					draw_rect(trect.grow(-1.0), border_col, false, 2.0)
+
 	# Sync visual animation states (hop, facing, dungeon switch) and draw Y-sorted entities + player
 	_sync_entity_visuals(false)
 	var auto_state: Dictionary = _session.get_auto_combat_state()

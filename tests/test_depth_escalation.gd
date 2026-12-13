@@ -229,7 +229,7 @@ func test_03_depth_3_boss_sanctum_layout_guards_and_landmarks(_tree: SceneTree) 
 	if String((tiles[stairs_up.y][stairs_up.x] as Dictionary).get("tile_id", "")) != "dungeon_stairs_up":
 		return "Missing dungeon_stairs_up tile at %s" % str(stairs_up)
 
-	# Guards: 2-3 deep guards in antechamber, 0 enemies in entry hall, 0 boss spawned yet
+	# Guards: 2-3 deep guards in antechamber, 0 enemies in entry hall, boss in boss chamber
 	var entities: Array = d3_a.get("entities", []) as Array
 	var antechamber_guards: int = 0
 	for e_var: Variant in entities:
@@ -240,7 +240,9 @@ func test_03_depth_3_boss_sanctum_layout_guards_and_landmarks(_tree: SceneTree) 
 		if _point_in_room(epos, entry_room):
 			return "Entry hall must be safe (no enemies), found %s at %s" % [String(e.get("enemy_id", "")), str(epos)]
 		if bool(e.get("is_boss", false)):
-			return "Boss entity must not be spawned yet in Ticket #29"
+			if not _point_in_room(epos, boss_chamber):
+				return "Boss entity must spawn inside boss chamber, got %s" % str(epos)
+			continue
 		if _point_in_room(epos, antechamber):
 			antechamber_guards += 1
 	if antechamber_guards < 2 or antechamber_guards > 3:

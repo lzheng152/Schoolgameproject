@@ -2,11 +2,12 @@ class_name EnemyAI
 extends RefCounted
 
 ## Distinct Elin AI decision module for Echoes of the Wild.
-## Supports four AI archetypes:
+## Supports five AI archetypes:
 ##   - predator (Forest Slime, Obsidian Stalker): aggressive direct pursuit and melee attacks.
 ##   - thief (Goblin Raider, Cave Bat): opportunistic strike with steal attempt, retreats when wounded or after stealing.
 ##   - warrior (Cave Golem, Dungeon Skeleton): steady advance and heavy Daze-pressure blows on cooldown.
 ##   - ranged (Bone Archer): maintains distance, looses ranged shots with line of sight, kites when adjacent.
+##   - boss (data-driven multi-phase Bosses): primes and resolves telegraphed abilities per phase, with melee/pursuit fallback.
 
 const CARDINAL_DIRS: Array[Vector2i] = [
 	Vector2i(0, -1),
@@ -26,6 +27,8 @@ static func decide_action(
 ) -> Dictionary:
 	if int(enemy.get("status_asleep", 0)) > 0:
 		return {"action": "idle", "reason": "asleep"}
+	if bool(enemy.get("has_active_telegraph", false)):
+		return {"action": "resolve_telegraph"}
 
 	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO)
 	var dist: int = absi(epos.x - player_pos.x) + absi(epos.y - player_pos.y)
@@ -43,6 +46,8 @@ static func decide_action(
 			return _decide_warrior(enemy, epos, player_pos, dist, is_walkable_fn)
 		"ranged":
 			return _decide_ranged(enemy, epos, player_pos, dist, is_walkable_fn, has_los_fn)
+		"boss":
+			return _decide_boss(enemy, epos, player_pos, dist, is_walkable_fn)
 		_:
 			return _decide_predator(epos, player_pos, dist, is_walkable_fn)
 
@@ -57,6 +62,8 @@ static func decide_action_against_party(
 ) -> Dictionary:
 	if int(enemy.get("status_asleep", 0)) > 0:
 		return {"action": "idle", "reason": "asleep"}
+	if bool(enemy.get("has_active_telegraph", false)):
+		return {"action": "resolve_telegraph"}
 	if targets.is_empty():
 		return {"action": "idle", "reason": "no_targets"}
 
@@ -209,6 +216,118 @@ static func _decide_ranged(
 	if step != epos:
 		return {"action": "move", "target_pos": step, "reason": "reposition"}
 	return {"action": "idle", "reason": "blocked"}
+
+
+static func _decide_boss(
+	enemy: Dictionary,
+	epos: Vector2i,
+	player_pos: Vector2i,
+	dist: int,
+	is_walkable_fn: Callable
+) -> Dictionary:
+	if bool(enemy.get("has_active_telegraph", false)):
+		return {"action": "resolve_telegraph"}
+
+	var cur_phase: int = maxi(1, int(enemy.get("boss_phase", 1)))
+	var cooldowns: Dictionary = enemy.get("ability_cooldowns", {}) as Dictionary
+	var abilities: Array = enemy.get("telegraphed_abilities", []) as Array
+	var best_ability: Dictionary = {}
+	var best_min_phase: int = -1
+
+	for ab_var: Variant in abilities:
+		if not (ab_var is Dictionary):
+			continue
+		var ab: Dictionary = ab_var as Dictionary
+		var ab_id: String = String(ab.get("id", ""))
+		if ab_id.is_empty():
+			continue
+		var min_phase: int = maxi(1, int(ab.get("min_phase", 1)))
+		if cur_phase < min_phase:
+			continue
+		if int(cooldowns.get(ab_id, 0)) > 0:
+			continue
+		var ab_range: int = maxi(1, int(ab.get("range", 2)))
+		if dist > ab_range:
+			continue
+		if min_phase > best_min_phase:
+			best_min_phase = min_phase
+			best_ability = ab
+
+	if not best_ability.is_empty():
+		return {
+			"action": "telegraph",
+			"ability": best_ability.duplicate(true),
+			"target_pos": player_pos,
+		}
+
+	if dist <= 1:
+		var cd_left: int = int(enemy.get("heavy_cooldown_left", 0))
+		var use_heavy: bool = cd_left <= 0
+		return {
+			"action": "attack",
+			"heavy": use_heavy,
+			"attempt_steal": false,
+			"daze_chance": float(enemy.get("daze_chance", 0.25)) if use_heavy else 0.0,
+		}
+
+	var step: Vector2i = _pick_step_toward(epos, player_pos, is_walkable_fn)
+	if step != epos:
+		return {"action": "move", "target_pos": step, "reason": "chase"}
+	return {"action": "idle", "reason": "blocked"}
+
+
+static func compute_telegraph_tiles(
+	origin: Vector2i,
+	target_pos: Vector2i,
+	ability: Dictionary,
+	is_in_bounds_fn: Callable,
+	is_passable_fn: Callable
+) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var seen: Dictionary = {}
+	var pattern: String = String(ability.get("pattern", "area_3x3"))
+
+	if pattern == "area_3x3":
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				var p: Vector2i = origin + Vector2i(dx, dy)
+				if not bool(is_in_bounds_fn.call(p)):
+					continue
+				if not bool(is_passable_fn.call(p)):
+					continue
+				if not seen.has(p):
+					seen[p] = true
+					out.append(p)
+	elif pattern == "cross_line":
+		var length: int = maxi(1, int(ability.get("line_length", 5)))
+		for d: Vector2i in CARDINAL_DIRS:
+			for step: int in range(1, length + 1):
+				var p: Vector2i = origin + d * step
+				if not bool(is_in_bounds_fn.call(p)):
+					break
+				if not bool(is_passable_fn.call(p)):
+					break
+				if not seen.has(p):
+					seen[p] = true
+					out.append(p)
+	elif pattern == "line":
+		var length: int = maxi(1, int(ability.get("line_length", 5)))
+		var delta: Vector2i = target_pos - origin
+		var dir: Vector2i = Vector2i(1, 0)
+		if absi(delta.x) >= absi(delta.y):
+			dir = Vector2i(1 if delta.x >= 0 else -1, 0)
+		else:
+			dir = Vector2i(0, 1 if delta.y >= 0 else -1)
+		for step: int in range(1, length + 1):
+			var p: Vector2i = origin + dir * step
+			if not bool(is_in_bounds_fn.call(p)):
+				break
+			if not bool(is_passable_fn.call(p)):
+				break
+			if not seen.has(p):
+				seen[p] = true
+				out.append(p)
+	return out
 
 
 static func _pick_step_toward(from_pos: Vector2i, goal_pos: Vector2i, is_walkable_fn: Callable) -> Vector2i:

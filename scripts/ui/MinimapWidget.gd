@@ -11,6 +11,7 @@ const MARKER_STAIRS_DOWN_COLOR: Color = Color(0.28, 0.88, 0.96, 1.0)
 const MARKER_CHEST_COLOR: Color = Color(0.98, 0.84, 0.32, 1.0)
 const MARKER_CAMP_COLOR: Color = Color(0.95, 0.78, 0.42, 1.0)
 const MARKER_ENTRANCE_COLOR: Color = Color(0.76, 0.42, 0.90, 1.0)
+const MARKER_BOSS_COLOR: Color = Color(1.0, 0.24, 0.44, 1.0)
 
 var _session: Object = null
 var _border_color: Color = MinimalistTheme.COLOR_BORDER
@@ -66,6 +67,12 @@ func _collect_landmark_markers(map_size: Vector2i, in_dungeon: bool) -> Array[Di
 			var ctile: Dictionary = _session.get_tile(dchest_pos)
 			if String(ctile.get("tile_id", "")) == "treasure_chest" and not bool(ctile.get("chest_looted", false)):
 				out.append({"kind": "chest", "pos": dchest_pos, "color": MARKER_CHEST_COLOR})
+		if _session.has_method("get_active_boss"):
+			var boss: Dictionary = _session.get_active_boss() as Dictionary
+			if not boss.is_empty():
+				var bpos: Vector2i = boss.get("pos", Vector2i(-1, -1)) as Vector2i
+				if _in_map_bounds(bpos, map_size) and int(_session.get_tile_visibility(bpos)) > 0:
+					out.append({"kind": "boss", "pos": bpos, "color": MARKER_BOSS_COLOR})
 	else:
 		var camp_pos: Vector2i = _session.get_camp_mat_pos()
 		if _in_map_bounds(camp_pos, map_size) and int(_session.get_tile_visibility(camp_pos)) > 0:
@@ -213,7 +220,13 @@ func _draw() -> void:
 	for lm: Dictionary in landmarks:
 		var lm_pos: Vector2i = lm["pos"] as Vector2i
 		var lm_col: Color = lm["color"] as Color
-		_draw_marker(lm_pos, pad, cell_w, cell_h, lm_col)
+		if String(lm.get("kind", "")) == "boss":
+			var bx: float = pad + (float(lm_pos.x) + 0.5) * cell_w
+			var by: float = pad + (float(lm_pos.y) + 0.5) * cell_h
+			draw_circle(Vector2(bx, by), maxf(4.2, cell_w * 0.85), Color(1.0, 0.84, 0.34, 1.0))
+			draw_circle(Vector2(bx, by), maxf(2.6, cell_w * 0.55), lm_col)
+		else:
+			_draw_marker(lm_pos, pad, cell_w, cell_h, lm_col)
 
 	# 5. Entities (only shown on Visible tiles under Fog of War)
 	for ent_var: Variant in _session.get_entities():
