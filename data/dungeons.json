@@ -60,7 +60,7 @@
           "ore_veins": ["silver", "silver", "mithril", "mithril", "mithril"],
           "chest_tier": "sanctum",
           "layout_type": "boss_sanctum",
-          "boss_id": ""
+          "boss_id": "obsidian_warden"
         }
       ]
     }

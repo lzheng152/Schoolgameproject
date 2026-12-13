@@ -6,6 +6,7 @@ extends Node2D
 const GameSessionScript := preload("res://scripts/sim/GameSession.gd")
 const MinimalistTheme := preload("res://scripts/ui/MinimalistTheme.gd")
 const HudWidgetFrame := preload("res://scripts/ui/HudWidgetFrame.gd")
+const BossHealthBarWidgetScript := preload("res://scripts/ui/BossHealthBarWidget.gd")
 const WidgetLayoutStore := preload("res://scripts/ui/WidgetLayoutStore.gd")
 const WidgetManagerWindow := preload("res://scripts/ui/WidgetManagerWindow.gd")
 const MinimapWidget := preload("res://scripts/ui/MinimapWidget.gd")
@@ -48,6 +49,7 @@ var _coords_label: Label = null
 # Hover Inspector & Action Log refs
 var _hover_tooltip_label: Label = null
 var _action_log_text: RichTextLabel = null
+var _boss_health_bar_widget: Control = null
 var _party_widget_box: VBoxContainer = null
 var _party_modal: Control = null
 var _merchant_modal: Control = null
@@ -185,6 +187,16 @@ func _build_hud_widgets() -> void:
 	_hud_widgets_layer.add_child(party_w)
 	_build_party_widget_content(party_body)
 	_register_hud_widget(party_w)
+
+	# 8. Top-Center (below Hover Inspector): Contextual Boss Health Bar Widget
+	_boss_health_bar_widget = BossHealthBarWidgetScript.new()
+	_boss_health_bar_widget.position = Vector2(440, 44)
+	_hud_widgets_layer.add_child(_boss_health_bar_widget)
+	_register_unique_node(_boss_health_bar_widget, "BossHealthBarWidget")
+
+
+func get_boss_health_bar_widget() -> Control:
+	return _boss_health_bar_widget
 
 
 func _register_hud_widget(widget: PanelContainer) -> void:
@@ -1788,6 +1800,8 @@ func _update_hud() -> void:
 
 	_hp_bar.max_value = max_hp
 	_hp_bar.value = hp
+	if _boss_health_bar_widget != null:
+		_boss_health_bar_widget.call("refresh_from_session", _session)
 	_hp_label.text = "HP %d/%d" % [hp, max_hp]
 
 	if _mp_bar != null and _mp_label != null:

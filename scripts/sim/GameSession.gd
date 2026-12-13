@@ -2,6 +2,7 @@ class_name GameSession
 extends RefCounted
 
 signal run_over(summary: Dictionary)
+signal boss_defeated(info: Dictionary)
 
 ## Single headless simulation facade for Echoes of the Wild.
 ## Owns seeded RNG, overworld map, entities, turn scheduling, vitals, and action log.
@@ -175,6 +176,8 @@ var _last_damage_source: String = ""
 var _cause_of_death: String = ""
 var _is_run_over: bool = false
 var _save_file_path: String = DEFAULT_SAVE_PATH
+var _active_telegraphs: Array[Dictionary] = []
+var _telegraph_counter: int = 1
 
 
 func _init() -> void:
@@ -209,6 +212,8 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_player_dazed_turns = 0
 	_player_asleep_turns = 0
 	_floating_popups.clear()
+	_active_telegraphs.clear()
+	_telegraph_counter = 1
 	_test_enemy_counter = 1
 	_spawn_overworld_enemies()
 	_dungeon_stairs_up_pos = Vector2i(-1, -1)
@@ -2782,6 +2787,7 @@ func _trigger_permadeath(source: String) -> Dictionary:
 func _trigger_collapse(source: String) -> Dictionary:
 	_collapse_count += 1
 	if _active_map_id != "overworld":
+		_reset_undefeated_boss_on_active_floor()
 		_switch_map("overworld")
 	_auto_combat_enabled = false
 	_auto_combat_target_uid = ""
@@ -3200,6 +3206,7 @@ func _sync_active_map_entry() -> void:
 	cur["height"] = _map_height
 	cur["tiles"] = _tiles
 	cur["entities"] = _entities
+	cur["telegraphs"] = _active_telegraphs
 	_maps[_active_map_id] = cur
 
 
@@ -3232,6 +3239,8 @@ func _ensure_dungeon_floor_generated(dungeon_id: String, depth: int) -> String:
 		"boss_spawn_pos": gen.get("boss_spawn_pos", Vector2i(-1, -1)) as Vector2i,
 		"boss_reward_chest_pos": gen.get("boss_reward_chest_pos", Vector2i(-1, -1)) as Vector2i,
 		"return_portal_pos": gen.get("return_portal_pos", Vector2i(-1, -1)) as Vector2i,
+		"boss_defeated": false,
+		"telegraphs": [],
 	}
 	return map_id
 
@@ -3249,6 +3258,12 @@ func _switch_map(target_map_id: String) -> void:
 	_map_height = int(dest["height"])
 	_tiles = dest["tiles"]
 	_entities = dest["entities"]
+	_active_telegraphs = []
+	var dest_teles: Variant = dest.get("telegraphs", [])
+	if dest_teles is Array:
+		for t_var: Variant in (dest_teles as Array):
+			if t_var is Dictionary:
+				_active_telegraphs.append((t_var as Dictionary).duplicate(true))
 	if bool(dest.get("is_dungeon", false)):
 		_dungeon_stairs_up_pos = dest.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i
 		_dungeon_chest_pos = dest.get("chest_pos", Vector2i(-1, -1)) as Vector2i
@@ -3548,6 +3563,7 @@ func ascend_dungeon() -> Dictionary:
 		return {"ok": false, "reason": "not_at_stairs", "turns_spent": 0, "sfx": "bump"}
 	var cur_dungeon_id: String = get_active_dungeon_id()
 	var cur_depth: int = get_active_dungeon_depth()
+	_reset_undefeated_boss_on_active_floor()
 	_auto_combat_enabled = false
 	_auto_combat_target_uid = ""
 	if cur_depth <= 1:
@@ -3959,6 +3975,8 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 			var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, enemy_idx)
 			xp_gain += float(defeat_info["xp_reward"])
 			loot_items = defeat_info["loot_items"]
+		else:
+			_check_boss_phase_transitions(enemy)
 		gain_skill_xp("swordsmanship", xp_gain, "Combat")
 
 	var adv: Dictionary = _advance_turns(1, true)
@@ -4298,6 +4316,8 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 			var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, enemy_idx)
 			xp_gain += float(defeat_info["xp_reward"])
 			loot_items = defeat_info["loot_items"]
+		else:
+			_check_boss_phase_transitions(enemy)
 		gain_skill_xp(train_skill, xp_gain, "Casting" if is_staff else "Archery")
 
 	if not is_staff and ammo_remaining == 0:
@@ -4539,6 +4559,8 @@ func _cast_arcane_bolt(sdef: Dictionary, mp_cost: int, target_pos: Vector2i) -> 
 			var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, enemy_idx)
 			xp_gain += float(defeat_info["xp_reward"])
 			loot_items = defeat_info["loot_items"]
+		else:
+			_check_boss_phase_transitions(enemy)
 		gain_skill_xp("casting", xp_gain, "Casting")
 
 	var adv: Dictionary = _advance_turns(1, true)
@@ -4630,6 +4652,8 @@ func _cast_ember_burst(sdef: Dictionary, mp_cost: int, center_pos: Vector2i) -> 
 				sfx = "enemy_die"
 				var defeat_info: Dictionary = _finalize_enemy_defeat(enemy, idx, "", false)
 				xp_gain += float(defeat_info["xp_reward"])
+			else:
+				_check_boss_phase_transitions(enemy)
 		else:
 			_emit_popup(epos, "DODGE", Color(0.72, 0.86, 1.0, 1.0), "dodge")
 
@@ -4762,6 +4786,14 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 				continue
 			if int(enemy.get("heavy_cooldown_left", 0)) > 0:
 				enemy["heavy_cooldown_left"] = int(enemy["heavy_cooldown_left"]) - 1
+			if enemy.has("ability_cooldowns") and enemy["ability_cooldowns"] is Dictionary:
+				var acd: Dictionary = enemy["ability_cooldowns"] as Dictionary
+				for ab_key: Variant in acd.keys():
+					var rem_cd: int = int(acd[ab_key])
+					if rem_cd > 0:
+						acd[ab_key] = rem_cd - 1
+			if bool(enemy.get("is_boss", false)):
+				_check_boss_phase_transitions(enemy)
 
 			var walk_fn: Callable = func(p: Vector2i) -> bool:
 				return _is_tile_walkable_for_actor(p, euid)
@@ -4770,7 +4802,16 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 			var party_targets: Array[Dictionary] = _build_enemy_targets()
 			var act: Dictionary = EnemyAIScript.decide_action_against_party(enemy, party_targets, walk_fn, night_bonus, _rng, los_fn)
 			var act_type: String = String(act.get("action", "idle"))
-			if act_type == "idle" and bool(enemy.get("is_raider", false)) and not is_in_dungeon():
+			if act_type == "resolve_telegraph":
+				var tele_res: Dictionary = _resolve_boss_telegraph(enemy)
+				if bool(tele_res.get("collapsed", false)):
+					collapsed = true
+					break
+				if bool(tele_res.get("run_over", false)) or _is_run_over:
+					break
+			elif act_type == "telegraph":
+				_prime_boss_telegraph(enemy, act)
+			elif act_type == "idle" and bool(enemy.get("is_raider", false)) and not is_in_dungeon():
 				var epos_cur: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i
 				var march_pos: Vector2i = _step_toward_target(epos_cur, _camp_mat_pos, walk_fn)
 				if march_pos != epos_cur:
@@ -5141,6 +5182,12 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_map_height = int(active_map["height"])
 	_tiles = active_map["tiles"]
 	_entities = active_map["entities"]
+	_active_telegraphs = []
+	var loaded_teles: Variant = active_map.get("telegraphs", [])
+	if loaded_teles is Array:
+		for t_var: Variant in (loaded_teles as Array):
+			if t_var is Dictionary:
+				_active_telegraphs.append((t_var as Dictionary).duplicate(true))
 	if bool(active_map.get("is_dungeon", false)):
 		var loaded_up: Vector2i = active_map.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i
 		if loaded_up.x >= 0:
@@ -6051,6 +6098,8 @@ func _companion_attack_enemy(companion_id: String, target_enemy_id: String) -> v
 
 	if int(enemy["hp"]) <= 0:
 		_finalize_enemy_defeat(enemy, enemy_idx, String(comp.get("name", companion_id)))
+	else:
+		_check_boss_phase_transitions(enemy)
 
 
 func _finalize_enemy_defeat(
@@ -6089,6 +6138,21 @@ func _finalize_enemy_defeat(
 	if emit_loot_popup and not loot_names.is_empty():
 		_emit_popup(epos, "+%s" % loot_names[0], Color(0.62, 0.96, 0.62, 1.0), "loot")
 	_award_party_kill_xp(xp_reward)
+	if bool(enemy.get("is_boss", false)):
+		_clear_telegraphs_for_source(enemy_uid)
+		if _maps.has(_active_map_id):
+			(_maps[_active_map_id] as Dictionary)["boss_defeated"] = true
+		_log("%s has been vanquished!" % def_name, "level_up")
+		_emit_popup(epos, "BOSS DEFEATED!", Color(1.0, 0.88, 0.36, 1.0), "level_up")
+		boss_defeated.emit({
+			"boss_uid": enemy_uid,
+			"boss_id": enemy_def_id,
+			"display_name": def_name,
+			"pos": epos,
+			"map_id": _active_map_id,
+			"dungeon_id": get_active_dungeon_id(),
+			"depth": get_active_dungeon_depth(),
+		})
 	return {
 		"xp_reward": xp_reward,
 		"loot_items": loot_items,
@@ -6406,3 +6470,355 @@ func _award_party_kill_xp(xp_reward: float) -> void:
 			var ccomp: Dictionary = _party.get_companion(String(lv.get("companion_id", "")))
 			var cpos: Vector2i = _player_pos if _party.is_companion_mounted(String(lv.get("companion_id", ""))) else (ccomp.get("pos", _player_pos) as Vector2i)
 			_emit_popup(cpos, "LV %d!" % new_lv, Color(1.0, 0.9, 0.35, 1.0), "level_up")
+
+
+# ---------------------------------------------------------------------------
+# Two-Phase Boss & Telegraph Combat Framework
+# ---------------------------------------------------------------------------
+
+func get_active_telegraphs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for t: Dictionary in _active_telegraphs:
+		out.append(t.duplicate(true))
+	return out
+
+
+func get_active_boss() -> Dictionary:
+	for e: Dictionary in _entities:
+		if String(e.get("kind", "")) == "enemy" and bool(e.get("is_boss", false)) and int(e.get("hp", 0)) > 0:
+			return e.duplicate(true)
+	return {}
+
+
+func get_visible_boss() -> Dictionary:
+	for e: Dictionary in _entities:
+		if String(e.get("kind", "")) == "enemy" and bool(e.get("is_boss", false)) and int(e.get("hp", 0)) > 0:
+			var bpos: Vector2i = e.get("pos", Vector2i(-1, -1)) as Vector2i
+			if get_tile_visibility(bpos) >= VIS_VISIBLE:
+				return e.duplicate(true)
+	return {}
+
+
+func is_boss_defeated_on_active_floor() -> bool:
+	var cur: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return bool(cur.get("boss_defeated", false))
+
+
+func set_enemy_hp_for_test(enemy_uid: String, new_hp: int) -> bool:
+	var idx: int = _find_enemy_index(enemy_uid)
+	if idx < 0:
+		return false
+	var enemy: Dictionary = _entities[idx]
+	enemy["hp"] = clampi(new_hp, 0, int(enemy.get("max_hp", 1)))
+	return true
+
+
+func remove_enemy_for_test(enemy_uid: String) -> bool:
+	var idx: int = _find_enemy_index(enemy_uid)
+	if idx < 0:
+		return false
+	_entities.remove_at(idx)
+	return true
+
+
+func _clear_telegraphs_for_source(source_uid: String) -> void:
+	for i: int in range(_active_telegraphs.size() - 1, -1, -1):
+		if String((_active_telegraphs[i] as Dictionary).get("source_uid", "")) == source_uid:
+			_active_telegraphs.remove_at(i)
+
+
+func _check_boss_phase_transitions(enemy: Dictionary) -> void:
+	if not bool(enemy.get("is_boss", false)):
+		return
+	var hp: int = int(enemy.get("hp", 0))
+	var max_hp: int = maxi(1, int(enemy.get("max_hp", 1)))
+	if hp <= 0:
+		return
+	var hp_ratio: float = float(hp) / float(max_hp)
+	var phases: Array = enemy.get("phases", []) as Array
+	var triggered: Array = enemy.get("triggered_phases", [1]) as Array
+	var bname: String = String(enemy.get("display_name", "The Boss"))
+	var bpos: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i
+	var buid: String = String(enemy.get("uid", ""))
+
+	for p_var: Variant in phases:
+		if not (p_var is Dictionary):
+			continue
+		var pdef: Dictionary = p_var as Dictionary
+		var pnum: int = int(pdef.get("phase", 1))
+		if pnum <= 1:
+			continue
+		var already: bool = false
+		for tv: Variant in triggered:
+			if int(tv) == pnum:
+				already = true
+				break
+		if already:
+			continue
+		var threshold: float = float(pdef.get("hp_threshold", 0.5))
+		if hp_ratio < threshold:
+			enemy["boss_phase"] = pnum
+			triggered.append(pnum)
+			enemy["triggered_phases"] = triggered
+			var rage_msg: String = String(pdef.get("enrage_log", "%s enters a furious new phase!" % bname))
+			_log(rage_msg, "warning")
+			_emit_popup(bpos, "PHASE %d!" % pnum, Color(1.0, 0.36, 0.24, 1.0), "warning")
+			var summon_map: Dictionary = enemy.get("summon_on_phase", {}) as Dictionary
+			var summon_cfg: Variant = summon_map.get(str(pnum), {})
+			if summon_cfg is Dictionary and not (summon_cfg as Dictionary).is_empty():
+				_summon_boss_minions(buid, bpos, summon_cfg as Dictionary)
+
+
+func _summon_boss_minions(boss_uid: String, boss_pos: Vector2i, summon_cfg: Dictionary) -> void:
+	var raw_ids: Variant = summon_cfg.get("enemy_ids", [])
+	var pool: Array[String] = []
+	if raw_ids is Array:
+		for eid_v: Variant in (raw_ids as Array):
+			pool.append(String(eid_v))
+	if pool.is_empty():
+		return
+	var count: int = maxi(1, int(summon_cfg.get("count", 2)))
+	var spawned: int = 0
+	for i: int in range(count):
+		var eid: String = pool[i % pool.size()]
+		var spot: Vector2i = _find_open_summon_tile_near(boss_pos)
+		if spot.x < 0:
+			break
+		var uid: String = "boss_summon_%d" % _test_enemy_counter
+		_test_enemy_counter += 1
+		var minion: Dictionary = DungeonGeneratorScript.create_enemy_entity(_registry, eid, spot, uid)
+		if not minion.is_empty():
+			minion["is_boss_summon"] = true
+			minion["summon_owner_uid"] = boss_uid
+			_entities.append(minion)
+			_emit_popup(spot, "SUMMONED!", Color(0.96, 0.54, 0.28, 1.0), "warning")
+			spawned += 1
+	if spawned > 0:
+		var msg: String = String(summon_cfg.get("log", "Reinforcements emerge from the shadows!"))
+		_log(msg, "warning")
+
+
+func _find_open_summon_tile_near(origin: Vector2i) -> Vector2i:
+	for radius: int in range(1, 5):
+		for dy: int in range(-radius, radius + 1):
+			for dx: int in range(-radius, radius + 1):
+				if absi(dx) + absi(dy) != radius:
+					continue
+				var cand: Vector2i = origin + Vector2i(dx, dy)
+				if not is_in_bounds(cand) or cand == _player_pos:
+					continue
+				if not _is_tile_walkable_for_actor(cand, ""):
+					continue
+				return cand
+	return Vector2i(-1, -1)
+
+
+func _prime_boss_telegraph(enemy: Dictionary, act: Dictionary) -> void:
+	var ab: Dictionary = act.get("ability", {}) as Dictionary
+	if ab.is_empty():
+		return
+	var ab_id: String = String(ab.get("id", "telegraph"))
+	var display_name: String = String(ab.get("display_name", ab_id.capitalize()))
+	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i
+	var tpos: Vector2i = act.get("target_pos", _player_pos) as Vector2i
+	var bounds_fn: Callable = func(p: Vector2i) -> bool:
+		return is_in_bounds(p)
+	var passable_fn: Callable = func(p: Vector2i) -> bool:
+		if not is_in_bounds(p):
+			return false
+		var tid: String = String((_tiles[p.y][p.x] as Dictionary).get("tile_id", ""))
+		return _registry.is_tile_walkable(tid)
+
+	var tiles: Array[Vector2i] = EnemyAIScript.compute_telegraph_tiles(epos, tpos, ab, bounds_fn, passable_fn)
+	if tiles.is_empty():
+		return
+
+	var tele_id: String = "tele_%d" % _telegraph_counter
+	_telegraph_counter += 1
+	var windup: int = maxi(1, int(ab.get("windup_turns", 1)))
+	var bname: String = String(enemy.get("display_name", "The Boss"))
+	var tele: Dictionary = {
+		"id": tele_id,
+		"source_uid": String(enemy.get("uid", "")),
+		"source_name": bname,
+		"ability_id": ab_id,
+		"display_name": display_name,
+		"tiles": tiles,
+		"turns_remaining": windup,
+		"damage_mult": float(ab.get("damage_mult", 1.4)),
+		"daze_chance": float(ab.get("daze_chance", 0.0)),
+		"impact_text": String(ab.get("impact_text", "%s unleashes %s!" % [bname, display_name])),
+	}
+	_active_telegraphs.append(tele)
+	enemy["has_active_telegraph"] = true
+	var cooldowns: Dictionary = enemy.get("ability_cooldowns", {}) as Dictionary
+	cooldowns[ab_id] = maxi(1, int(ab.get("cooldown", 3)))
+	enemy["ability_cooldowns"] = cooldowns
+
+	var warn_text: String = String(ab.get("warning_text", "%s prepares %s — step clear!" % [bname, display_name]))
+	_log(warn_text, "warning")
+	_emit_popup(epos, "%s!" % display_name.to_upper(), Color(1.0, 0.42, 0.22, 1.0), "warning")
+
+
+func _resolve_boss_telegraph(enemy: Dictionary) -> Dictionary:
+	var euid: String = String(enemy.get("uid", ""))
+	var found_idx: int = -1
+	for i: int in range(_active_telegraphs.size()):
+		if String((_active_telegraphs[i] as Dictionary).get("source_uid", "")) == euid:
+			found_idx = i
+			break
+	if found_idx < 0:
+		enemy["has_active_telegraph"] = false
+		return {"collapsed": false, "run_over": false}
+
+	var tele: Dictionary = _active_telegraphs[found_idx] as Dictionary
+	var rem: int = int(tele.get("turns_remaining", 1)) - 1
+	if rem > 0:
+		tele["turns_remaining"] = rem
+		return {"collapsed": false, "run_over": false}
+
+	_active_telegraphs.remove_at(found_idx)
+	enemy["has_active_telegraph"] = false
+
+	var tiles_raw: Array = tele.get("tiles", []) as Array
+	var tile_set: Dictionary = {}
+	for p_var: Variant in tiles_raw:
+		if p_var is Vector2i:
+			tile_set[p_var as Vector2i] = true
+
+	var display_name: String = String(tele.get("display_name", "Telegraphed Strike"))
+	var impact_text: String = String(tele.get("impact_text", "%s unleashes %s!" % [String(enemy.get("display_name", "The Boss")), display_name]))
+	_log(impact_text, "combat")
+
+	var dmg_mult: float = float(tele.get("damage_mult", 1.4))
+	var daze_ch: float = float(tele.get("daze_chance", 0.0))
+	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i
+	var bname: String = String(enemy.get("display_name", "The Boss"))
+	var hit_any: bool = false
+	var collapsed: bool = false
+	var run_over_flag: bool = false
+
+	var attacker_base: Dictionary = {
+		"name": "%s's %s" % [bname, display_name],
+		"is_heavy": true,
+		"to_hit": int(enemy.get("to_hit", 18)) + 4,
+		"dice_count": int(enemy.get("dice_count", 2)),
+		"dice_sides": int(enemy.get("dice_sides", 8)),
+		"dice_bonus": int(enemy.get("dice_bonus", 4)),
+		"damage_bonus": 0,
+		"heavy_mult": dmg_mult,
+		"pen": int(enemy.get("pen", 6)),
+		"perception": int(enemy.get("perception", 10)),
+		"elevation": get_elevation_at(epos),
+	}
+
+	# Check player standing on any warned tile
+	if tile_set.has(_player_pos):
+		hit_any = true
+		var pdef: Dictionary = get_player_defense_stats()
+		var defender: Dictionary = {
+			"name": "Player",
+			"dv": int(pdef.get("dv", 6)),
+			"pv": int(pdef.get("pv", 0)),
+			"elevation": get_elevation_at(_player_pos),
+			"dazed": _player_dazed_turns > 0,
+			"asleep": _player_asleep_turns > 0,
+			"auto_combat_mitigation": 0.0,
+		}
+		var use_hooks: Dictionary = _get_effective_combat_hooks()
+		var res: Dictionary = CombatSystemScript.resolve_attack(attacker_base, defender, _rng, use_hooks)
+		var hit_comp_id: String = String(res.get("defender_companion_id", ""))
+		if not hit_comp_id.is_empty():
+			var hcomp: Dictionary = _party.get_companion(hit_comp_id)
+			var hpos: Vector2i = _player_pos if _party.is_companion_mounted(hit_comp_id) else (hcomp.get("pos", _player_pos) as Vector2i)
+			if bool(res["hit"]):
+				var cdmg: int = int(res["final_damage"])
+				_log("%s absorbs the %s for %d damage!" % [String(hcomp.get("name", "Companion")), display_name, cdmg], "combat")
+				_emit_popup(hpos, "-%d" % cdmg, Color(1.0, 0.48, 0.28, 1.0), "hit")
+				_party.apply_damage(hit_comp_id, cdmg)
+				_sync_party_entities_on_map()
+			else:
+				_log("%s narrowly evades the %s!" % [String(hcomp.get("name", "Companion")), display_name], "combat")
+				_emit_popup(hpos, "DODGE", Color(0.65, 0.92, 1.0, 1.0), "dodge")
+		elif not bool(res["hit"]):
+			_log("You narrowly evade the %s!" % display_name, "combat")
+			_emit_popup(_player_pos, "DODGE", Color(0.65, 0.92, 1.0, 1.0), "dodge")
+			gain_skill_xp("evasion", 16.0, "Evaded Telegraph")
+		else:
+			var dmg: int = int(res["final_damage"])
+			var is_crit: bool = bool(res["is_crit"])
+			_log("You are struck by %s for %d damage!" % [display_name, dmg], "crit" if is_crit else "combat")
+			_emit_popup(_player_pos, ("CRIT! -%d" if is_crit else "-%d") % dmg, Color(1.0, 0.30, 0.26, 1.0), "crit" if is_crit else "hit")
+			var absorbed_amt: int = int(res.get("absorbed_by_hook", 0))
+			var absorber_id: String = String(res.get("absorber_id", ""))
+			if absorbed_amt > 0 and not absorber_id.is_empty() and _party.is_active(absorber_id):
+				_party.apply_damage(absorber_id, absorbed_amt)
+				_sync_party_entities_on_map()
+			if daze_ch > 0.0 and _rng.randf() < daze_ch:
+				_player_dazed_turns = 2
+				_log("The impact of %s leaves you dazed!" % display_name, "warning")
+				_emit_popup(_player_pos, "DAZED!", Color(1.0, 0.85, 0.3, 1.0), "warning")
+			var dmg_res: Dictionary = apply_combat_damage_to_player(dmg, bname)
+			if bool(dmg_res.get("collapsed", false)):
+				collapsed = true
+			if bool(dmg_res.get("run_over", false)) or _is_run_over:
+				run_over_flag = true
+
+	# Check active non-bonded companions standing on warned tiles
+	if not collapsed and not run_over_flag:
+		for comp_var: Variant in _party.get_active_companions():
+			if not (comp_var is Dictionary):
+				continue
+			var comp: Dictionary = comp_var as Dictionary
+			var cid: String = String(comp.get("id", ""))
+			if cid.is_empty() or _party.is_companion_downed(cid) or _party.is_companion_mounted(cid) or _party.is_companion_hosted(cid):
+				continue
+			var cpos: Vector2i = comp.get("pos", Vector2i(-1, -1)) as Vector2i
+			if not tile_set.has(cpos):
+				continue
+			hit_any = true
+			var cdef: Dictionary = _party.build_combatant_dict(cid, get_elevation_at(cpos))
+			var cres: Dictionary = CombatSystemScript.resolve_attack(attacker_base, cdef, _rng, {})
+			if bool(cres["hit"]):
+				var cdmg: int = int(cres["final_damage"])
+				_log("%s is caught in %s for %d damage!" % [String(comp.get("name", "Companion")), display_name, cdmg], "combat")
+				_emit_popup(cpos, "-%d" % cdmg, Color(1.0, 0.48, 0.28, 1.0), "hit")
+				_party.apply_damage(cid, cdmg)
+				_sync_party_entities_on_map()
+			else:
+				_log("%s dodges the %s!" % [String(comp.get("name", "Companion")), display_name], "combat")
+				_emit_popup(cpos, "DODGE", Color(0.65, 0.92, 1.0, 1.0), "dodge")
+
+	if not hit_any:
+		_log("You step clear and evade the %s!" % display_name, "combat")
+
+	return {"collapsed": collapsed, "run_over": run_over_flag}
+
+
+func _reset_undefeated_boss_on_active_floor() -> void:
+	if not is_in_dungeon():
+		return
+	var has_living_boss: bool = false
+	var boss_spawn: Vector2i = get_dungeon_boss_spawn_pos()
+	for e: Dictionary in _entities:
+		if String(e.get("kind", "")) == "enemy" and bool(e.get("is_boss", false)) and int(e.get("hp", 0)) > 0:
+			has_living_boss = true
+			var target_spawn: Vector2i = boss_spawn if boss_spawn.x >= 0 else (e.get("spawn_pos", e.get("pos", Vector2i.ZERO)) as Vector2i)
+			e["hp"] = int(e.get("max_hp", 180))
+			e["boss_phase"] = 1
+			e["pos"] = target_spawn
+			e["status_dazed"] = 0
+			e["status_asleep"] = 0
+			e["heavy_cooldown_left"] = 0
+			e["ability_cooldowns"] = {}
+			e["triggered_phases"] = [1]
+			e["has_active_telegraph"] = false
+	if not has_living_boss:
+		return
+	# Remove Phase 2 boss summons while keeping cleared antechamber rooms persistent
+	for i: int in range(_entities.size() - 1, -1, -1):
+		var ent: Dictionary = _entities[i] as Dictionary
+		if bool(ent.get("is_boss_summon", false)):
+			_entities.remove_at(i)
+	_active_telegraphs.clear()
+	_sync_active_map_entry()

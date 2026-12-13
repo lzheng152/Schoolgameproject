@@ -45,6 +45,19 @@ static func create_enemy_entity(registry: Object, enemy_id: String, pos: Vector2
 		"status_asleep": 0,
 		"sprite": String(def.get("sprite", "")),
 		"loot_table": (def.get("loot_table", []) as Array).duplicate(true),
+		"is_boss": bool(def.get("is_boss", false)),
+		"boss_title": String(def.get("boss_title", "")),
+		"boss_phase": 1,
+		"phases": (def.get("phases", []) as Array).duplicate(true),
+		"telegraphed_abilities": (def.get("telegraphed_abilities", []) as Array).duplicate(true),
+		"summon_on_phase": (def.get("summon_on_phase", {}) as Dictionary).duplicate(true),
+		"immune_to_steal": bool(def.get("immune_to_steal", false)),
+		"ability_cooldowns": {},
+		"triggered_phases": [1],
+		"has_active_telegraph": false,
+		"is_boss_summon": false,
+		"summon_owner_uid": "",
+		"spawn_pos": pos,
 	}
 
 
@@ -455,6 +468,19 @@ static func generate_floor(
 				if not ent.is_empty():
 					entities.append(ent)
 					uid_counter += 1
+
+	# Spawn data-driven Boss if configured on this floor
+	var boss_id: String = String(floor_def.get("boss_id", ""))
+	if not boss_id.is_empty():
+		var spawn_at: Vector2i = boss_spawn_pos if boss_spawn_pos.x >= 0 else centers[far_idx]
+		var boss_ent: Dictionary = create_enemy_entity(
+			registry,
+			boss_id,
+			spawn_at,
+			"%sboss_%s" % [uid_prefix, boss_id]
+		)
+		if not boss_ent.is_empty():
+			entities.append(boss_ent)
 
 	return {
 		"width": width,

@@ -113,6 +113,8 @@ static func serialize_map(map_data: Dictionary) -> Dictionary:
 			var e: Dictionary = (ent_var as Dictionary).duplicate(true)
 			if e.has("pos"):
 				e["pos"] = vec2i_to_array(array_to_vec2i(e["pos"]))
+			if e.has("spawn_pos"):
+				e["spawn_pos"] = vec2i_to_array(array_to_vec2i(e["spawn_pos"]))
 			entities_out.append(e)
 
 	var raw_tint: Variant = map_data.get("ambient_tint", [1.0, 1.0, 1.0, 1.0])
@@ -120,6 +122,20 @@ static func serialize_map(map_data: Dictionary) -> Dictionary:
 	if raw_tint is Array and (raw_tint as Array).size() >= 4:
 		var ta: Array = raw_tint as Array
 		tint_out = [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
+
+	var raw_teles: Variant = map_data.get("telegraphs", [])
+	var teles_out: Array[Dictionary] = []
+	if raw_teles is Array:
+		for t_var: Variant in (raw_teles as Array):
+			if t_var is Dictionary:
+				var td: Dictionary = (t_var as Dictionary).duplicate(true)
+				var raw_tiles_t: Variant = td.get("tiles", [])
+				var ser_tiles: Array = []
+				if raw_tiles_t is Array:
+					for p_var: Variant in (raw_tiles_t as Array):
+						ser_tiles.append(vec2i_to_array(array_to_vec2i(p_var)))
+				td["tiles"] = ser_tiles
+				teles_out.append(td)
 
 	return {
 		"width": width,
@@ -140,6 +156,8 @@ static func serialize_map(map_data: Dictionary) -> Dictionary:
 		"boss_spawn_pos": vec2i_to_array(array_to_vec2i(map_data.get("boss_spawn_pos", [-1, -1]), Vector2i(-1, -1))),
 		"boss_reward_chest_pos": vec2i_to_array(array_to_vec2i(map_data.get("boss_reward_chest_pos", [-1, -1]), Vector2i(-1, -1))),
 		"return_portal_pos": vec2i_to_array(array_to_vec2i(map_data.get("return_portal_pos", [-1, -1]), Vector2i(-1, -1))),
+		"boss_defeated": bool(map_data.get("boss_defeated", false)),
+		"telegraphs": teles_out,
 	}
 
 
@@ -170,6 +188,23 @@ static func deserialize_map(raw_map: Dictionary) -> Dictionary:
 		var ta: Array = raw_tint as Array
 		tint_out = [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
 
+	var raw_teles: Variant = raw_map.get("telegraphs", [])
+	var teles_out: Array[Dictionary] = []
+	if raw_teles is Array:
+		for t_var: Variant in (raw_teles as Array):
+			if t_var is Dictionary:
+				var td: Dictionary = (t_var as Dictionary).duplicate(true)
+				var raw_tiles_t: Variant = td.get("tiles", [])
+				var deser_tiles: Array[Vector2i] = []
+				if raw_tiles_t is Array:
+					for p_var: Variant in (raw_tiles_t as Array):
+						deser_tiles.append(array_to_vec2i(p_var))
+				td["tiles"] = deser_tiles
+				td["turns_remaining"] = int(td.get("turns_remaining", 1))
+				td["damage_mult"] = float(td.get("damage_mult", 1.0))
+				td["daze_chance"] = float(td.get("daze_chance", 0.0))
+				teles_out.append(td)
+
 	return {
 		"width": width,
 		"height": height,
@@ -189,6 +224,8 @@ static func deserialize_map(raw_map: Dictionary) -> Dictionary:
 		"boss_spawn_pos": array_to_vec2i(raw_map.get("boss_spawn_pos", [-1, -1]), Vector2i(-1, -1)),
 		"boss_reward_chest_pos": array_to_vec2i(raw_map.get("boss_reward_chest_pos", [-1, -1]), Vector2i(-1, -1)),
 		"return_portal_pos": array_to_vec2i(raw_map.get("return_portal_pos", [-1, -1]), Vector2i(-1, -1)),
+		"boss_defeated": bool(raw_map.get("boss_defeated", false)),
+		"telegraphs": teles_out,
 	}
 
 
@@ -207,20 +244,33 @@ static func _normalize_entity(raw: Dictionary) -> Dictionary:
 	var e: Dictionary = raw.duplicate(true)
 	if e.has("pos"):
 		e["pos"] = array_to_vec2i(e["pos"])
+	if e.has("spawn_pos"):
+		e["spawn_pos"] = array_to_vec2i(e["spawn_pos"])
 	for int_key: String in [
 		"hp", "max_hp", "dv", "pv", "pen", "to_hit",
 		"dice_count", "dice_sides", "dice_bonus", "perception",
 		"status_dazed", "status_asleep", "heavy_cooldown_left",
 		"heavy_attack_cooldown", "aggro_range", "attack_range", "preferred_range",
+		"boss_phase",
 	]:
 		if e.has(int_key):
 			e[int_key] = int(e[int_key])
 	for float_key: String in ["xp_reward", "steal_chance", "daze_chance", "retreat_hp_ratio"]:
 		if e.has(float_key):
 			e[float_key] = float(e[float_key])
-	for bool_key: String in ["blocking", "has_stolen"]:
+	for bool_key: String in ["blocking", "has_stolen", "is_boss", "immune_to_steal", "has_active_telegraph", "is_boss_summon"]:
 		if e.has(bool_key):
 			e[bool_key] = bool(e[bool_key])
+	if e.has("ability_cooldowns") and e["ability_cooldowns"] is Dictionary:
+		var norm_cd: Dictionary = {}
+		for k: Variant in (e["ability_cooldowns"] as Dictionary).keys():
+			norm_cd[String(k)] = int((e["ability_cooldowns"] as Dictionary)[k])
+		e["ability_cooldowns"] = norm_cd
+	if e.has("triggered_phases") and e["triggered_phases"] is Array:
+		var norm_tp: Array[int] = []
+		for pv: Variant in (e["triggered_phases"] as Array):
+			norm_tp.append(int(pv))
+		e["triggered_phases"] = norm_tp
 	return e
 
 

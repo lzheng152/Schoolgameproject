@@ -213,6 +213,85 @@
         { "kind": "item", "base_type_id": "ore", "material_id": "silver", "quality_id": "normal", "count": 1, "chance": 0.55 },
         { "kind": "item", "base_type_id": "bow", "material_id": "silver", "quality_id": "fine", "count": 1, "chance": 0.2 }
       ]
+    },
+    {
+      "id": "obsidian_warden",
+      "display_name": "The Obsidian Warden",
+      "boss_title": "Sentinel of the Abyssal Sanctum",
+      "is_boss": true,
+      "immune_to_steal": true,
+      "ai_type": "boss",
+      "max_hp": 180,
+      "dice_count": 2,
+      "dice_sides": 8,
+      "dice_bonus": 4,
+      "to_hit": 20,
+      "dv": 10,
+      "pv": 14,
+      "pen": 8,
+      "perception": 12,
+      "aggro_range": 9,
+      "daze_chance": 0.25,
+      "heavy_attack_cooldown": 3,
+      "steal_chance": 0.0,
+      "xp_reward": 240.0,
+      "gold_min": 60,
+      "gold_max": 90,
+      "sprite": "res://assets/sprites/obsidian_warden.png",
+      "description": "An ancient colossus of living obsidian that guards the Abyssal Sanctum with earth-shattering slams and volcanic shard barrages.",
+      "phases": [
+        {
+          "phase": 1,
+          "hp_threshold": 1.0,
+          "label": "Phase I"
+        },
+        {
+          "phase": 2,
+          "hp_threshold": 0.5,
+          "label": "Phase II — Enraged",
+          "enrage_log": "The Obsidian Warden cracks with volcanic fury! Shards erupt across the sanctum!"
+        }
+      ],
+      "telegraphed_abilities": [
+        {
+          "id": "ground_slam",
+          "display_name": "Ground Slam",
+          "min_phase": 1,
+          "pattern": "area_3x3",
+          "range": 2,
+          "cooldown": 3,
+          "windup_turns": 1,
+          "damage_mult": 1.5,
+          "daze_chance": 0.35,
+          "warning_text": "The Obsidian Warden raises both stone fists — Ground Slam incoming!",
+          "impact_text": "The Obsidian Warden crashes down with Ground Slam!"
+        },
+        {
+          "id": "shard_barrage",
+          "display_name": "Shard Barrage",
+          "min_phase": 2,
+          "pattern": "cross_line",
+          "line_length": 5,
+          "range": 5,
+          "cooldown": 3,
+          "windup_turns": 1,
+          "damage_mult": 1.35,
+          "daze_chance": 0.0,
+          "warning_text": "The Obsidian Warden gathers jagged volcanic crystals — Shard Barrage incoming!",
+          "impact_text": "The Obsidian Warden looses a razor-sharp Shard Barrage!"
+        }
+      ],
+      "summon_on_phase": {
+        "2": {
+          "enemy_ids": ["obsidian_stalker", "bone_archer"],
+          "count": 2,
+          "log": "Two cavern guardians emerge from the shattered walls to defend the Warden!"
+        }
+      },
+      "loot_table": [
+        { "kind": "item", "base_type_id": "ore", "material_id": "mithril", "quality_id": "normal", "count": 3, "chance": 1.0 },
+        { "kind": "item", "base_type_id": "ore", "material_id": "silver", "quality_id": "normal", "count": 2, "chance": 0.85 }
+      ]
     }
   ]
 }
