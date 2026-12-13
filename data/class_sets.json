@@ -1,0 +1,151 @@
+{
+  "class_sets": [
+    {
+      "id": "warrior",
+      "class_id": "warrior",
+      "display_name": "Bulwark Set",
+      "items": [
+        {
+          "item_type_id": "sword",
+          "material_id": "mithril",
+          "quality_id": "masterwork",
+          "count": 1
+        },
+        {
+          "item_type_id": "armor",
+          "material_id": "mithril",
+          "quality_id": "superior",
+          "count": 1
+        },
+        {
+          "item_type_id": "amulet",
+          "material_id": "mithril",
+          "quality_id": "fine",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "rogue",
+      "class_id": "rogue",
+      "display_name": "Shadowstep Set",
+      "items": [
+        {
+          "item_type_id": "dagger",
+          "material_id": "mithril",
+          "quality_id": "masterwork",
+          "count": 1
+        },
+        {
+          "item_type_id": "helm",
+          "material_id": "mithril",
+          "quality_id": "superior",
+          "count": 1
+        },
+        {
+          "item_type_id": "ring",
+          "material_id": "mithril",
+          "quality_id": "fine",
+          "count": 1
+        },
+        {
+          "item_type_id": "throwing_knife",
+          "material_id": "mithril",
+          "quality_id": "normal",
+          "count": 12
+        }
+      ]
+    },
+    {
+      "id": "ranger",
+      "class_id": "ranger",
+      "display_name": "Wildhunt Set",
+      "items": [
+        {
+          "item_type_id": "bow",
+          "material_id": "mithril",
+          "quality_id": "masterwork",
+          "count": 1
+        },
+        {
+          "item_type_id": "helm",
+          "material_id": "mithril",
+          "quality_id": "superior",
+          "count": 1
+        },
+        {
+          "item_type_id": "ring",
+          "material_id": "mithril",
+          "quality_id": "fine",
+          "count": 1
+        },
+        {
+          "item_type_id": "arrows",
+          "material_id": "mithril",
+          "quality_id": "normal",
+          "count": 30
+        }
+      ]
+    },
+    {
+      "id": "mage",
+      "class_id": "mage",
+      "display_name": "Weaveweaver Set",
+      "items": [
+        {
+          "item_type_id": "staff",
+          "material_id": "mithril",
+          "quality_id": "masterwork",
+          "count": 1
+        },
+        {
+          "item_type_id": "helm",
+          "material_id": "silver",
+          "quality_id": "superior",
+          "count": 1
+        },
+        {
+          "item_type_id": "ring",
+          "material_id": "mithril",
+          "quality_id": "fine",
+          "count": 1
+        },
+        {
+          "random_spellbook": true,
+          "pool": [
+            "spellbook_arcane_bolt",
+            "spellbook_ember_burst",
+            "spellbook_mend",
+            "spellbook_phase_step"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "executioner",
+      "class_id": "executioner",
+      "display_name": "Soulreaver Set",
+      "items": [
+        {
+          "item_type_id": "greataxe",
+          "material_id": "mithril",
+          "quality_id": "masterwork",
+          "count": 1
+        },
+        {
+          "item_type_id": "armor",
+          "material_id": "mithril",
+          "quality_id": "superior",
+          "count": 1
+        },
+        {
+          "item_type_id": "amulet",
+          "material_id": "mithril",
+          "quality_id": "fine",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

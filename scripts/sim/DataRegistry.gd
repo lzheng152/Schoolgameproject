@@ -21,6 +21,7 @@ const DATA_FILES: Dictionary = {
 	"classes": "res://data/classes.json",
 	"spells": "res://data/spells.json",
 	"dungeons": "res://data/dungeons.json",
+	"class_sets": "res://data/class_sets.json",
 }
 
 var _biomes: Dictionary = {}
@@ -40,6 +41,7 @@ var _races: Dictionary = {}
 var _classes: Dictionary = {}
 var _spells: Dictionary = {}
 var _dungeons: Dictionary = {}
+var _class_sets: Dictionary = {}
 var _feats: Dictionary = {}
 var _loaded: bool = false
 
@@ -62,6 +64,7 @@ func load_all() -> bool:
 	_classes = _load_indexed_table(DATA_FILES["classes"], "classes")
 	_spells = _load_indexed_table(DATA_FILES["spells"], "spells")
 	_dungeons = _load_indexed_table(DATA_FILES["dungeons"], "dungeons")
+	_class_sets = _load_indexed_table(DATA_FILES["class_sets"], "class_sets")
 	_index_feats_from_catalogs()
 	_loaded = (
 		not _biomes.is_empty()
@@ -81,6 +84,7 @@ func load_all() -> bool:
 		and not _classes.is_empty()
 		and not _spells.is_empty()
 		and not _dungeons.is_empty()
+		and not _class_sets.is_empty()
 	)
 	return _loaded
 
@@ -228,6 +232,14 @@ func get_dungeons() -> Dictionary:
 
 func get_dungeon(dungeon_id: String) -> Dictionary:
 	return _dungeons.get(dungeon_id, {}).duplicate(true)
+
+
+func get_class_sets() -> Dictionary:
+	return _class_sets.duplicate(true)
+
+
+func get_class_set(class_id: String) -> Dictionary:
+	return _class_sets.get(class_id, {}).duplicate(true)
 
 
 func get_dungeon_floor(dungeon_id: String, depth: int) -> Dictionary:
