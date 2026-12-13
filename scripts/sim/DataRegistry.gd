@@ -20,6 +20,7 @@ const DATA_FILES: Dictionary = {
 	"races": "res://data/races.json",
 	"classes": "res://data/classes.json",
 	"spells": "res://data/spells.json",
+	"dungeons": "res://data/dungeons.json",
 }
 
 var _biomes: Dictionary = {}
@@ -38,6 +39,7 @@ var _companions: Dictionary = {}
 var _races: Dictionary = {}
 var _classes: Dictionary = {}
 var _spells: Dictionary = {}
+var _dungeons: Dictionary = {}
 var _feats: Dictionary = {}
 var _loaded: bool = false
 
@@ -59,6 +61,7 @@ func load_all() -> bool:
 	_races = _load_indexed_table(DATA_FILES["races"], "races")
 	_classes = _load_indexed_table(DATA_FILES["classes"], "classes")
 	_spells = _load_indexed_table(DATA_FILES["spells"], "spells")
+	_dungeons = _load_indexed_table(DATA_FILES["dungeons"], "dungeons")
 	_index_feats_from_catalogs()
 	_loaded = (
 		not _biomes.is_empty()
@@ -77,6 +80,7 @@ func load_all() -> bool:
 		and not _races.is_empty()
 		and not _classes.is_empty()
 		and not _spells.is_empty()
+		and not _dungeons.is_empty()
 	)
 	return _loaded
 
@@ -216,6 +220,26 @@ func get_spells() -> Dictionary:
 
 func get_spell(spell_id: String) -> Dictionary:
 	return _spells.get(spell_id, {}).duplicate(true)
+
+
+func get_dungeons() -> Dictionary:
+	return _dungeons.duplicate(true)
+
+
+func get_dungeon(dungeon_id: String) -> Dictionary:
+	return _dungeons.get(dungeon_id, {}).duplicate(true)
+
+
+func get_dungeon_floor(dungeon_id: String, depth: int) -> Dictionary:
+	var dungeon: Dictionary = _dungeons.get(dungeon_id, {}) as Dictionary
+	if dungeon.is_empty():
+		return {}
+	var floors_var: Variant = dungeon.get("floors", [])
+	if floors_var is Array:
+		for f_var: Variant in (floors_var as Array):
+			if f_var is Dictionary and int((f_var as Dictionary).get("depth", 0)) == depth:
+				return (f_var as Dictionary).duplicate(true)
+	return {}
 
 
 func _index_feats_from_catalogs() -> void:

@@ -6,6 +6,12 @@ extends Control
 
 const MinimalistTheme := preload("res://scripts/ui/MinimalistTheme.gd")
 
+const MARKER_STAIRS_UP_COLOR: Color = Color(0.76, 0.46, 0.92, 1.0)
+const MARKER_STAIRS_DOWN_COLOR: Color = Color(0.28, 0.88, 0.96, 1.0)
+const MARKER_CHEST_COLOR: Color = Color(0.98, 0.84, 0.32, 1.0)
+const MARKER_CAMP_COLOR: Color = Color(0.95, 0.78, 0.42, 1.0)
+const MARKER_ENTRANCE_COLOR: Color = Color(0.76, 0.42, 0.90, 1.0)
+
 var _session: Object = null
 var _border_color: Color = MinimalistTheme.COLOR_BORDER
 var _bg_color: Color = MinimalistTheme.COLOR_BAR_BG
@@ -34,16 +40,54 @@ func get_snapshot() -> Dictionary:
 	return _last_snapshot.duplicate(true)
 
 
+func get_header_text() -> String:
+	if _session == null or not bool(_session.is_in_dungeon()):
+		return "Overworld"
+	var d_name: String = String(_session.get_active_dungeon_name())
+	if d_name.is_empty():
+		d_name = "Dungeon"
+	var depth: int = maxi(1, int(_session.get_active_dungeon_depth()))
+	return "%s — Depth %d" % [d_name, depth]
+
+
+func _collect_landmark_markers(map_size: Vector2i, in_dungeon: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _session == null:
+		return out
+	if in_dungeon:
+		var stairs_up: Vector2i = _session.get_dungeon_stairs_up_pos()
+		if _in_map_bounds(stairs_up, map_size) and int(_session.get_tile_visibility(stairs_up)) > 0:
+			out.append({"kind": "stairs_up", "pos": stairs_up, "color": MARKER_STAIRS_UP_COLOR})
+		var stairs_down: Vector2i = _session.get_dungeon_stairs_down_pos()
+		if _in_map_bounds(stairs_down, map_size) and int(_session.get_tile_visibility(stairs_down)) > 0:
+			out.append({"kind": "stairs_down", "pos": stairs_down, "color": MARKER_STAIRS_DOWN_COLOR})
+		var dchest_pos: Vector2i = _session.get_dungeon_chest_pos()
+		if _in_map_bounds(dchest_pos, map_size) and int(_session.get_tile_visibility(dchest_pos)) > 0:
+			var ctile: Dictionary = _session.get_tile(dchest_pos)
+			if String(ctile.get("tile_id", "")) == "treasure_chest" and not bool(ctile.get("chest_looted", false)):
+				out.append({"kind": "chest", "pos": dchest_pos, "color": MARKER_CHEST_COLOR})
+	else:
+		var camp_pos: Vector2i = _session.get_camp_mat_pos()
+		if _in_map_bounds(camp_pos, map_size) and int(_session.get_tile_visibility(camp_pos)) > 0:
+			out.append({"kind": "camp_mat", "pos": camp_pos, "color": MARKER_CAMP_COLOR})
+		var dent_pos: Vector2i = _session.get_dungeon_entrance_pos()
+		if _in_map_bounds(dent_pos, map_size) and int(_session.get_tile_visibility(dent_pos)) > 0:
+			out.append({"kind": "dungeon_entrance", "pos": dent_pos, "color": MARKER_ENTRANCE_COLOR})
+	return out
+
+
 func _update_snapshot() -> void:
 	if _session == null:
 		_last_snapshot = {
 			"map_id": "",
 			"is_dungeon": false,
+			"header_text": "Overworld",
 			"map_size": Vector2i.ZERO,
 			"player_pos": Vector2i(-1, -1),
 			"enemy_count": 0,
 			"entity_count": 0,
 			"structure_count": 0,
+			"markers": [],
 			"refresh_count": _refresh_count,
 		}
 		return
@@ -57,15 +101,18 @@ func _update_snapshot() -> void:
 				enemy_count += 1
 
 	var in_dungeon: bool = bool(_session.is_in_dungeon())
+	var map_size: Vector2i = _session.get_map_size() as Vector2i
 	var structures: Array = [] if in_dungeon else _session.get_structures()
 	_last_snapshot = {
 		"map_id": String(_session.get_active_map_id()),
 		"is_dungeon": in_dungeon,
-		"map_size": _session.get_map_size() as Vector2i,
+		"header_text": get_header_text(),
+		"map_size": map_size,
 		"player_pos": _session.get_player_pos() as Vector2i,
 		"enemy_count": enemy_count,
 		"entity_count": entities.size(),
 		"structure_count": structures.size(),
+		"markers": _collect_landmark_markers(map_size, in_dungeon),
 		"refresh_count": _refresh_count,
 	}
 
@@ -162,20 +209,11 @@ func _draw() -> void:
 			)
 
 	# 4. Key landmarks (only shown once explored)
-	if in_dungeon:
-		var stairs_pos: Vector2i = _session.get_dungeon_stairs_up_pos()
-		if _in_map_bounds(stairs_pos, map_size) and int(_session.get_tile_visibility(stairs_pos)) > 0:
-			_draw_marker(stairs_pos, pad, cell_w, cell_h, Color(0.76, 0.46, 0.92, 1.0))
-		var dchest_pos: Vector2i = _session.get_dungeon_chest_pos()
-		if _in_map_bounds(dchest_pos, map_size) and int(_session.get_tile_visibility(dchest_pos)) > 0:
-			_draw_marker(dchest_pos, pad, cell_w, cell_h, Color(0.98, 0.84, 0.32, 1.0))
-	else:
-		var camp_pos: Vector2i = _session.get_camp_mat_pos()
-		if _in_map_bounds(camp_pos, map_size) and int(_session.get_tile_visibility(camp_pos)) > 0:
-			_draw_marker(camp_pos, pad, cell_w, cell_h, Color(0.95, 0.78, 0.42, 1.0))
-		var dent_pos: Vector2i = _session.get_dungeon_entrance_pos()
-		if _in_map_bounds(dent_pos, map_size) and int(_session.get_tile_visibility(dent_pos)) > 0:
-			_draw_marker(dent_pos, pad, cell_w, cell_h, Color(0.76, 0.42, 0.90, 1.0))
+	var landmarks: Array[Dictionary] = _collect_landmark_markers(map_size, in_dungeon)
+	for lm: Dictionary in landmarks:
+		var lm_pos: Vector2i = lm["pos"] as Vector2i
+		var lm_col: Color = lm["color"] as Color
+		_draw_marker(lm_pos, pad, cell_w, cell_h, lm_col)
 
 	# 5. Entities (only shown on Visible tiles under Fog of War)
 	for ent_var: Variant in _session.get_entities():

@@ -211,21 +211,24 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_floating_popups.clear()
 	_test_enemy_counter = 1
 	_spawn_overworld_enemies()
-	var dungeon_data: Dictionary = DungeonGeneratorScript.generate(_world_seed, _registry)
-	_dungeon_stairs_up_pos = dungeon_data["stairs_up_pos"]
-	_dungeon_chest_pos = dungeon_data["chest_pos"]
+	_dungeon_stairs_up_pos = Vector2i(-1, -1)
+	_dungeon_chest_pos = Vector2i(-1, -1)
 	_maps = {
 		"overworld": {
 			"width": _map_width,
 			"height": _map_height,
 			"tiles": _tiles,
 			"entities": _entities,
-		},
-		"dungeon": {
-			"width": int(dungeon_data["width"]),
-			"height": int(dungeon_data["height"]),
-			"tiles": dungeon_data["tiles"],
-			"entities": dungeon_data["entities"],
+			"is_dungeon": false,
+			"dungeon_id": "",
+			"dungeon_name": "",
+			"depth": 0,
+			"floor_name": "",
+			"ambient_tint": [1.0, 1.0, 1.0, 1.0],
+			"stairs_up_pos": Vector2i(-1, -1),
+			"stairs_down_pos": Vector2i(-1, -1),
+			"chest_pos": Vector2i(-1, -1),
+			"return_portal_pos": Vector2i(-1, -1),
 		},
 	}
 	_mark_explored_around(_player_pos, 4)
@@ -2345,9 +2348,11 @@ func interact() -> Dictionary:
 		return {"ok": false, "reason": "run_over", "run_over": true, "turns_spent": 0, "sfx": "bump"}
 	# 0. Standing on dungeon stairs (descend or ascend)
 	var cur_tid: String = String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", ""))
-	if cur_tid == "dungeon_entrance" and _active_map_id == "overworld":
+	if cur_tid == "dungeon_entrance" and not is_in_dungeon():
 		return descend_dungeon()
-	if cur_tid == "dungeon_stairs_up" and _active_map_id == "dungeon":
+	if cur_tid == "dungeon_stairs_down" and is_in_dungeon():
+		return descend_dungeon()
+	if cur_tid == "dungeon_stairs_up" and is_in_dungeon():
 		return ascend_dungeon()
 
 	# 0b. Adjacent treasure chest, Traveling Merchant, or hostile enemy
@@ -2855,6 +2860,8 @@ func is_near_sleep_spot() -> bool:
 
 
 func can_place_structure(structure_id: String, target_pos: Vector2i) -> Dictionary:
+	if is_in_dungeon():
+		return {"ok": false, "reason": "in_dungeon"}
 	var in_b: bool = is_in_bounds(target_pos)
 	var tile_id: String = ""
 	var tile_walkable: bool = false
@@ -2881,7 +2888,9 @@ func place_structure(structure_id: String, target_pos: Vector2i) -> Dictionary:
 	var check: Dictionary = can_place_structure(structure_id, target_pos)
 	if not bool(check.get("ok", false)):
 		var reason: String = String(check.get("reason", "invalid"))
-		if reason == "insufficient_materials":
+		if reason == "in_dungeon":
+			_log("Cannot build structures inside a dungeon.", "blocked")
+		elif reason == "insufficient_materials":
 			_log("Cannot build: missing required materials.", "blocked")
 		elif reason == "out_of_range":
 			_log("Cannot build there: target tile is too far away.", "blocked")
@@ -3040,19 +3049,93 @@ func _log(message: String, category: String = "info") -> void:
 # Persistent Underground Dungeon & Solo Elin Combat (v0.8.0)
 # ==============================================================================
 
+static func dungeon_floor_map_id(dungeon_id: String, depth: int) -> String:
+	return "%s_d%d" % [dungeon_id, depth]
+
+
 func get_active_map_id() -> String:
 	return _active_map_id
 
 
+func get_generated_map_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for k: Variant in _maps.keys():
+		ids.append(String(k))
+	ids.sort()
+	return ids
+
+
 func is_in_dungeon() -> bool:
-	return _active_map_id == "dungeon"
+	var m: Variant = _maps.get(_active_map_id, null)
+	if m is Dictionary:
+		return bool((m as Dictionary).get("is_dungeon", false))
+	return false
+
+
+func get_active_map_metadata() -> Dictionary:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return {
+		"map_id": _active_map_id,
+		"is_dungeon": bool(m.get("is_dungeon", false)),
+		"dungeon_id": String(m.get("dungeon_id", "")),
+		"dungeon_name": String(m.get("dungeon_name", "")),
+		"depth": int(m.get("depth", 0)),
+		"floor_name": String(m.get("floor_name", "")),
+		"ambient_tint": (m.get("ambient_tint", [1.0, 1.0, 1.0, 1.0]) as Array).duplicate(true),
+		"stairs_up_pos": m.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i,
+		"stairs_down_pos": m.get("stairs_down_pos", Vector2i(-1, -1)) as Vector2i,
+		"chest_pos": m.get("chest_pos", Vector2i(-1, -1)) as Vector2i,
+		"return_portal_pos": m.get("return_portal_pos", Vector2i(-1, -1)) as Vector2i,
+	}
+
+
+func get_active_dungeon_id() -> String:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return String(m.get("dungeon_id", ""))
+
+
+func get_active_dungeon_name() -> String:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return String(m.get("dungeon_name", ""))
+
+
+func get_active_dungeon_depth() -> int:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return int(m.get("depth", 0))
+
+
+func get_active_floor_name() -> String:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return String(m.get("floor_name", ""))
+
+
+func get_active_ambient_tint() -> Color:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	var raw_tint: Variant = m.get("ambient_tint", null)
+	if raw_tint is Array and (raw_tint as Array).size() >= 4:
+		var ta: Array = raw_tint as Array
+		return Color(float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3]))
+	return Color(0.82, 0.84, 0.94, 1.0)
 
 
 func get_dungeon_stairs_up_pos() -> Vector2i:
+	if is_in_dungeon():
+		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+		return m.get("stairs_up_pos", _dungeon_stairs_up_pos) as Vector2i
 	return _dungeon_stairs_up_pos
 
 
+func get_dungeon_stairs_down_pos() -> Vector2i:
+	if is_in_dungeon():
+		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+		return m.get("stairs_down_pos", Vector2i(-1, -1)) as Vector2i
+	return Vector2i(-1, -1)
+
+
 func get_dungeon_chest_pos() -> Vector2i:
+	if is_in_dungeon():
+		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+		return m.get("chest_pos", _dungeon_chest_pos) as Vector2i
 	return _dungeon_chest_pos
 
 
@@ -3081,24 +3164,60 @@ func _emit_popup(pos: Vector2i, text: String, color: Color = Color(1.0, 0.92, 0.
 	})
 
 
+func _sync_active_map_entry() -> void:
+	var cur: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	cur["width"] = _map_width
+	cur["height"] = _map_height
+	cur["tiles"] = _tiles
+	cur["entities"] = _entities
+	_maps[_active_map_id] = cur
+
+
+func _ensure_dungeon_floor_generated(dungeon_id: String, depth: int) -> String:
+	var map_id: String = dungeon_floor_map_id(dungeon_id, depth)
+	if _maps.has(map_id):
+		return map_id
+	var dungeon_def: Dictionary = _registry.get_dungeon(dungeon_id)
+	var floor_def: Dictionary = _registry.get_dungeon_floor(dungeon_id, depth)
+	if dungeon_def.is_empty() or floor_def.is_empty():
+		return ""
+	var has_deeper: bool = not _registry.get_dungeon_floor(dungeon_id, depth + 1).is_empty()
+	var gen: Dictionary = DungeonGeneratorScript.generate_floor(_world_seed, _registry, dungeon_def, floor_def, has_deeper)
+	_maps[map_id] = {
+		"width": int(gen["width"]),
+		"height": int(gen["height"]),
+		"tiles": gen["tiles"],
+		"entities": gen["entities"],
+		"is_dungeon": true,
+		"dungeon_id": dungeon_id,
+		"dungeon_name": String(gen.get("dungeon_name", dungeon_def.get("display_name", dungeon_id.capitalize()))),
+		"depth": depth,
+		"floor_name": String(gen.get("floor_name", floor_def.get("name", "Depth %d" % depth))),
+		"ambient_tint": (gen.get("ambient_tint", [0.82, 0.84, 0.94, 1.0]) as Array).duplicate(true),
+		"stairs_up_pos": gen.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i,
+		"stairs_down_pos": gen.get("stairs_down_pos", Vector2i(-1, -1)) as Vector2i,
+		"chest_pos": gen.get("chest_pos", Vector2i(-1, -1)) as Vector2i,
+		"return_portal_pos": gen.get("return_portal_pos", Vector2i(-1, -1)) as Vector2i,
+	}
+	return map_id
+
+
 func _switch_map(target_map_id: String) -> void:
 	if not _maps.has(target_map_id) or target_map_id == _active_map_id:
 		return
 	# Strip active party entities from the map we are leaving so they never duplicate
 	_strip_party_entities_from_list(_entities)
-	# Persist current map references
-	_maps[_active_map_id] = {
-		"width": _map_width,
-		"height": _map_height,
-		"tiles": _tiles,
-		"entities": _entities,
-	}
-	var dest: Dictionary = _maps[target_map_id]
+	# Persist current map references while preserving all map metadata
+	_sync_active_map_entry()
+	var dest: Dictionary = _maps[target_map_id] as Dictionary
 	_active_map_id = target_map_id
 	_map_width = int(dest["width"])
 	_map_height = int(dest["height"])
 	_tiles = dest["tiles"]
 	_entities = dest["entities"]
+	if bool(dest.get("is_dungeon", false)):
+		_dungeon_stairs_up_pos = dest.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i
+		_dungeon_chest_pos = dest.get("chest_pos", Vector2i(-1, -1)) as Vector2i
 
 
 func get_vision_radius() -> int:
@@ -3338,23 +3457,48 @@ func spawn_enemy_for_test(enemy_id: String, pos: Vector2i) -> Dictionary:
 
 
 func descend_dungeon() -> Dictionary:
-	if _active_map_id != "overworld":
-		return {"ok": false, "reason": "already_in_dungeon", "turns_spent": 0, "sfx": "bump"}
-	if not _is_adjacent_or_same(_dungeon_entrance_pos):
-		_log("Move onto or beside the Cavern Dungeon Entrance to descend.", "blocked")
-		return {"ok": false, "reason": "not_at_entrance", "turns_spent": 0, "sfx": "bump"}
+	var target_dungeon_id: String = "underground_cavern"
+	var target_depth: int = 1
+	if not is_in_dungeon():
+		if not _is_adjacent_or_same(_dungeon_entrance_pos):
+			_log("Move onto or beside the Cavern Dungeon Entrance to descend.", "blocked")
+			return {"ok": false, "reason": "not_at_entrance", "turns_spent": 0, "sfx": "bump"}
+	else:
+		var stairs_down: Vector2i = get_dungeon_stairs_down_pos()
+		if stairs_down.x < 0:
+			_log("There are no stairs leading deeper on this floor.", "blocked")
+			return {"ok": false, "reason": "no_stairs_down", "turns_spent": 0, "sfx": "bump"}
+		if not _is_adjacent_or_same(stairs_down):
+			_log("Move onto or beside the Cavern Stairs Down to descend.", "blocked")
+			return {"ok": false, "reason": "not_at_stairs", "turns_spent": 0, "sfx": "bump"}
+		target_dungeon_id = get_active_dungeon_id()
+		if target_dungeon_id.is_empty():
+			target_dungeon_id = "underground_cavern"
+		target_depth = get_active_dungeon_depth() + 1
+
+	var target_map_id: String = _ensure_dungeon_floor_generated(target_dungeon_id, target_depth)
+	if target_map_id.is_empty():
+		_log("The passage ahead has collapsed.", "blocked")
+		return {"ok": false, "reason": "no_deeper_floor", "turns_spent": 0, "sfx": "bump"}
+
 	_auto_combat_enabled = false
 	_auto_combat_target_uid = ""
-	_switch_map("dungeon")
-	_player_pos = _dungeon_stairs_up_pos
+	_switch_map(target_map_id)
+	var dest_stairs_up: Vector2i = get_dungeon_stairs_up_pos()
+	_player_pos = dest_stairs_up if dest_stairs_up.x >= 0 else Vector2i(2, 2)
 	_place_party_near_player()
 	_mark_explored_around(_player_pos, 4)
-	_log("You descend into the Underground Cavern. Watch for Goblin Raiders and Cave Golems!", "world")
-	_emit_popup(_player_pos, "Cavern Depth 1", Color(0.75, 0.85, 1.0, 1.0), "world")
+	var d_name: String = get_active_dungeon_name()
+	var f_name: String = get_active_floor_name()
+	_log("You descend into %s — Depth %d (%s)." % [d_name, target_depth, f_name], "world")
+	_emit_popup(_player_pos, "Depth %d: %s" % [target_depth, f_name], Color(0.75, 0.85, 1.0, 1.0), "world")
 	return {
 		"ok": true,
 		"action": "descend_dungeon",
 		"map_id": _active_map_id,
+		"dungeon_id": target_dungeon_id,
+		"depth": target_depth,
+		"floor_name": f_name,
 		"pos": _player_pos,
 		"turns_spent": 0,
 		"sfx": "stairs",
@@ -3362,22 +3506,36 @@ func descend_dungeon() -> Dictionary:
 
 
 func ascend_dungeon() -> Dictionary:
-	if _active_map_id != "dungeon":
+	if not is_in_dungeon():
 		return {"ok": false, "reason": "not_in_dungeon", "turns_spent": 0, "sfx": "bump"}
-	if not _is_adjacent_or_same(_dungeon_stairs_up_pos):
-		_log("Move onto or beside the Cavern Stairs Up to return to the overworld.", "blocked")
+	var cur_stairs_up: Vector2i = get_dungeon_stairs_up_pos()
+	if not _is_adjacent_or_same(cur_stairs_up):
+		_log("Move onto or beside the Cavern Stairs Up to ascend.", "blocked")
 		return {"ok": false, "reason": "not_at_stairs", "turns_spent": 0, "sfx": "bump"}
+	var cur_dungeon_id: String = get_active_dungeon_id()
+	var cur_depth: int = get_active_dungeon_depth()
 	_auto_combat_enabled = false
 	_auto_combat_target_uid = ""
-	_switch_map("overworld")
-	_player_pos = _dungeon_entrance_pos
-	_place_party_near_player()
-	_mark_explored_around(_player_pos, 4)
-	_log("You climb back up to the Rocky Highlands overworld.", "world")
+	if cur_depth <= 1:
+		_switch_map("overworld")
+		_player_pos = _dungeon_entrance_pos
+		_place_party_near_player()
+		_mark_explored_around(_player_pos, 4)
+		_log("You climb back up to the Rocky Highlands overworld.", "world")
+	else:
+		var prev_depth: int = cur_depth - 1
+		var prev_map_id: String = _ensure_dungeon_floor_generated(cur_dungeon_id, prev_depth)
+		_switch_map(prev_map_id)
+		var prev_down: Vector2i = get_dungeon_stairs_down_pos()
+		_player_pos = prev_down if prev_down.x >= 0 else get_dungeon_stairs_up_pos()
+		_place_party_near_player()
+		_mark_explored_around(_player_pos, 4)
+		_log("You climb up to %s — Depth %d (%s)." % [get_active_dungeon_name(), prev_depth, get_active_floor_name()], "world")
 	return {
 		"ok": true,
 		"action": "ascend_dungeon",
 		"map_id": _active_map_id,
+		"depth": get_active_dungeon_depth(),
 		"pos": _player_pos,
 		"turns_spent": 0,
 		"sfx": "stairs",
@@ -3385,7 +3543,15 @@ func ascend_dungeon() -> Dictionary:
 
 
 func use_stairs() -> Dictionary:
-	if _active_map_id == "overworld":
+	if not is_in_dungeon():
+		return descend_dungeon()
+	var cur_tid: String = String((_tiles[_player_pos.y][_player_pos.x] as Dictionary).get("tile_id", ""))
+	if cur_tid == "dungeon_stairs_down":
+		return descend_dungeon()
+	if cur_tid == "dungeon_stairs_up":
+		return ascend_dungeon()
+	var down_pos: Vector2i = get_dungeon_stairs_down_pos()
+	if down_pos.x >= 0 and _is_adjacent_or_same(down_pos):
 		return descend_dungeon()
 	return ascend_dungeon()
 
@@ -4806,13 +4972,8 @@ func to_save_dict() -> Dictionary:
 	_sync_mp_capacity()
 	_vitals["hunger"] = int(ceil(_hunger_exact))
 
-	# Keep active map synced inside _maps before serializing both worlds
-	_maps[_active_map_id] = {
-		"width": _map_width,
-		"height": _map_height,
-		"tiles": _tiles,
-		"entities": _entities,
-	}
+	# Keep active map synced inside _maps (preserving metadata) before serializing all maps
+	_sync_active_map_entry()
 
 	var serialized_maps: Dictionary = {}
 	for map_id: String in _maps.keys():
@@ -4902,7 +5063,7 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	var combat_data: Dictionary = data.get("combat", {}) as Dictionary
 	var raw_maps: Dictionary = data["maps"] as Dictionary
 
-	if not raw_maps.has("overworld") or not raw_maps.has("dungeon"):
+	if not raw_maps.has("overworld"):
 		return {"ok": false, "reason": "missing_maps", "sfx": "bump"}
 
 	_world_seed = int(world_data.get("world_seed", 1))
@@ -4924,6 +5085,7 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 		_maps[mid] = SaveSystemScript.deserialize_map(raw_maps[map_id] as Dictionary)
 
 	_active_map_id = String(world_data.get("active_map_id", "overworld"))
+	_migrate_legacy_dungeon_map_if_needed()
 	if not _maps.has(_active_map_id):
 		_active_map_id = "overworld"
 	var active_map: Dictionary = _maps[_active_map_id] as Dictionary
@@ -4931,6 +5093,13 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_map_height = int(active_map["height"])
 	_tiles = active_map["tiles"]
 	_entities = active_map["entities"]
+	if bool(active_map.get("is_dungeon", false)):
+		var loaded_up: Vector2i = active_map.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i
+		if loaded_up.x >= 0:
+			_dungeon_stairs_up_pos = loaded_up
+		var loaded_chest: Vector2i = active_map.get("chest_pos", Vector2i(-1, -1)) as Vector2i
+		if loaded_chest.x >= 0:
+			_dungeon_chest_pos = loaded_chest
 
 	_day = maxi(1, int(time_data.get("day", 1)))
 	_turn_in_day = maxi(0, int(time_data.get("turn_in_day", 0)))
@@ -5071,6 +5240,104 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 		"active_map_id": _active_map_id,
 		"sfx": "save",
 	}
+
+
+func _migrate_legacy_dungeon_map_if_needed() -> void:
+	if _maps.has("overworld") and _maps["overworld"] is Dictionary:
+		(_maps["overworld"] as Dictionary)["is_dungeon"] = false
+
+	if not _maps.has("dungeon"):
+		return
+
+	var legacy: Dictionary = (_maps["dungeon"] as Dictionary).duplicate(false)
+	_maps.erase("dungeon")
+
+	var dungeon_id: String = "underground_cavern"
+	var d1_id: String = dungeon_floor_map_id(dungeon_id, 1)
+	if not _maps.has(d1_id):
+		var ddef: Dictionary = _registry.get_dungeon(dungeon_id)
+		var fdef: Dictionary = _registry.get_dungeon_floor(dungeon_id, 1)
+		legacy["is_dungeon"] = true
+		legacy["dungeon_id"] = dungeon_id
+		legacy["dungeon_name"] = String(ddef.get("display_name", "Underground Cavern"))
+		legacy["depth"] = 1
+		legacy["floor_name"] = String(fdef.get("name", "Shallow Cavern"))
+		var raw_tint: Variant = fdef.get("ambient_tint", [0.82, 0.84, 0.94, 1.0])
+		if raw_tint is Array and (raw_tint as Array).size() >= 4:
+			legacy["ambient_tint"] = (raw_tint as Array).duplicate(true)
+
+		var ltiles: Array = legacy.get("tiles", []) as Array
+		var lw: int = int(legacy.get("width", 0))
+		var lh: int = int(legacy.get("height", 0))
+		var found_up: Vector2i = legacy.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i
+		var found_down: Vector2i = legacy.get("stairs_down_pos", Vector2i(-1, -1)) as Vector2i
+		var found_chest: Vector2i = legacy.get("chest_pos", Vector2i(-1, -1)) as Vector2i
+
+		for y: int in range(lh):
+			if y >= ltiles.size():
+				break
+			var row: Array = ltiles[y] as Array
+			for x: int in range(lw):
+				if x >= row.size():
+					break
+				var tid: String = String((row[x] as Dictionary).get("tile_id", ""))
+				if tid == "dungeon_stairs_up" and found_up.x < 0:
+					found_up = Vector2i(x, y)
+				elif tid == "dungeon_stairs_down" and found_down.x < 0:
+					found_down = Vector2i(x, y)
+				elif (tid == "treasure_chest" or tid == "treasure_chest_open") and found_chest.x < 0:
+					found_chest = Vector2i(x, y)
+
+		if found_up.x < 0 and _dungeon_stairs_up_pos.x >= 0:
+			found_up = _dungeon_stairs_up_pos
+		if found_chest.x < 0 and _dungeon_chest_pos.x >= 0:
+			found_chest = _dungeon_chest_pos
+
+		# Place dungeon_stairs_down if absent in legacy v2.0 dungeon map
+		if found_down.x < 0:
+			var anchor: Vector2i = found_chest if found_chest.x >= 0 else Vector2i(lw - 3, lh - 3)
+			var candidates: Array[Vector2i] = [
+				anchor + Vector2i(1, 0),
+				anchor + Vector2i(0, 1),
+				anchor + Vector2i(-1, 0),
+				anchor + Vector2i(0, -1),
+				anchor + Vector2i(1, 1),
+				anchor + Vector2i(-1, -1),
+			]
+			for c: Vector2i in candidates:
+				if c.x >= 1 and c.x < lw - 1 and c.y >= 1 and c.y < lh - 1 and c != found_up and c != found_chest:
+					var ctid: String = String((ltiles[c.y][c.x] as Dictionary).get("tile_id", ""))
+					if ctid == "cavern_floor" or ctid == "cavern_ledge":
+						found_down = c
+						break
+			if found_down.x < 0:
+				# Fallback: farthest walkable cavern tile from stairs_up
+				var best_dist: int = -1
+				for y: int in range(1, lh - 1):
+					for x: int in range(1, lw - 1):
+						var p: Vector2i = Vector2i(x, y)
+						if p == found_up or p == found_chest:
+							continue
+						var ptid: String = String((ltiles[y][x] as Dictionary).get("tile_id", ""))
+						if ptid == "cavern_floor" or ptid == "cavern_ledge":
+							var d: int = absi(p.x - found_up.x) + absi(p.y - found_up.y)
+							if d > best_dist:
+								best_dist = d
+								found_down = p
+			if found_down.x >= 0:
+				var dtile: Dictionary = ltiles[found_down.y][found_down.x] as Dictionary
+				dtile["tile_id"] = "dungeon_stairs_down"
+				dtile["elevation"] = 0
+
+		legacy["stairs_up_pos"] = found_up
+		legacy["stairs_down_pos"] = found_down
+		legacy["chest_pos"] = found_chest
+		if not legacy.has("return_portal_pos"):
+			legacy["return_portal_pos"] = Vector2i(-1, -1)
+		_maps[d1_id] = legacy
+
+	if _active_map_id == "dungeon":
+		_active_map_id = d1_id
 
 
 func save_to_file(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
