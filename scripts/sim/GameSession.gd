@@ -3081,10 +3081,14 @@ func get_active_map_metadata() -> Dictionary:
 		"dungeon_name": String(m.get("dungeon_name", "")),
 		"depth": int(m.get("depth", 0)),
 		"floor_name": String(m.get("floor_name", "")),
+		"chest_tier": String(m.get("chest_tier", "shallow")),
+		"layout_type": String(m.get("layout_type", "")),
 		"ambient_tint": (m.get("ambient_tint", [1.0, 1.0, 1.0, 1.0]) as Array).duplicate(true),
 		"stairs_up_pos": m.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i,
 		"stairs_down_pos": m.get("stairs_down_pos", Vector2i(-1, -1)) as Vector2i,
 		"chest_pos": m.get("chest_pos", Vector2i(-1, -1)) as Vector2i,
+		"boss_spawn_pos": m.get("boss_spawn_pos", Vector2i(-1, -1)) as Vector2i,
+		"boss_reward_chest_pos": m.get("boss_reward_chest_pos", Vector2i(-1, -1)) as Vector2i,
 		"return_portal_pos": m.get("return_portal_pos", Vector2i(-1, -1)) as Vector2i,
 	}
 
@@ -3107,6 +3111,11 @@ func get_active_dungeon_depth() -> int:
 func get_active_floor_name() -> String:
 	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
 	return String(m.get("floor_name", ""))
+
+
+func get_active_chest_tier() -> String:
+	var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+	return String(m.get("chest_tier", "shallow"))
 
 
 func get_active_ambient_tint() -> Color:
@@ -3137,6 +3146,27 @@ func get_dungeon_chest_pos() -> Vector2i:
 		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
 		return m.get("chest_pos", _dungeon_chest_pos) as Vector2i
 	return _dungeon_chest_pos
+
+
+func get_dungeon_boss_spawn_pos() -> Vector2i:
+	if is_in_dungeon():
+		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+		return m.get("boss_spawn_pos", Vector2i(-1, -1)) as Vector2i
+	return Vector2i(-1, -1)
+
+
+func get_dungeon_boss_reward_chest_pos() -> Vector2i:
+	if is_in_dungeon():
+		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+		return m.get("boss_reward_chest_pos", Vector2i(-1, -1)) as Vector2i
+	return Vector2i(-1, -1)
+
+
+func get_dungeon_return_portal_pos() -> Vector2i:
+	if is_in_dungeon():
+		var m: Dictionary = _maps.get(_active_map_id, {}) as Dictionary
+		return m.get("return_portal_pos", Vector2i(-1, -1)) as Vector2i
+	return Vector2i(-1, -1)
 
 
 func register_combat_hook(stage: String, callback: Callable) -> void:
@@ -3193,10 +3223,14 @@ func _ensure_dungeon_floor_generated(dungeon_id: String, depth: int) -> String:
 		"dungeon_name": String(gen.get("dungeon_name", dungeon_def.get("display_name", dungeon_id.capitalize()))),
 		"depth": depth,
 		"floor_name": String(gen.get("floor_name", floor_def.get("name", "Depth %d" % depth))),
+		"chest_tier": String(gen.get("chest_tier", floor_def.get("chest_tier", "shallow"))),
+		"layout_type": String(gen.get("layout_type", floor_def.get("layout_type", "quadrant_rooms"))),
 		"ambient_tint": (gen.get("ambient_tint", [0.82, 0.84, 0.94, 1.0]) as Array).duplicate(true),
 		"stairs_up_pos": gen.get("stairs_up_pos", Vector2i(-1, -1)) as Vector2i,
 		"stairs_down_pos": gen.get("stairs_down_pos", Vector2i(-1, -1)) as Vector2i,
 		"chest_pos": gen.get("chest_pos", Vector2i(-1, -1)) as Vector2i,
+		"boss_spawn_pos": gen.get("boss_spawn_pos", Vector2i(-1, -1)) as Vector2i,
+		"boss_reward_chest_pos": gen.get("boss_reward_chest_pos", Vector2i(-1, -1)) as Vector2i,
 		"return_portal_pos": gen.get("return_portal_pos", Vector2i(-1, -1)) as Vector2i,
 	}
 	return map_id
@@ -3573,18 +3607,30 @@ func open_treasure_chest(target_pos: Vector2i) -> Dictionary:
 		"spellbook_phase_step",
 	]
 	var rolled_book_id: String = spellbook_pool[_rng.randi_range(0, spellbook_pool.size() - 1)]
-	var rewards: Array[Dictionary] = [
-		create_item("sword", "silver", "fine", 1),
-		create_item("ore", "mithril", "normal", 2),
-		create_item("ingot", "iron", "normal", 2),
-		create_item(rolled_book_id, "", "normal", 1),
-	]
+	var chest_tier: String = get_active_chest_tier()
+	var rewards: Array[Dictionary] = []
+	var gold_bonus: int = 0
+	if chest_tier == "superior" or chest_tier == "deep":
+		rewards = [
+			create_item("sword", "mithril", "superior", 1),
+			create_item("ore", "mithril", "normal", 3),
+			create_item("ingot", "silver", "normal", 3),
+			create_item(rolled_book_id, "", "normal", 1),
+		]
+		gold_bonus = _rng.randi_range(55, 85)
+	else:
+		rewards = [
+			create_item("sword", "silver", "fine", 1),
+			create_item("ore", "mithril", "normal", 2),
+			create_item("ingot", "iron", "normal", 2),
+			create_item(rolled_book_id, "", "normal", 1),
+		]
+		gold_bonus = _rng.randi_range(25, 45)
 	var reward_names: PackedStringArray = PackedStringArray()
 	for it: Dictionary in rewards:
 		add_item_to_inventory(it)
 		var cnt: int = int(it.get("count", 1))
 		reward_names.append("%s%s" % [String(it["display_name"]), " x%d" % cnt if cnt > 1 else ""])
-	var gold_bonus: int = _rng.randi_range(25, 45)
 	add_gold(gold_bonus)
 	reward_names.append("%d g" % gold_bonus)
 
@@ -4719,8 +4765,10 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 
 			var walk_fn: Callable = func(p: Vector2i) -> bool:
 				return _is_tile_walkable_for_actor(p, euid)
+			var los_fn: Callable = func(a: Vector2i, b: Vector2i) -> bool:
+				return has_line_of_sight(a, b)
 			var party_targets: Array[Dictionary] = _build_enemy_targets()
-			var act: Dictionary = EnemyAIScript.decide_action_against_party(enemy, party_targets, walk_fn, night_bonus, _rng)
+			var act: Dictionary = EnemyAIScript.decide_action_against_party(enemy, party_targets, walk_fn, night_bonus, _rng, los_fn)
 			var act_type: String = String(act.get("action", "idle"))
 			if act_type == "idle" and bool(enemy.get("is_raider", false)) and not is_in_dungeon():
 				var epos_cur: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i

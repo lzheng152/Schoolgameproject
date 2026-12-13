@@ -19,7 +19,6 @@ const HOTBAR_SLOT_COUNT: int = 6
 
 const DAY_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
 const NIGHT_MODULATE: Color = Color(0.38, 0.44, 0.68, 1.0)
-const DUNGEON_MODULATE: Color = Color(0.82, 0.84, 0.94, 1.0)
 
 var _session: Object = null
 var _layout_file_path: String = WidgetLayoutStore.DEFAULT_PATH

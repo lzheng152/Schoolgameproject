@@ -2,10 +2,11 @@ class_name EnemyAI
 extends RefCounted
 
 ## Distinct Elin AI decision module for Echoes of the Wild.
-## Supports three AI archetypes:
-##   - predator (Forest Slime): aggressive direct pursuit and melee attacks.
-##   - thief (Goblin Raider): opportunistic strike with steal attempt, retreats when wounded or after stealing.
-##   - warrior (Cave Golem): steady advance and heavy Daze-pressure blows on cooldown.
+## Supports four AI archetypes:
+##   - predator (Forest Slime, Obsidian Stalker): aggressive direct pursuit and melee attacks.
+##   - thief (Goblin Raider, Cave Bat): opportunistic strike with steal attempt, retreats when wounded or after stealing.
+##   - warrior (Cave Golem, Dungeon Skeleton): steady advance and heavy Daze-pressure blows on cooldown.
+##   - ranged (Bone Archer): maintains distance, looses ranged shots with line of sight, kites when adjacent.
 
 const CARDINAL_DIRS: Array[Vector2i] = [
 	Vector2i(0, -1),
@@ -20,7 +21,8 @@ static func decide_action(
 	player_pos: Vector2i,
 	is_walkable_fn: Callable,
 	night_aggro_bonus: int,
-	_rng: RandomNumberGenerator
+	_rng: RandomNumberGenerator,
+	has_los_fn: Callable = Callable()
 ) -> Dictionary:
 	if int(enemy.get("status_asleep", 0)) > 0:
 		return {"action": "idle", "reason": "asleep"}
@@ -39,6 +41,8 @@ static func decide_action(
 			return _decide_thief(enemy, epos, player_pos, dist, is_walkable_fn)
 		"warrior":
 			return _decide_warrior(enemy, epos, player_pos, dist, is_walkable_fn)
+		"ranged":
+			return _decide_ranged(enemy, epos, player_pos, dist, is_walkable_fn, has_los_fn)
 		_:
 			return _decide_predator(epos, player_pos, dist, is_walkable_fn)
 
@@ -48,7 +52,8 @@ static func decide_action_against_party(
 	targets: Array[Dictionary],
 	is_walkable_fn: Callable,
 	night_aggro_bonus: int,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	has_los_fn: Callable = Callable()
 ) -> Dictionary:
 	if int(enemy.get("status_asleep", 0)) > 0:
 		return {"action": "idle", "reason": "asleep"}
@@ -78,7 +83,7 @@ static func decide_action_against_party(
 		return {"action": "idle", "reason": "out_of_range"}
 
 	var target_pos: Vector2i = chosen.get("pos", Vector2i.ZERO)
-	var act: Dictionary = decide_action(enemy, target_pos, is_walkable_fn, night_aggro_bonus, rng)
+	var act: Dictionary = decide_action(enemy, target_pos, is_walkable_fn, night_aggro_bonus, rng, has_los_fn)
 	act["target_id"] = String(chosen.get("id", "player"))
 	act["target_kind"] = String(chosen.get("kind", "player"))
 	return act
@@ -163,6 +168,46 @@ static func _decide_warrior(
 	var step: Vector2i = _pick_step_toward(epos, player_pos, is_walkable_fn)
 	if step != epos:
 		return {"action": "move", "target_pos": step, "reason": "chase"}
+	return {"action": "idle", "reason": "blocked"}
+
+
+static func _decide_ranged(
+	enemy: Dictionary,
+	epos: Vector2i,
+	player_pos: Vector2i,
+	dist: int,
+	is_walkable_fn: Callable,
+	has_los_fn: Callable
+) -> Dictionary:
+	var attack_range: int = maxi(2, int(enemy.get("attack_range", 4)))
+	if dist <= 1:
+		var escape_pos: Vector2i = _pick_step_away(epos, player_pos, is_walkable_fn)
+		if escape_pos != epos:
+			return {"action": "move", "target_pos": escape_pos, "reason": "kite"}
+		return {
+			"action": "attack",
+			"ranged": false,
+			"heavy": false,
+			"attempt_steal": false,
+			"daze_chance": 0.0,
+		}
+
+	var has_los: bool = true
+	if has_los_fn.is_valid():
+		has_los = bool(has_los_fn.call(epos, player_pos))
+
+	if dist <= attack_range and has_los:
+		return {
+			"action": "attack",
+			"ranged": true,
+			"heavy": false,
+			"attempt_steal": false,
+			"daze_chance": 0.0,
+		}
+
+	var step: Vector2i = _pick_step_toward(epos, player_pos, is_walkable_fn)
+	if step != epos:
+		return {"action": "move", "target_pos": step, "reason": "reposition"}
 	return {"action": "idle", "reason": "blocked"}
 
 

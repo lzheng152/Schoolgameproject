@@ -157,6 +157,62 @@
         { "kind": "item", "base_type_id": "ore", "material_id": "iron", "quality_id": "normal", "count": 1, "chance": 0.7 },
         { "kind": "item", "base_type_id": "dagger", "material_id": "iron", "quality_id": "normal", "count": 1, "chance": 0.3 }
       ]
+    },
+    {
+      "id": "obsidian_stalker",
+      "display_name": "Obsidian Stalker",
+      "ai_type": "predator",
+      "max_hp": 54,
+      "dice_count": 2,
+      "dice_sides": 7,
+      "dice_bonus": 3,
+      "to_hit": 19,
+      "dv": 16,
+      "pv": 6,
+      "pen": 8,
+      "perception": 11,
+      "aggro_range": 8,
+      "daze_chance": 0.0,
+      "steal_chance": 0.0,
+      "xp_reward": 62.0,
+      "gold_min": 16,
+      "gold_max": 28,
+      "sprite": "res://assets/sprites/obsidian_stalker.png",
+      "description": "A razor-clawed shadow ambusher of the deep mines that strikes swiftly with armor-piercing obsidian blades.",
+      "loot_table": [
+        { "kind": "item", "base_type_id": "ore", "material_id": "silver", "quality_id": "normal", "count": 1, "chance": 0.75 },
+        { "kind": "item", "base_type_id": "ore", "material_id": "mithril", "quality_id": "normal", "count": 1, "chance": 0.45 },
+        { "kind": "item", "base_type_id": "dagger", "material_id": "silver", "quality_id": "fine", "count": 1, "chance": 0.25 }
+      ]
+    },
+    {
+      "id": "bone_archer",
+      "display_name": "Bone Archer",
+      "ai_type": "ranged",
+      "max_hp": 46,
+      "dice_count": 2,
+      "dice_sides": 6,
+      "dice_bonus": 2,
+      "to_hit": 18,
+      "dv": 12,
+      "pv": 5,
+      "pen": 6,
+      "perception": 11,
+      "aggro_range": 8,
+      "attack_range": 4,
+      "preferred_range": 3,
+      "daze_chance": 0.0,
+      "steal_chance": 0.0,
+      "xp_reward": 58.0,
+      "gold_min": 14,
+      "gold_max": 25,
+      "sprite": "res://assets/sprites/bone_archer.png",
+      "description": "A hooded skeletal marksman that looses piercing bone arrows from cover and retreats when cornered.",
+      "loot_table": [
+        { "kind": "item", "base_type_id": "arrows", "material_id": "silver", "quality_id": "normal", "count": 4, "chance": 0.8 },
+        { "kind": "item", "base_type_id": "ore", "material_id": "silver", "quality_id": "normal", "count": 1, "chance": 0.55 },
+        { "kind": "item", "base_type_id": "bow", "material_id": "silver", "quality_id": "fine", "count": 1, "chance": 0.2 }
+      ]
     }
   ]
 }

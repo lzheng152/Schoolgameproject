@@ -32,6 +32,8 @@ static func create_enemy_entity(registry: Object, enemy_id: String, pos: Vector2
 		"pen": int(def.get("pen", 0)),
 		"perception": int(def.get("perception", 5)),
 		"aggro_range": int(def.get("aggro_range", 6)),
+		"attack_range": int(def.get("attack_range", 1)),
+		"preferred_range": int(def.get("preferred_range", 1)),
 		"daze_chance": float(def.get("daze_chance", 0.0)),
 		"heavy_attack_cooldown": int(def.get("heavy_attack_cooldown", 0)),
 		"heavy_cooldown_left": 0,
@@ -118,18 +120,26 @@ static func generate_floor(
 			})
 		tiles.append(row)
 
+	var is_boss_sanctum: bool = layout_type == "boss_sanctum" or layout_type == "sanctum"
 	var room_defs: Array[Rect2i] = []
-	if layout_type == "sanctum":
-		# Entry vestibule in north-west + grand sanctum chamber in south-east
+	if is_boss_sanctum:
+		# 3-zone Boss Sanctum (designed for 20x20, scales safely within width/height):
+		# Zone 0: Safe Entry Hall (top-left)
+		# Zone 1: Guarded Antechamber (top-right)
+		# Zone 2: Spacious Boss Chamber (south half)
 		var entry_w: int = 5
 		var entry_h: int = 5
-		var sanctum_w: int = clampi(width - 8, 9, 14)
-		var sanctum_h: int = clampi(height - 9, 9, 13)
-		var sx: int = clampi(width - sanctum_w - 2, 4, width - sanctum_w - 1)
-		var sy: int = clampi(height - sanctum_h - 2, 7, height - sanctum_h - 1)
+		var ante_x: int = 9
+		var ante_w: int = maxi(6, width - ante_x - 2)
+		var ante_h: int = 5
+		var boss_x: int = 2
+		var boss_y: int = 8
+		var boss_w: int = maxi(12, width - 4)
+		var boss_h: int = maxi(8, height - boss_y - 2)
 		room_defs = [
-			Rect2i(2, 2, entry_w, entry_h),
-			Rect2i(sx, sy, sanctum_w, sanctum_h),
+			Rect2i(1, 1, entry_w, entry_h),
+			Rect2i(ante_x, 1, ante_w, ante_h),
+			Rect2i(boss_x, boss_y, boss_w, boss_h),
 		]
 	else:
 		var half_w: int = width / 2
@@ -174,45 +184,103 @@ static func generate_floor(
 		_carve_corridor(tiles, centers[0], centers[2], biome)
 		_carve_corridor(tiles, centers[1], centers[3], biome)
 		_carve_corridor(tiles, centers[2], centers[3], biome)
+	elif is_boss_sanctum and room_defs.size() == 3:
+		# 2-tile-wide corridor: Entry Hall -> Antechamber
+		_carve_corridor(tiles, Vector2i(centers[0].x, 2), Vector2i(centers[1].x, 2), biome)
+		_carve_corridor(tiles, Vector2i(centers[0].x, 3), Vector2i(centers[1].x, 3), biome)
+		# 2-tile-wide gate corridor: Antechamber -> Boss Chamber
+		var gate_x: int = clampi(centers[1].x - 1, room_defs[2].position.x + 2, room_defs[2].position.x + room_defs[2].size.x - 3)
+		_carve_corridor(tiles, Vector2i(gate_x, centers[1].y), Vector2i(gate_x, room_defs[2].position.y + 1), biome)
+		_carve_corridor(tiles, Vector2i(gate_x + 1, centers[1].y), Vector2i(gate_x + 1, room_defs[2].position.y + 1), biome)
 	else:
 		for i: int in range(centers.size() - 1):
 			_carve_corridor(tiles, centers[i], centers[i + 1], biome)
-			if layout_type == "sanctum":
-				# Widen sanctum approach corridor by 1 tile for clean party entry
-				var off_from: Vector2i = Vector2i(mini(width - 2, centers[i].x + 1), centers[i].y)
-				var off_to: Vector2i = Vector2i(mini(width - 2, centers[i + 1].x + 1), centers[i + 1].y)
-				_carve_corridor(tiles, off_from, off_to, biome)
 
-	# Place elevated tactical cavern ledges in non-entry rooms
+	# Place elevated tactical cavern ledges (and Boss Chamber cover pillars)
 	var far_idx: int = room_defs.size() - 1
-	for room_idx: int in range(1, room_defs.size()):
-		var r: Rect2i = room_defs[room_idx]
-		var lx: int = r.position.x + 1
-		var ly: int = r.position.y + 1
-		tiles[ly][lx] = {
+	var boss_spawn_pos: Vector2i = Vector2i(-1, -1)
+	var boss_reward_chest_pos: Vector2i = Vector2i(-1, -1)
+	var return_portal_pos: Vector2i = Vector2i(-1, -1)
+	if is_boss_sanctum and room_defs.size() == 3:
+		var ante_r: Rect2i = room_defs[1]
+		var boss_r: Rect2i = room_defs[2]
+		# Antechamber elevated overlook ledge
+		tiles[ante_r.position.y + 1][ante_r.position.x + ante_r.size.x - 2] = {
 			"tile_id": "cavern_ledge",
 			"biome": biome,
-			"elevation": 1 if room_idx != far_idx else 2,
+			"elevation": 1,
 			"explored": false,
 		}
-		if lx + 1 < r.position.x + r.size.x - 1:
-			tiles[ly][lx + 1] = {
+		# Boss Chamber: 4 symmetric tactical cover pillars (block movement & LOS)
+		var px_l: int = boss_r.position.x + 3
+		var px_r: int = boss_r.position.x + boss_r.size.x - 4
+		var py_t: int = boss_r.position.y + 2
+		var py_b: int = boss_r.position.y + boss_r.size.y - 3
+		for pillar: Vector2i in [
+			Vector2i(px_l, py_t),
+			Vector2i(px_r, py_t),
+			Vector2i(px_l, py_b),
+			Vector2i(px_r, py_b),
+		]:
+			tiles[pillar.y][pillar.x] = {
+				"tile_id": "cavern_wall",
+				"biome": biome,
+				"elevation": 0,
+				"explored": false,
+			}
+		# Boss Chamber: elevated flanking ledges on west (elev 1) and east (elev 2)
+		var mid_y: int = boss_r.position.y + boss_r.size.y / 2
+		for dy: int in [-1, 0]:
+			tiles[mid_y + dy][boss_r.position.x + 1] = {
 				"tile_id": "cavern_ledge",
 				"biome": biome,
 				"elevation": 1,
 				"explored": false,
 			}
+			tiles[mid_y + dy][boss_r.position.x + boss_r.size.x - 2] = {
+				"tile_id": "cavern_ledge",
+				"biome": biome,
+				"elevation": 2,
+				"explored": false,
+			}
+		# Reserved Boss Sanctum landmarks inside Boss Chamber (walkable cavern_floor)
+		boss_spawn_pos = centers[2]
+		boss_reward_chest_pos = Vector2i(centers[2].x, boss_r.position.y + boss_r.size.y - 2)
+		return_portal_pos = Vector2i(maxi(boss_r.position.x + 2, centers[2].x - 3), boss_r.position.y + boss_r.size.y - 2)
+		for lm: Vector2i in [boss_spawn_pos, boss_reward_chest_pos, return_portal_pos]:
+			tiles[lm.y][lm.x]["tile_id"] = "cavern_floor"
+			tiles[lm.y][lm.x]["elevation"] = 0
+	else:
+		for room_idx: int in range(1, room_defs.size()):
+			var r: Rect2i = room_defs[room_idx]
+			var lx: int = r.position.x + 1
+			var ly: int = r.position.y + 1
+			tiles[ly][lx] = {
+				"tile_id": "cavern_ledge",
+				"biome": biome,
+				"elevation": 1 if room_idx != far_idx else 2,
+				"explored": false,
+			}
+			if lx + 1 < r.position.x + r.size.x - 1:
+				tiles[ly][lx + 1] = {
+					"tile_id": "cavern_ledge",
+					"biome": biome,
+					"elevation": 1,
+					"explored": false,
+				}
 
 	# Place stairs up in Room 0 center
 	var stairs_up_pos: Vector2i = centers[0]
 	tiles[stairs_up_pos.y][stairs_up_pos.x]["tile_id"] = "dungeon_stairs_up"
 	tiles[stairs_up_pos.y][stairs_up_pos.x]["elevation"] = 0
 
-	# Place reward treasure chest in Far Room center
-	var chest_pos: Vector2i = centers[far_idx]
-	tiles[chest_pos.y][chest_pos.x]["tile_id"] = "treasure_chest"
-	tiles[chest_pos.y][chest_pos.x]["elevation"] = 0
-	tiles[chest_pos.y][chest_pos.x]["chest_looted"] = false
+	# Place reward treasure chest in Far Room center (omitted on boss_sanctum, which uses boss_reward_chest_pos)
+	var chest_pos: Vector2i = Vector2i(-1, -1)
+	if not is_boss_sanctum:
+		chest_pos = centers[far_idx]
+		tiles[chest_pos.y][chest_pos.x]["tile_id"] = "treasure_chest"
+		tiles[chest_pos.y][chest_pos.x]["elevation"] = 0
+		tiles[chest_pos.y][chest_pos.x]["chest_looted"] = false
 
 	# Place stairs down in Far Room when a deeper floor exists
 	var stairs_down_pos: Vector2i = Vector2i(-1, -1)
@@ -288,13 +356,53 @@ static func generate_floor(
 
 	# Spawn enemies in non-entry rooms (keeping Room 0 entry safe on arrival)
 	var entities: Array[Dictionary] = []
-	var occupied: Dictionary = {stairs_up_pos: true, chest_pos: true}
+	var occupied: Dictionary = {stairs_up_pos: true}
+	if chest_pos.x >= 0:
+		occupied[chest_pos] = true
 	if stairs_down_pos.x >= 0:
 		occupied[stairs_down_pos] = true
+	if boss_spawn_pos.x >= 0:
+		occupied[boss_spawn_pos] = true
+	if boss_reward_chest_pos.x >= 0:
+		occupied[boss_reward_chest_pos] = true
+	if return_portal_pos.x >= 0:
+		occupied[return_portal_pos] = true
 	var uid_prefix: String = "dungeon_d%d_enemy_" % depth if depth > 1 else "dungeon_enemy_"
 	var uid_counter: int = 1
 
-	if depth == 1 and room_defs.size() == 4:
+	if is_boss_sanctum and room_defs.size() == 3:
+		# Place 2-3 deep guards inside the Guarded Antechamber (Room 1), keeping Entry Hall safe and Boss Chamber reserved
+		var pool: Array[String] = []
+		var raw_pool: Variant = floor_def.get("enemy_pool", [])
+		if raw_pool is Array:
+			for eid_var: Variant in (raw_pool as Array):
+				pool.append(String(eid_var))
+		var guard_count: int = clampi(int(floor_def.get("enemy_count", 3)), 2, 3)
+		var ante_r: Rect2i = room_defs[1]
+		var guard_spots: Array[Vector2i] = [
+			Vector2i(ante_r.position.x + 2, ante_r.position.y + 1),
+			Vector2i(ante_r.position.x + ante_r.size.x - 2, ante_r.position.y + 1),
+			Vector2i(ante_r.position.x + ante_r.size.x / 2, ante_r.position.y + ante_r.size.y - 2),
+		]
+		for i: int in range(guard_count):
+			if pool.is_empty():
+				break
+			var eid: String = pool[i % pool.size()]
+			var target_pos: Vector2i = guard_spots[i] if i < guard_spots.size() else Vector2i(-1, -1)
+			if target_pos.x < 0 or occupied.has(target_pos) or not _is_walkable_cavern_tile(tiles, width, height, target_pos):
+				target_pos = _find_free_tile_in_room(tiles, width, height, ante_r, occupied)
+			if target_pos.x >= 0:
+				occupied[target_pos] = true
+				var ent: Dictionary = create_enemy_entity(
+					registry,
+					eid,
+					target_pos,
+					"%s%d" % [uid_prefix, uid_counter]
+				)
+				if not ent.is_empty():
+					entities.append(ent)
+					uid_counter += 1
+	elif depth == 1 and room_defs.size() == 4:
 		var spawn_plan: Array[Dictionary] = [
 			{"enemy_id": "forest_slime", "room": 1, "offset": Vector2i(0, 1)},
 			{"enemy_id": "goblin_raider", "room": 1, "offset": Vector2i(1, 0)},
@@ -356,13 +464,17 @@ static func generate_floor(
 		"stairs_up_pos": stairs_up_pos,
 		"stairs_down_pos": stairs_down_pos,
 		"chest_pos": chest_pos,
-		"return_portal_pos": Vector2i(-1, -1),
+		"boss_spawn_pos": boss_spawn_pos,
+		"boss_reward_chest_pos": boss_reward_chest_pos,
+		"return_portal_pos": return_portal_pos,
 		"entities": entities,
 		"is_dungeon": true,
 		"dungeon_id": dungeon_id,
 		"dungeon_name": dungeon_name,
 		"depth": depth,
 		"floor_name": floor_name,
+		"chest_tier": String(floor_def.get("chest_tier", "shallow")),
+		"layout_type": layout_type,
 		"ambient_tint": ambient_tint,
 	}
 
