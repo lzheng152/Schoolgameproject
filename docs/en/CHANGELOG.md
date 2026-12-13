@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here by milestone version.
 
+## [v2.0.0] — Modular HUD, Character Builds, Party Symbiosis, Magic, Economy & Fog of War
+### Added
+- **Modular HUD & Floating Windows:** 7 draggable, toggleable, lockable **HUD Widgets** (`Vitals`, `Party`, `Hover`, `Minimap`, `World Clock`, `Action Log`, `Hotbar`) persisted via `WidgetLayoutStore`, `WidgetManagerWindow` (`Tab`), and non-blocking **Floating Windows** with formula-free RPG prose.
+- **Character Creation, Builds & Permadeath:** `CharacterCreation.tscn` with **5 Races** (`Human`, `Elf`, `Dwarf`, `Beastkin`, `Fairy`), **5 Classes** (`Warrior`, `Rogue`, `Ranger`, `Mage`, `Executioner`), **10 mechanical Feats**, `MP` vital & regen, and `Permadeath` **Run Mode** with run-over epitaph & save deletion.
+- **Expanded Combat, Ranged & Magic:** `Dagger`, `Spear` (2-tile reach), `Greataxe`, `Mace`, `Bow` + `Arrows`, `Throwing Knife` with Bresenham LOS & targeting overlay, `Staff` + **4 Spells** (`Arcane Bolt`, `Ember Burst`, `Mend`, `Phase Step`), readable **Spellbooks**, and persistent **Hotbar** pinned spells across save/load.
+- **Party, Bond Slots & Companion Gear:** `PartyManager.gd` and `PartyWindow.gd` with 4 recruitable **Companions** (`Loyal Hound`, `Putit Pet`, `Homestead Goat`, `Homestead Chicken`), **Riding** (**Mount**) and **Host** (**Symbiote**, `H` hotkey) **Bond Slots**, 3-slot **Companion Gear**, and daily **Fresh Egg** gathering.
+- **Economy, Traveling Merchant & Dismantling:** Weightless **Gold** wallet, scheduled **Traveling Merchant** (`MerchantSystem.gd`, `MerchantWindow.gd`) with rotating 9-item **Merchant Stock** & same-visit **Buyback**, enemy & dungeon chest Gold drops, and **Dismantling** surplus gear into raw materials in `InventoryModal`.
+- **Real Fog of War, Dynamic Threats & Fishing Depth:** Three-state **Fog of War** (`Unexplored` / `Shrouded` / `Visible`) across `WorldRenderer`, `MinimapWidget`, and hover tooltips; dynamic **Vision Radius**; **Nocturnal Prowlers** at nightfall/dawn; escalating **Camp Raids** every 3rd night starting Day 3; and rod-scaled **Fishing** with quality catches, sunken Gold/trinkets, and rare **Golden Carp**.
+- **Art, Audio & Verification:** `17` hand-crafted `32×32` sprites (`tools/sprites_art.py`), `31` retro WAV SFX including dedicated spell/ranged/party/trade audio, `tools/check.ps1` guardrail (`-Suite`, `-Screenshots`), and **29 automated test suites (146 tests)**.
+
 ## [v1.0.0] — Final Release: Full E2E Playthrough, Visual UI Audit & Bilingual Docs
 ### Added
 - Full connected real-scene E2E playthrough suite (`tests/test_full_playthrough_e2e.gd`) registered in `tests/test_runner.gd` verifying the entire v1.0.0 gameplay loop end-to-end (`TitleScreen` → Seeded New Game → Movement & Gathering → Base Building, Chest & Door → Crafting & Equipping → 3-Ingredient Cooking & Eating → Farming, Bed Sleep & Harvest → Dungeon Transition & Solo *Elin* Combat → F5 Save → F9 Reload → `TitleScreen` Continue; **45 passed, 0 failed**).

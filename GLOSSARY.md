@@ -57,8 +57,20 @@ A **Companion** with riding capability that carries the player on the same tile 
 _Avoid_: Steed, vehicle, ride
 
 **Bond Slot**:
-A shared-tile attachment between the player and a **Companion** (such as Riding, or future Host symbiosis).
+A shared-tile attachment between the player and a **Companion**: either **Riding** (a **Mount**) or **Host** (a shoulder-perched **Symbiote**).
 _Avoid_: Mount slot, link slot
+
+**Host**:
+The shoulder **Bond Slot** that carries a small **Symbiote** **Companion** on the player's tile, shielding them from direct attacks while granting their passive **Host** bonus.
+_Avoid_: Symbiosis slot, shoulder slot, carry slot
+
+**Symbiote**:
+A small **Companion** capable of attaching to the **Host** **Bond Slot** to share the player's tile and lend a passive combat bonus.
+_Avoid_: Shoulder pet, parasite, host pet
+
+**Companion Gear**:
+Equipment (`weapon`, `armor`, `accessory`) transferred from the player's backpack into a **Companion**'s equipment slots to boost their combat stats.
+_Avoid_: Pet gear, ally loadout, follower items
 
 **Stance**:
 The tactical behavior setting (`Aggressive`, `Defensive`, `Passive`) that governs how an active **Companion** picks targets and moves in combat.
@@ -93,3 +105,43 @@ _Avoid_: Skill, magic move, incantation
 **Spellbook**:
 A readable item that permanently teaches a **Spell** to the player regardless of starting **Class**.
 _Avoid_: Tome, scroll, grimoire
+
+## Economy & Trade
+
+**Gold**:
+The weightless currency (`g`) carried by the player and spent or earned when trading with the **Traveling Merchant**.
+_Avoid_: Coins, money, cash, gp, wallet
+
+**Traveling Merchant**:
+A scheduled camp visitor who arrives near the homestead on alternating days during daytime to buy player items and offer rotating **Merchant Stock**.
+_Avoid_: Shopkeeper, vendor, trader, peddler
+
+**Merchant Stock**:
+The rotating set of supplies, seeds, gear, materials, and **Spellbooks** offered by the **Traveling Merchant** during a single visit.
+_Avoid_: Shop inventory, wares, catalog
+
+**Buyback**:
+The same-visit list of items the player sold to the **Traveling Merchant**, reclaimable at their original sell price until the merchant departs.
+_Avoid_: Undo sale, refund list, return bin
+
+**Dismantling**:
+Breaking down a material-based piece of equipment or tool into a portion of its primary raw material instead of selling it for **Gold**.
+_Avoid_: Salvaging, scrapping, recycling, deconstructing
+
+## Exploration & Threats
+
+**Fog of War**:
+The three-state tile visibility system (**Unexplored**, **Shrouded**, **Visible**) that conceals unseen terrain and hides roaming enemies outside active **Vision Radius**.
+_Avoid_: Shadow map, visibility mask, darkness overlay
+
+**Vision Radius**:
+The maximum tile distance the player can currently see with clear line of sight, shaped by time of day, Underground Cavern depth, and **Perception**.
+_Avoid_: Sight range, view distance, light radius
+
+**Nocturnal Prowler**:
+A roaming enemy that spawns in the wilds at nightfall and slips back into the wilds at dawn if unengaged.
+_Avoid_: Night mob, night spawn, nocturnal monster
+
+**Camp Raid**:
+A periodic night-time assault every third night starting Day 3 in which raiders march toward the player's homestead camp.
+_Avoid_: Base attack, siege, wave event

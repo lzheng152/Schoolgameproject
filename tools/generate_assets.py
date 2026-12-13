@@ -857,6 +857,39 @@ def generate_all(include_sprites: bool = False) -> None:
             + synth_tone(0.07, 659.25, 783.99, "triangle", 0.22)
             + synth_tone(0.11, 783.99, 1046.50, "sine", 0.20)
         ),
+        "coin.wav": (
+            synth_tone(0.05, 987.77, 1318.51, "triangle", 0.20)
+            + synth_tone(0.09, 1318.51, 1567.98, "sine", 0.22)
+        ),
+        "dismantle.wav": (
+            synth_tone(0.05, 420.0, 220.0, "square", 0.20)
+            + synth_tone(0.07, 260.0, 140.0, "triangle", 0.20)
+        ),
+        "spell_cast.wav": (
+            synth_tone(0.06, 520.0, 880.0, "sine", 0.20)
+            + synth_tone(0.09, 880.0, 1320.0, "triangle", 0.22)
+        ),
+        "spell_heal.wav": (
+            synth_tone(0.07, 440.0, 554.37, "sine", 0.18)
+            + synth_tone(0.07, 554.37, 659.25, "sine", 0.20)
+            + synth_tone(0.11, 659.25, 880.0, "triangle", 0.20)
+        ),
+        "spell_blink.wav": (
+            synth_tone(0.04, 1200.0, 480.0, "sine", 0.18)
+            + synth_tone(0.06, 480.0, 1480.0, "triangle", 0.20)
+        ),
+        "bow_shot.wav": (
+            synth_tone(0.04, 240.0, 520.0, "triangle", 0.22)
+            + synth_tone(0.06, 760.0, 420.0, "sine", 0.16)
+        ),
+        "throw_knife.wav": (
+            synth_tone(0.035, 920.0, 540.0, "square", 0.16)
+            + synth_tone(0.05, 620.0, 340.0, "triangle", 0.18)
+        ),
+        "party_bond.wav": (
+            synth_tone(0.06, 392.0, 523.25, "triangle", 0.20)
+            + synth_tone(0.10, 523.25, 659.25, "sine", 0.20)
+        ),
     }
     for name, samples in sfx.items():
         write_wav(AUDIO_DIR / name, samples)

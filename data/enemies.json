@@ -17,6 +17,8 @@
       "daze_chance": 0.0,
       "steal_chance": 0.0,
       "xp_reward": 20.0,
+      "gold_min": 2,
+      "gold_max": 5,
       "sprite": "res://assets/sprites/forest_slime.png",
       "description": "A relentless emerald ooze that hunts prey with Predator instincts.",
       "loot_table": [
@@ -42,6 +44,8 @@
       "steal_chance": 0.45,
       "retreat_hp_ratio": 0.4,
       "xp_reward": 32.0,
+      "gold_min": 8,
+      "gold_max": 15,
       "sprite": "res://assets/sprites/goblin_raider.png",
       "description": "A nimble cavern scavenger with Thief AI that pilfers supplies and darts back when wounded.",
       "loot_table": [
@@ -67,6 +71,8 @@
       "heavy_attack_cooldown": 3,
       "steal_chance": 0.0,
       "xp_reward": 50.0,
+      "gold_min": 12,
+      "gold_max": 22,
       "sprite": "res://assets/sprites/cave_golem.png",
       "description": "An armored stone sentinel with Warrior AI that delivers heavy Daze-inflicting blows.",
       "loot_table": [
@@ -91,6 +97,8 @@
       "daze_chance": 0.0,
       "steal_chance": 0.0,
       "xp_reward": 28.0,
+      "gold_min": 4,
+      "gold_max": 8,
       "sprite": "res://assets/sprites/wild_wolf.png",
       "description": "A swift woodland hunter that stalks clearings with keen Predator senses.",
       "loot_table": [
@@ -115,6 +123,8 @@
       "steal_chance": 0.25,
       "retreat_hp_ratio": 0.35,
       "xp_reward": 22.0,
+      "gold_min": 3,
+      "gold_max": 6,
       "sprite": "res://assets/sprites/cave_bat.png",
       "description": "A darting cavern bat that swoops out of the shadows and flits away when struck.",
       "loot_table": [
@@ -139,6 +149,8 @@
       "heavy_attack_cooldown": 3,
       "steal_chance": 0.0,
       "xp_reward": 40.0,
+      "gold_min": 10,
+      "gold_max": 18,
       "sprite": "res://assets/sprites/dungeon_skeleton.png",
       "description": "A rattling skeletal warrior that guards the deep cavern with a chipped iron blade.",
       "loot_table": [

@@ -14,5 +14,6 @@ Single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root, created laz
 
 ### Verification & standards
 
-- Run `.\tools\check.ps1` (add `-Screenshots` for visual capture) to verify static checks and the headless Godot test suite.
+- Run `powershell -ExecutionPolicy Bypass -File .\tools\check.ps1` (add `-Suite <pattern>` for fast single-suite TDD loops, `-Screenshots` for visual capture) to verify static checks and the headless Godot test suite.
 - Review changes against `CODING_STANDARDS.md`.
+- See `docs/agents/map-and-sim-notes.md` when placing new homestead NPCs/structures or navigating `scripts/sim/`.

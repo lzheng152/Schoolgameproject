@@ -1013,6 +1013,73 @@ PLAYER_FAIRY_ROWS: List[str] = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# 17. Traveling Merchant — Warm Cloak, Wide Traveler Hat & Trade Pack (3/4 right)
+# ---------------------------------------------------------------------------
+
+TRAVELING_MERCHANT_PALETTE: Dict[str, str] = {
+    "o": "#291c18",  # warm dark outline
+    "O": "#331424",  # deep plum outline (cloak & hat)
+    # Hat & coat (rich burgundy / plum)
+    "P": "#a83e5c",  # highlight
+    "p": "#7d2944",  # mid
+    "c": "#521a2d",  # deep shade
+    # Gold trim & coin pouch
+    "g": "#f7d45e",  # bright gold
+    "G": "#c28e2b",  # shaded gold
+    # Skin & beard
+    "S": "#fce1c2",  # highlight
+    "s": "#f0c299",  # mid
+    "a": "#d49a74",  # shadow
+    "e": "#1f1d29",  # eye dark
+    "w": "#fffaf2",  # eye specular
+    "H": "#d9c8b4",  # warm silver-grey beard/hair
+    "h": "#a89580",  # beard shade
+    # Trade pack & boots (leather + rolled carpet)
+    "L": "#c98b55",  # leather highlight
+    "l": "#9c6338",  # leather mid
+    "b": "#6b4024",  # dark leather / boots
+    "k": "#472918",  # sole
+    "T": "#48a692",  # teal rolled rug highlight
+    "t": "#2d7569",  # teal rolled rug shade
+}
+
+TRAVELING_MERCHANT_ROWS: List[str] = [
+    "................................",  # 0
+    "................................",  # 1
+    "...........OOOOOOO..............",  # 2
+    ".........OOPPPPPppOO............",  # 3
+    "........OPPppppppppOO...........",  # 4
+    "........OPpgggggggpcO...........",  # 5
+    "......OOOPpppppppppcOOO.........",  # 6
+    ".....OPPPcccccccccccPPPO........",  # 7
+    "......OOOoooSSsssoooOOO.........",  # 8
+    "........oHHoSsssssHho...........",  # 9
+    "........oHhoSswesweao...........",  # 10
+    "....ooo..oHoSsseaseao...........",  # 11
+    "...oTTto..ooSHHSSHHao...........",  # 12
+    "..oTttto.OOgPPHHHPPgOO..........",  # 13
+    "..oLLbloOOPPPgggggPPPOO.........",  # 14
+    "..oLllboOPPPpppppppPPPO.........",  # 15
+    "..oLglboOPPppppppppccPO.........",  # 16
+    "..oLGlboOPPpPpppppcccPO.........",  # 17
+    "..oLllboOPPpPppgGppccPO.........",  # 18
+    "..oLlbboOPppPppgGppccPO.........",  # 19
+    "...obbboOPppPpppppccTsO.........",  # 20
+    "....oooOOPppbbgGbbccTsO.........",  # 21
+    ".......OOPppPpppppcgOO..........",  # 22
+    ".......OPpppPpppppcGO...........",  # 23
+    ".......OPpggPpppppccO...........",  # 24
+    "........OOccbbboobbbOO..........",  # 25
+    ".........oobbbboobbbbo..........",  # 26
+    ".........oobkkboobkkbo..........",  # 27
+    "..........ookkko.ookko..........",  # 28
+    "..........ooooo...oooo..........",  # 29
+    "................................",  # 30
+    "................................",  # 31
+]
+
+
 SPRITES = {
     "player.png": (PLAYER_ROWS, PLAYER_PALETTE),
     "player_human.png": (PLAYER_HUMAN_ROWS, PLAYER_HUMAN_PALETTE),
@@ -1030,6 +1097,7 @@ SPRITES = {
     "homestead_chicken.png": (HOMESTEAD_CHICKEN_ROWS, HOMESTEAD_CHICKEN_PALETTE),
     "loyal_hound.png": (LOYAL_HOUND_ROWS, LOYAL_HOUND_PALETTE),
     "putit_pet.png": (PUTIT_PET_ROWS, PUTIT_PET_PALETTE),
+    "traveling_merchant.png": (TRAVELING_MERCHANT_ROWS, TRAVELING_MERCHANT_PALETTE),
 }
 
 

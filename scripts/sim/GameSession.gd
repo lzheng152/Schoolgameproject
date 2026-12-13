@@ -19,6 +19,7 @@ const EnemyAIScript := preload("res://scripts/sim/EnemyAI.gd")
 const FarmingSystemScript := preload("res://scripts/sim/FarmingSystem.gd")
 const BuildingSystemScript := preload("res://scripts/sim/BuildingSystem.gd")
 const PartyManagerScript := preload("res://scripts/sim/PartyManager.gd")
+const MerchantSystemScript := preload("res://scripts/sim/MerchantSystem.gd")
 const SaveSystemScript := preload("res://scripts/sim/SaveSystem.gd")
 
 const DEFAULT_SAVE_PATH: String = SaveSystemScript.DEFAULT_SAVE_PATH
@@ -94,6 +95,23 @@ const PLANT_TURNS: int = 2
 const PLANT_STAMINA_COST: int = 2
 const HARVEST_TURNS: int = 2
 const HARVEST_STAMINA_COST: int = 2
+const DISMANTLE_TURNS: int = 1
+const DISMANTLE_CRAFTING_XP: float = 15.0
+const DISMANTLABLE_CATEGORIES: Array[String] = ["weapon", "armor", "accessory", "tool"]
+
+const VIS_UNEXPLORED: int = 0
+const VIS_SHROUDED: int = 1
+const VIS_VISIBLE: int = 2
+const VISION_RADIUS_DAY: int = 7
+const VISION_RADIUS_NIGHT: int = 4
+const VISION_RADIUS_DUNGEON: int = 5
+const VISION_PERCEPTION_STEP: int = 6
+const VISION_PERCEPTION_MAX_BONUS: int = 2
+
+const MAX_OVERWORLD_ENEMIES: int = 7
+const CAMP_RAID_INTERVAL_DAYS: int = 3
+const PROWLER_DAWN_DESPAWN_DIST: int = 8
+const HOTBAR_SLOT_COUNT: int = 6
 
 var _registry: DataRegistryScript = DataRegistryScript.new()
 var _progression: CharacterProgressionScript = CharacterProgressionScript.new()
@@ -102,6 +120,7 @@ var _inventory: InventoryManagerScript = InventoryManagerScript.new()
 var _farming: FarmingSystemScript = FarmingSystemScript.new()
 var _building: BuildingSystemScript = BuildingSystemScript.new()
 var _party: PartyManagerScript = PartyManagerScript.new()
+var _merchant: MerchantSystemScript = MerchantSystemScript.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _world_seed: int = 0
 
@@ -122,6 +141,9 @@ var _vitals: Dictionary = {}
 var _hunger_exact: float = 100.0
 var _collapse_count: int = 0
 var _goat_last_milked_day: int = 0
+var _chicken_last_egg_day: int = 0
+var _last_night_spawn_day: int = 0
+var _visible_tiles: Dictionary = {}
 var _action_log: Array[Dictionary] = []
 
 var _active_map_id: String = "overworld"
@@ -142,11 +164,13 @@ var _class_id: String = DEFAULT_CLASS_ID
 var _run_mode: String = DEFAULT_RUN_MODE
 var _active_feats: Array[String] = []
 var _known_spells: Array[String] = []
+var _hotbar_pinned_spells: Dictionary = {}
 var _carry_weight_race_bonus: float = 0.0
 var _max_mp_build_bonus: int = 0
 var _mp_regen_accum: float = 0.0
 var _build_applied: bool = false
 var _enemies_slain: int = 0
+var _gold: int = 0
 var _last_damage_source: String = ""
 var _cause_of_death: String = ""
 var _is_run_over: bool = false
@@ -216,6 +240,8 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_farming.clear()
 	_building.clear()
 	_party.clear()
+	_merchant.clear()
+	_sync_merchant_presence(false)
 	_inventory.add_item(_item_factory.create_item(_registry, "axe", "wood", "normal"))
 	_inventory.add_item(_item_factory.create_item(_registry, "pickaxe", "wood", "normal"))
 	_inventory.add_item(_item_factory.create_item(_registry, "fishing_rod", "wood", "normal"))
@@ -227,17 +253,22 @@ func start_new_game(world_seed: int = 0, build_config: Dictionary = {}) -> void:
 	_hunger_exact = 100.0
 	_collapse_count = 0
 	_goat_last_milked_day = 0
+	_chicken_last_egg_day = 0
+	_last_night_spawn_day = 0
+	_recompute_visibility()
 	_character_name = DEFAULT_CHARACTER_NAME
 	_race_id = DEFAULT_RACE_ID
 	_class_id = DEFAULT_CLASS_ID
 	_run_mode = DEFAULT_RUN_MODE
 	_active_feats = _collect_feats_for_build(_race_id, _class_id)
 	_known_spells.clear()
+	_hotbar_pinned_spells.clear()
 	_carry_weight_race_bonus = 0.0
 	_max_mp_build_bonus = 0
 	_mp_regen_accum = 0.0
 	_build_applied = false
 	_enemies_slain = 0
+	_gold = 0
 	_last_damage_source = ""
 	_cause_of_death = ""
 	_is_run_over = false
@@ -918,6 +949,39 @@ func get_known_spells() -> Array[String]:
 	return _known_spells.duplicate()
 
 
+func get_hotbar_pinned_spells() -> Dictionary:
+	var valid: Dictionary = {}
+	for k_var: Variant in _hotbar_pinned_spells.keys():
+		var slot_i: int = int(k_var)
+		var sid: String = String(_hotbar_pinned_spells[k_var])
+		if slot_i >= 0 and slot_i < HOTBAR_SLOT_COUNT and _known_spells.has(sid):
+			valid[slot_i] = sid
+	_hotbar_pinned_spells = valid
+	return _hotbar_pinned_spells.duplicate(true)
+
+
+func pin_spell_to_hotbar(slot_idx: int, spell_id: String) -> bool:
+	if slot_idx < 0 or slot_idx >= HOTBAR_SLOT_COUNT or not _known_spells.has(spell_id):
+		return false
+	for k_var: Variant in _hotbar_pinned_spells.keys():
+		if String(_hotbar_pinned_spells[k_var]) == spell_id:
+			_hotbar_pinned_spells.erase(k_var)
+	_hotbar_pinned_spells[slot_idx] = spell_id
+	return true
+
+
+func clear_hotbar_spell_slot(slot_idx: int) -> void:
+	_hotbar_pinned_spells.erase(slot_idx)
+
+
+func _serialize_hotbar_pinned_spells() -> Dictionary:
+	var out: Dictionary = {}
+	var valid: Dictionary = get_hotbar_pinned_spells()
+	for k_var: Variant in valid.keys():
+		out[str(int(k_var))] = String(valid[k_var])
+	return out
+
+
 func knows_spell(spell_id: String) -> bool:
 	return _known_spells.has(spell_id)
 
@@ -1046,11 +1110,16 @@ func get_player_defense_stats() -> Dictionary:
 		feat_pv += STOUT_FRAME_PV_BONUS
 	if has_feat("bulwark"):
 		feat_pv += BULWARK_PV_BONUS
+	var host_bonuses: Dictionary = _party.get_host_bonuses()
+	var host_dv: int = int(host_bonuses.get("dv", 0))
+	var host_pv: int = int(host_bonuses.get("pv", 0))
 	return {
-		"dv": 6 + dex_lv * 2 + eva_lv * 2 + int(eq.get("dv", 0)) + feat_dv,
-		"pv": int(eq.get("pv", 0)) + feat_pv,
+		"dv": 6 + dex_lv * 2 + eva_lv * 2 + int(eq.get("dv", 0)) + feat_dv + host_dv,
+		"pv": int(eq.get("pv", 0)) + feat_pv + host_pv,
 		"feat_dv": feat_dv,
 		"feat_pv": feat_pv,
+		"host_dv": host_dv,
+		"host_pv": host_pv,
 	}
 
 
@@ -1499,6 +1568,7 @@ func get_equipment_bonuses() -> Dictionary:
 func set_player_pos_for_test(pos: Vector2i) -> void:
 	if is_in_bounds(pos):
 		_player_pos = pos
+		_recompute_visibility()
 
 
 func set_tile_ore_material_for_test(pos: Vector2i, material_id: String) -> void:
@@ -1852,6 +1922,64 @@ func can_milk_goat_today() -> bool:
 	return _goat_last_milked_day < _day
 
 
+func get_homestead_chicken_pos() -> Vector2i:
+	for ent: Dictionary in _entities:
+		if String(ent.get("id", "")) == "homestead_chicken":
+			return ent.get("pos", Vector2i(-1, -1))
+	return Vector2i(-1, -1)
+
+
+func is_near_homestead_chicken() -> bool:
+	if _party.get_hosted_companion_id() == "homestead_chicken":
+		return true
+	if _party.is_active("homestead_chicken"):
+		var ch_comp: Dictionary = _party.get_companion("homestead_chicken")
+		if _is_adjacent_or_same(ch_comp.get("pos", Vector2i(-1, -1)) as Vector2i):
+			return true
+	var cpos: Vector2i = get_homestead_chicken_pos()
+	if cpos.x < 0:
+		return false
+	return _is_adjacent_or_same(cpos)
+
+
+func can_collect_egg_today() -> bool:
+	return _chicken_last_egg_day < _day
+
+
+func collect_chicken_egg() -> Dictionary:
+	if not is_near_homestead_chicken():
+		_log("Move beside the Homestead Chicken to collect an egg.", "blocked")
+		return {"ok": false, "reason": "not_near_chicken", "turns_spent": 0, "sfx": "bump"}
+	if not can_collect_egg_today():
+		_log("The Homestead Chicken has already laid an egg today. Return on Day %d." % (_day + 1), "info")
+		return {"ok": false, "reason": "already_collected_today", "turns_spent": 0, "sfx": "bump"}
+	if int(_vitals["stamina"]) <= 0:
+		_log("Exhausted! Stamina is 0 — cannot gather eggs.", "warning")
+		return {"ok": false, "reason": "exhausted", "turns_spent": 0, "sfx": "bump"}
+
+	var enc: Dictionary = get_encumbrance_state()
+	var sta_cost: int = MILK_STAMINA_COST + int(enc["extra_stamina_cost"])
+	consume_stamina(sta_cost)
+
+	_chicken_last_egg_day = _day
+	var egg_item: Dictionary = create_ingredient("egg", 1)
+	add_item_to_inventory(egg_item)
+
+	_log("You collect a warm Fresh Egg from the Homestead Chicken.", "gather")
+	var adv: Dictionary = _advance_turns(MILK_TURNS, true)
+
+	return {
+		"ok": true,
+		"action": "collect_egg",
+		"item_gained": egg_item,
+		"stamina_spent": sta_cost,
+		"turns_spent": MILK_TURNS,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "gather",
+	}
+
+
 func chop_tree(target_pos: Vector2i) -> Dictionary:
 	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
 		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
@@ -1993,6 +2121,63 @@ func mine_tile(target_pos: Vector2i) -> Dictionary:
 	}
 
 
+func get_fishing_odds(tool: Dictionary) -> Dictionary:
+	var rod_hardness: int = maxi(1, int(tool.get("hardness", 1)))
+	var fish_lv: int = _progression.get_skill_level("fishing")
+	var high_q: float = clampf(0.10 + float(rod_hardness - 1) * 0.08 + float(maxi(0, fish_lv - 1)) * 0.03, 0.10, 0.85)
+	var bonus_ch: float = clampf(0.15 + float(rod_hardness - 1) * 0.06 + float(maxi(0, fish_lv - 1)) * 0.02, 0.15, 0.65)
+	return {
+		"rod_hardness": rod_hardness,
+		"high_quality_chance": high_q,
+		"bonus_chance": bonus_ch,
+	}
+
+
+func _roll_fishing_quality(rod_hardness: int, high_quality_chance: float) -> String:
+	if _rng.randf() >= high_quality_chance:
+		return "normal"
+	var tier_roll: float = _rng.randf()
+	if rod_hardness >= 6 and tier_roll < 0.20:
+		return "masterwork"
+	if rod_hardness >= 3 and tier_roll < 0.45:
+		return "superior"
+	return "fine"
+
+
+func _roll_fishing_bonus_catch(rod_hardness: int, target_pos: Vector2i) -> Dictionary:
+	var roll: float = _rng.randf()
+	if roll < 0.45:
+		var gold_amt: int = _rng.randi_range(6 + rod_hardness, 14 + rod_hardness * 2)
+		add_gold(gold_amt)
+		_emit_popup(target_pos, "+%d g" % gold_amt, Color(1.0, 0.88, 0.35, 1.0), "loot")
+		return {
+			"kind": "gold",
+			"gold": gold_amt,
+			"label": "a sunken pouch of %d g" % gold_amt,
+		}
+	if roll < 0.80:
+		var carp_qual: String = "fine" if rod_hardness >= 4 else "normal"
+		var carp: Dictionary = create_ingredient("golden_carp", 1, carp_qual)
+		add_item_to_inventory(carp)
+		_emit_popup(target_pos, "+GOLDEN CARP!", Color(1.0, 0.86, 0.32, 1.0), "loot")
+		return {
+			"kind": "golden_carp",
+			"item": carp,
+			"label": "a rare %s" % String(carp.get("display_name", "Golden Carp")),
+		}
+	var mat_id: String = "silver" if rod_hardness >= 6 else ("iron" if rod_hardness >= 4 else "copper")
+	var item_type: String = "ring" if _rng.randi_range(0, 1) == 0 else "amulet"
+	var qual_id: String = "fine" if rod_hardness >= 5 else "normal"
+	var trinket: Dictionary = create_item(item_type, mat_id, qual_id, 1)
+	add_item_to_inventory(trinket)
+	_emit_popup(target_pos, "+SUNKEN LOOT!", Color(0.62, 0.96, 0.85, 1.0), "loot")
+	return {
+		"kind": "treasure",
+		"item": trinket,
+		"label": "a sunken %s" % String(trinket.get("display_name", "Trinket")),
+	}
+
+
 func fish_at(target_pos: Vector2i) -> Dictionary:
 	if not is_in_bounds(target_pos) or not _is_adjacent_or_same(target_pos):
 		return {"ok": false, "reason": "out_of_range", "turns_spent": 0, "sfx": "bump"}
@@ -2016,10 +2201,24 @@ func fish_at(target_pos: Vector2i) -> Dictionary:
 	var dur_res: Dictionary = _inventory.damage_tool(tool_uid, 1)
 	var tool_broken: bool = bool(dur_res.get("broken", false))
 
-	var fish_item: Dictionary = create_ingredient("fish", 1)
+	var odds: Dictionary = get_fishing_odds(tool)
+	var rod_hardness: int = int(odds["rod_hardness"])
+	var fish_qual: String = _roll_fishing_quality(rod_hardness, float(odds["high_quality_chance"]))
+	var fish_item: Dictionary = create_ingredient("fish", 1, fish_qual)
 	add_item_to_inventory(fish_item)
 
-	_log("You cast your %s and catch a River Fish." % String(tool["display_name"]), "gather")
+	var bonus_catch: Dictionary = {}
+	if _rng.randf() < float(odds["bonus_chance"]):
+		bonus_catch = _roll_fishing_bonus_catch(rod_hardness, target_pos)
+
+	if bonus_catch.is_empty():
+		_log("You cast your %s and catch a %s." % [String(tool["display_name"]), String(fish_item.get("display_name", "River Fish"))], "gather")
+	else:
+		_log("You cast your %s and catch a %s — plus %s!" % [
+			String(tool["display_name"]),
+			String(fish_item.get("display_name", "River Fish")),
+			String(bonus_catch.get("label", "a bonus find")),
+		], "level_up")
 	if tool_broken:
 		_log("Your %s snapped!" % String(tool["display_name"]), "warning")
 
@@ -2034,12 +2233,13 @@ func fish_at(target_pos: Vector2i) -> Dictionary:
 		"tool_name": String(tool["display_name"]),
 		"tool_broken": tool_broken,
 		"item_gained": fish_item,
+		"bonus_catch": bonus_catch,
 		"stamina_spent": sta_cost,
 		"turns_spent": FISH_TURNS,
 		"xp_result": xp_res,
 		"day_changed": bool(adv["day_changed"]),
 		"collapsed": bool(adv["collapsed"]),
-		"sfx": "day_transition" if bool(adv["day_changed"]) else "fish",
+		"sfx": "day_transition" if bool(adv["day_changed"]) else ("chest" if not bonus_catch.is_empty() else "fish"),
 	}
 
 
@@ -2121,6 +2321,8 @@ func gather_at(target_pos: Vector2i) -> Dictionary:
 		var ent_id: String = String(ent.get("id", ""))
 		if ent_id == "homestead_goat":
 			return milk_goat()
+		if ent_id == "homestead_chicken":
+			return collect_chicken_egg()
 		if _is_friendly_homestead_npc(ent):
 			return _interact_friendly_npc(ent)
 	var tile: Dictionary = _tiles[target_pos.y][target_pos.x]
@@ -2148,7 +2350,7 @@ func interact() -> Dictionary:
 	if cur_tid == "dungeon_stairs_up" and _active_map_id == "dungeon":
 		return ascend_dungeon()
 
-	# 0b. Adjacent treasure chest or hostile enemy
+	# 0b. Adjacent treasure chest, Traveling Merchant, or hostile enemy
 	var cardinal_dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 	for d: Vector2i in cardinal_dirs:
 		var adj: Vector2i = _player_pos + d
@@ -2159,6 +2361,8 @@ func interact() -> Dictionary:
 		var adj_ent: Dictionary = get_entity_at(adj)
 		if not adj_ent.is_empty() and String(adj_ent.get("kind", "")) == "enemy":
 			return attack_enemy(String(adj_ent.get("uid", "")))
+		if not adj_ent.is_empty() and String(adj_ent.get("id", "")) == MerchantSystemScript.MERCHANT_ENTITY_ID:
+			return _open_merchant_interaction()
 
 	# 0c. Interactive placed structure (Storage Chest, Door, Bed) on overworld
 	if not is_in_dungeon():
@@ -2181,9 +2385,11 @@ func interact() -> Dictionary:
 		if is_in_bounds(adj) and _farming.is_crop_mature(adj):
 			return harvest_crop_at(adj)
 
-	# 2. Adjacent Homestead Goat (if milkable today)
+	# 2. Adjacent Homestead Goat (if milkable today) or Homestead Chicken (if egg ready today)
 	if is_near_homestead_goat() and can_milk_goat_today():
 		return milk_goat()
+	if is_near_homestead_chicken() and can_collect_egg_today():
+		return collect_chicken_egg()
 
 	# 3. Adjacent wild mushroom, water, ore/rock, or tree
 	for d: Vector2i in dirs:
@@ -2202,9 +2408,11 @@ func interact() -> Dictionary:
 		if tid in ["ore_vein", "rock_wall", "tree"]:
 			return gather_at(adj)
 
-	# 4. Already-milked goat message if standing beside it
+	# 4. Already-milked goat / already-collected chicken message if standing beside them
 	if is_near_homestead_goat():
 		return milk_goat()
+	if is_near_homestead_chicken():
+		return collect_chicken_egg()
 
 	# 4b. Adjacent friendly homestead animals & companions (Elin-style flavor interaction)
 	for d: Vector2i in dirs:
@@ -2339,6 +2547,8 @@ func move_player(dir: Vector2i) -> Dictionary:
 			}
 		var ename: String = String(blocking_entity.get("display_name", "something"))
 		var eid: String = String(blocking_entity.get("id", ""))
+		if eid == MerchantSystemScript.MERCHANT_ENTITY_ID:
+			return _open_merchant_interaction()
 		if eid == "homestead_goat":
 			_log("You gently bump into the %s. Press E to milk it." % ename, "interact")
 		elif _is_friendly_homestead_npc(blocking_entity):
@@ -2454,8 +2664,19 @@ func _advance_turns(amount: int, apply_hunger_tick: bool = true) -> Dictionary:
 
 	if day_changed:
 		_log("Dawn breaks on Day %d." % _day, "time")
+		_despawn_distant_nocturnal_prowlers()
 	elif not was_night and now_night:
 		_log("Night falls across the wilds.", "time")
+		if amount < SLEEP_TURNS and _last_night_spawn_day < _day:
+			_last_night_spawn_day = _day
+			if _day >= CAMP_RAID_INTERVAL_DAYS and (_day % CAMP_RAID_INTERVAL_DAYS == 0):
+				_spawn_camp_raid()
+			else:
+				_spawn_nocturnal_prowlers()
+
+	_recompute_visibility()
+
+	_sync_merchant_presence(true)
 
 	var crop_events: Array[Dictionary] = _farming.advance_turns(_registry, amount)
 	for cev: Dictionary in crop_events:
@@ -2570,6 +2791,9 @@ func _trigger_collapse(source: String) -> Dictionary:
 	_day += 1
 	_turn_in_day = 0
 	_farming.advance_turns(_registry, turns_to_morning)
+	_despawn_distant_nocturnal_prowlers()
+	_recompute_visibility()
+	_sync_merchant_presence(true)
 
 	_vitals["hp"] = int(round(float(_vitals["max_hp"]) * 0.5))
 	_vitals["mp"] = int(round(float(_vitals.get("max_mp", 30)) * 0.5))
@@ -2877,12 +3101,190 @@ func _switch_map(target_map_id: String) -> void:
 	_entities = dest["entities"]
 
 
-func _mark_explored_around(center: Vector2i, radius: int) -> void:
+func get_vision_radius() -> int:
+	var base: int = VISION_RADIUS_DUNGEON if is_in_dungeon() else (VISION_RADIUS_NIGHT if is_night() else VISION_RADIUS_DAY)
+	var eff_per: int = _progression.get_attribute_level("perception") + int(_party.get_host_bonuses().get("perception", 0))
+	var per_bonus: int = clampi(int(floor(float(maxi(0, eff_per)) / float(VISION_PERCEPTION_STEP))), 0, VISION_PERCEPTION_MAX_BONUS)
+	return base + per_bonus
+
+
+func is_tile_explored(pos: Vector2i) -> bool:
+	if not is_in_bounds(pos):
+		return false
+	return bool((_tiles[pos.y][pos.x] as Dictionary).get("explored", false))
+
+
+func is_tile_visible(pos: Vector2i) -> bool:
+	if not is_in_bounds(pos):
+		return false
+	return _visible_tiles.has(pos)
+
+
+func get_tile_visibility(pos: Vector2i) -> int:
+	if not is_in_bounds(pos):
+		return VIS_UNEXPLORED
+	if _visible_tiles.has(pos):
+		return VIS_VISIBLE
+	if bool((_tiles[pos.y][pos.x] as Dictionary).get("explored", false)):
+		return VIS_SHROUDED
+	return VIS_UNEXPLORED
+
+
+func _recompute_visibility() -> void:
+	_visible_tiles.clear()
+	if _map_width <= 0 or _map_height <= 0:
+		return
+	var radius: int = get_vision_radius()
+	var r2: int = radius * radius
 	for dy: int in range(-radius, radius + 1):
 		for dx: int in range(-radius, radius + 1):
-			var p: Vector2i = center + Vector2i(dx, dy)
-			if is_in_bounds(p):
+			if dx * dx + dy * dy > r2:
+				continue
+			var p: Vector2i = _player_pos + Vector2i(dx, dy)
+			if not is_in_bounds(p):
+				continue
+			if p == _player_pos or has_line_of_sight(_player_pos, p):
+				_visible_tiles[p] = true
 				(_tiles[p.y][p.x] as Dictionary)["explored"] = true
+
+
+func _mark_explored_around(_center: Vector2i, _radius: int) -> void:
+	_recompute_visibility()
+
+
+func _count_enemies_in_list(ent_list: Array) -> int:
+	var n: int = 0
+	for e: Variant in ent_list:
+		if e is Dictionary and String((e as Dictionary).get("kind", "")) == "enemy":
+			n += 1
+	return n
+
+
+func _find_perimeter_spawn_pos(ow: Dictionary, anchor: Vector2i, min_dist: int, used: Dictionary) -> Vector2i:
+	var ow_w: int = int(ow.get("width", 0))
+	var ow_h: int = int(ow.get("height", 0))
+	var ow_tiles: Array = ow.get("tiles", [])
+	var ow_ents: Array = ow.get("entities", [])
+	var candidates: Array[Vector2i] = []
+	for y: int in range(2, ow_h - 2):
+		for x: int in range(2, ow_w - 2):
+			var p: Vector2i = Vector2i(x, y)
+			if used.has(p) or p == _dungeon_entrance_pos or p == _player_pos:
+				continue
+			# Never spawn inside the 5x5 homestead clearing (center 8,12 -> x:6..10, y:10..14)
+			if p.x >= 6 and p.x <= 10 and p.y >= 10 and p.y <= 14:
+				continue
+			if absi(p.x - anchor.x) + absi(p.y - anchor.y) < min_dist:
+				continue
+			var t: Dictionary = ow_tiles[y][x] as Dictionary
+			if not _registry.is_tile_walkable(String(t.get("tile_id", ""))):
+				continue
+			if _building.is_tile_blocked(p):
+				continue
+			var occ: bool = false
+			for e: Variant in ow_ents:
+				if e is Dictionary and (e as Dictionary).get("pos", Vector2i(-1, -1)) == p:
+					occ = true
+					break
+			if not occ:
+				candidates.append(p)
+	if candidates.is_empty():
+		return Vector2i(-1, -1)
+	return candidates[_rng.randi_range(0, candidates.size() - 1)]
+
+
+func _spawn_nocturnal_prowlers() -> int:
+	var ow: Dictionary = _maps.get("overworld", {}) as Dictionary
+	if ow.is_empty():
+		return 0
+	var ow_ents: Array = ow.get("entities", [])
+	var cur_enemies: int = _count_enemies_in_list(ow_ents)
+	var room: int = MAX_OVERWORLD_ENEMIES - cur_enemies
+	if room <= 0:
+		return 0
+	var to_spawn: int = mini(room, _rng.randi_range(1, 2))
+	var pool: Array[String] = ["wild_wolf", "forest_slime", "goblin_raider"]
+	var used: Dictionary = {}
+	var spawned: int = 0
+	for _i: int in range(to_spawn):
+		var pick: Vector2i = _find_perimeter_spawn_pos(ow, _player_pos, 10, used)
+		if pick.x < 0:
+			break
+		used[pick] = true
+		var eid: String = pool[_rng.randi_range(0, pool.size() - 1)]
+		var uid: String = "prowler_%d_%d" % [_day, _test_enemy_counter]
+		_test_enemy_counter += 1
+		var ent: Dictionary = DungeonGeneratorScript.create_enemy_entity(_registry, eid, pick, uid)
+		if not ent.is_empty():
+			ent["nocturnal"] = true
+			ow_ents.append(ent)
+			spawned += 1
+	if spawned > 0:
+		_log("Nocturnal Prowlers stir in the darkening wilds.", "warning")
+	return spawned
+
+
+func _spawn_camp_raid() -> int:
+	var ow: Dictionary = _maps.get("overworld", {}) as Dictionary
+	if ow.is_empty():
+		return 0
+	var ow_ents: Array = ow.get("entities", [])
+	var raid_roster: Array[String] = ["goblin_raider", "wild_wolf"]
+	if _day >= 6:
+		raid_roster = ["goblin_raider", "dungeon_skeleton"]
+	var used: Dictionary = {}
+	var spawned: int = 0
+	for i: int in range(raid_roster.size()):
+		var pick: Vector2i = _find_perimeter_spawn_pos(ow, _camp_mat_pos, 10, used)
+		if pick.x < 0:
+			break
+		used[pick] = true
+		var uid: String = "raider_%d_%d" % [_day, _test_enemy_counter]
+		_test_enemy_counter += 1
+		var ent: Dictionary = DungeonGeneratorScript.create_enemy_entity(_registry, raid_roster[i], pick, uid)
+		if not ent.is_empty():
+			ent["is_raider"] = true
+			ow_ents.append(ent)
+			spawned += 1
+	if spawned > 0:
+		_log("Camp Raid! Raiders emerge from the dusk, marching toward your homestead!", "warning")
+	return spawned
+
+
+func _despawn_distant_nocturnal_prowlers() -> int:
+	var ow: Dictionary = _maps.get("overworld", {}) as Dictionary
+	if ow.is_empty():
+		return 0
+	var ow_ents: Array = ow.get("entities", [])
+	var removed: int = 0
+	for i: int in range(ow_ents.size() - 1, -1, -1):
+		var e: Variant = ow_ents[i]
+		if not (e is Dictionary):
+			continue
+		var ed: Dictionary = e as Dictionary
+		if not bool(ed.get("nocturnal", false)):
+			continue
+		var epos: Vector2i = ed.get("pos", Vector2i.ZERO) as Vector2i
+		var dist: int = 999 if is_in_dungeon() else (absi(epos.x - _player_pos.x) + absi(epos.y - _player_pos.y))
+		if dist > PROWLER_DAWN_DESPAWN_DIST:
+			ow_ents.remove_at(i)
+			removed += 1
+	if removed > 0:
+		_log("The Nocturnal Prowlers retreat into the wilds at dawn.", "time")
+	return removed
+
+
+func _step_toward_target(from_pos: Vector2i, target_pos: Vector2i, walk_fn: Callable) -> Vector2i:
+	var best_pos: Vector2i = from_pos
+	var best_dist: int = absi(from_pos.x - target_pos.x) + absi(from_pos.y - target_pos.y)
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	for d: Vector2i in dirs:
+		var cand: Vector2i = from_pos + d
+		var cdist: int = absi(cand.x - target_pos.x) + absi(cand.y - target_pos.y)
+		if cdist < best_dist and bool(walk_fn.call(cand)):
+			best_dist = cdist
+			best_pos = cand
+	return best_pos
 
 
 func _spawn_overworld_enemies() -> void:
@@ -3016,6 +3418,9 @@ func open_treasure_chest(target_pos: Vector2i) -> Dictionary:
 		add_item_to_inventory(it)
 		var cnt: int = int(it.get("count", 1))
 		reward_names.append("%s%s" % [String(it["display_name"]), " x%d" % cnt if cnt > 1 else ""])
+	var gold_bonus: int = _rng.randi_range(25, 45)
+	add_gold(gold_bonus)
+	reward_names.append("%d g" % gold_bonus)
 
 	_log("You open the Ancient Treasure Chest and find %s!" % ", ".join(reward_names), "level_up")
 	_emit_popup(target_pos, "+TREASURE!", Color(1.0, 0.88, 0.35, 1.0), "loot")
@@ -3025,6 +3430,7 @@ func open_treasure_chest(target_pos: Vector2i) -> Dictionary:
 		"action": "open_chest",
 		"pos": target_pos,
 		"rewards": rewards,
+		"gold_bonus": gold_bonus,
 		"turns_spent": 1,
 		"day_changed": bool(adv["day_changed"]),
 		"collapsed": bool(adv["collapsed"]),
@@ -3120,6 +3526,9 @@ func _find_auto_combat_target() -> Dictionary:
 func get_tile_hover_tooltip(pos: Vector2i) -> String:
 	if not is_in_bounds(pos):
 		return ""
+	var vis: int = get_tile_visibility(pos)
+	if vis == VIS_UNEXPLORED:
+		return "Unexplored"
 	var tile: Dictionary = _tiles[pos.y][pos.x]
 	var tid: String = String(tile.get("tile_id", ""))
 	var tdef: Dictionary = _registry.get_tile_def(tid)
@@ -3155,6 +3564,10 @@ func get_tile_hover_tooltip(pos: Vector2i) -> String:
 		if not st.is_empty():
 			var st_name: String = String(st.get("display_name", String(st.get("structure_id", "Structure")).capitalize()))
 			parts.append(st_name)
+
+	if vis == VIS_SHROUDED:
+		parts.append("Shrouded")
+		return "  |  ".join(parts)
 
 	var ent: Dictionary = get_entity_at(pos)
 	if not ent.is_empty():
@@ -3275,15 +3688,16 @@ func attack_enemy(enemy_uid: String) -> Dictionary:
 	var hit_dex_mult: int = 3 if weapon_scaling == "dexterity" else 2
 	var dmg_stat_lv: int = dex_lv if weapon_scaling == "dexterity" else str_lv
 
+	var host_bonuses: Dictionary = _party.get_host_bonuses()
 	var attacker: Dictionary = {
 		"name": "Player",
-		"to_hit": 12 + dex_lv * hit_dex_mult + sword_lv * 2 + style_hit_bonus,
+		"to_hit": 12 + dex_lv * hit_dex_mult + sword_lv * 2 + style_hit_bonus + int(host_bonuses.get("to_hit", 0)),
 		"dice_count": int(eq.get("weapon_dice_count", 1)),
 		"dice_sides": int(eq.get("weapon_dice_sides", 4)),
 		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
 		"damage_bonus": dmg_stat_lv + int(floor(float(sword_lv) * 0.5)) + style_dmg_bonus + int(feat_mods.get("damage_bonus", 0)),
 		"pen": int(eq.get("pen", 0)),
-		"perception": per_lv,
+		"perception": per_lv + int(host_bonuses.get("perception", 0)),
 		"crit_bonus": weapon_crit_bonus + float(feat_mods.get("crit_bonus", 0.0)),
 		"elevation": get_elevation_at(_player_pos),
 	}
@@ -3613,15 +4027,16 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 		to_hit_val = maxi(1, 12 + per_lv * 2 + arch_lv * 2 + style_hit_bonus + ranged_hit_mod)
 		dmg_bonus_val = dex_lv + int(floor(float(arch_lv) * 0.5)) + style_dmg_bonus
 
+	var host_bonuses: Dictionary = _party.get_host_bonuses()
 	var attacker: Dictionary = {
 		"name": "Player",
-		"to_hit": to_hit_val,
+		"to_hit": to_hit_val + int(host_bonuses.get("to_hit", 0)),
 		"dice_count": int(eq.get("weapon_dice_count", 1)),
 		"dice_sides": int(eq.get("weapon_dice_sides", 5)),
 		"dice_bonus": int(eq.get("weapon_dice_bonus", 0)),
 		"damage_bonus": dmg_bonus_val,
 		"pen": int(eq.get("pen", 0)),
-		"perception": per_lv,
+		"perception": per_lv + int(host_bonuses.get("perception", 0)),
 		"elevation": get_elevation_at(_player_pos),
 	}
 	var defender: Dictionary = {
@@ -3662,7 +4077,7 @@ func attack_enemy_at_range(enemy_uid: String) -> Dictionary:
 		else:
 			_log("You %s the %s for %d damage." % [verb, def_name, dmg], "combat")
 			_emit_popup(epos, "-%d" % dmg, Color(0.62, 0.78, 1.0, 1.0) if is_staff else Color(1.0, 0.42, 0.36, 1.0), "hit")
-			sfx = "hit"
+			sfx = "spell_cast" if is_staff else ("bow_shot" if weapon_type == "bow" else "throw_knife")
 
 		var xp_gain: float = 14.0
 		if int(enemy["hp"]) <= 0:
@@ -3828,7 +4243,7 @@ func _cast_mend(sdef: Dictionary, mp_cost: int) -> Dictionary:
 		"turns_spent": 1,
 		"day_changed": bool(adv["day_changed"]),
 		"collapsed": bool(adv["collapsed"]),
-		"sfx": "day_transition" if bool(adv["day_changed"]) else "gather",
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "spell_heal",
 	}
 
 
@@ -3904,7 +4319,7 @@ func _cast_arcane_bolt(sdef: Dictionary, mp_cost: int, target_pos: Vector2i) -> 
 		else:
 			_log("Your Arcane Bolt strikes the %s for %d damage." % [def_name, dmg], "combat")
 			_emit_popup(target_pos, "-%d" % dmg, Color(0.55, 0.82, 1.0, 1.0), "hit")
-			sfx = "hit"
+			sfx = "spell_cast"
 
 		if int(enemy["hp"]) <= 0:
 			defeated = true
@@ -3961,7 +4376,7 @@ func _cast_ember_burst(sdef: Dictionary, mp_cost: int, center_pos: Vector2i) -> 
 	var targets_hit: Array[Dictionary] = []
 	var any_killed: bool = false
 	var xp_gain: float = float(sdef.get("base_xp", 18.0))
-	var sfx: String = "hit"
+	var sfx: String = "spell_cast"
 
 	for euid: String in target_uids:
 		var idx: int = _find_enemy_index(euid)
@@ -4059,7 +4474,7 @@ func _cast_phase_step(sdef: Dictionary, mp_cost: int, target_pos: Vector2i) -> D
 		"turns_spent": 1,
 		"day_changed": bool(adv["day_changed"]),
 		"collapsed": bool(adv["collapsed"]),
-		"sfx": "day_transition" if bool(adv["day_changed"]) else "withstand",
+		"sfx": "day_transition" if bool(adv["day_changed"]) else "spell_blink",
 	}
 
 
@@ -4141,7 +4556,12 @@ func _process_enemy_turns(turns: int) -> Dictionary:
 			var party_targets: Array[Dictionary] = _build_enemy_targets()
 			var act: Dictionary = EnemyAIScript.decide_action_against_party(enemy, party_targets, walk_fn, night_bonus, _rng)
 			var act_type: String = String(act.get("action", "idle"))
-			if act_type == "move":
+			if act_type == "idle" and bool(enemy.get("is_raider", false)) and not is_in_dungeon():
+				var epos_cur: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i
+				var march_pos: Vector2i = _step_toward_target(epos_cur, _camp_mat_pos, walk_fn)
+				if march_pos != epos_cur:
+					enemy["pos"] = march_pos
+			elif act_type == "move":
 				var next_pos: Vector2i = act.get("target_pos", enemy["pos"])
 				enemy["pos"] = next_pos
 			elif act_type == "attack":
@@ -4262,7 +4682,14 @@ func _resolve_enemy_attack(enemy: Dictionary, act: Dictionary) -> Dictionary:
 		_log("%s cushions %d damage for you." % [String(res.get("absorber_name", "Companion")), absorbed_amt], "combat")
 		_emit_popup(abs_pos, "ABSORB -%d" % absorbed_amt, Color(0.55, 0.85, 1.0, 1.0), "info")
 		if bool(abs_res.get("became_downed", false)):
-			_log("%s is Downed after absorbing the blow!" % String(abs_res.get("name", "Companion")), "warning")
+			if bool(abs_res.get("auto_unhosted", false)):
+				var drop_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
+				var abs_ref: Dictionary = _party.get_companion_ref(String(abs_res.get("companion_id", "")))
+				if not abs_ref.is_empty():
+					abs_ref["pos"] = drop_pos
+				_log("%s slips from your shoulder and is Downed!" % String(abs_res.get("name", "Companion")), "warning")
+			else:
+				_log("%s is Downed after absorbing the blow!" % String(abs_res.get("name", "Companion")), "warning")
 		_sync_party_entities_on_map()
 
 	# Thief steal attempt
@@ -4427,6 +4854,8 @@ func to_save_dict() -> Dictionary:
 			"hunger_exact": _hunger_exact,
 			"collapse_count": _collapse_count,
 			"goat_last_milked_day": _goat_last_milked_day,
+			"chicken_last_egg_day": _chicken_last_egg_day,
+			"last_night_spawn_day": _last_night_spawn_day,
 			"dazed_turns": _player_dazed_turns,
 			"asleep_turns": _player_asleep_turns,
 			"character_name": _character_name,
@@ -4435,10 +4864,12 @@ func to_save_dict() -> Dictionary:
 			"run_mode": _run_mode,
 			"active_feats": _active_feats.duplicate(),
 			"known_spells": _known_spells.duplicate(),
+			"hotbar_pinned_spells": _serialize_hotbar_pinned_spells(),
 			"max_mp_build_bonus": _max_mp_build_bonus,
 			"carry_weight_race_bonus": _carry_weight_race_bonus,
 			"mp_regen_accum": _mp_regen_accum,
 			"enemies_slain": _enemies_slain,
+			"gold": _gold,
 			"last_damage_source": _last_damage_source,
 			"cause_of_death": _cause_of_death,
 			"is_run_over": _is_run_over,
@@ -4453,6 +4884,7 @@ func to_save_dict() -> Dictionary:
 		"farming": _farming.to_dict(),
 		"building": _building.to_dict(),
 		"party": _party.to_dict(),
+		"merchant": _merchant.to_dict(),
 		"maps": serialized_maps,
 		"action_log": SaveSystemScript.serialize_action_log(_action_log),
 	}
@@ -4508,6 +4940,8 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 	_hunger_exact = float(player_data.get("hunger_exact", 100.0))
 	_collapse_count = maxi(0, int(player_data.get("collapse_count", 0)))
 	_goat_last_milked_day = int(player_data.get("goat_last_milked_day", 0))
+	_chicken_last_egg_day = int(player_data.get("chicken_last_egg_day", 0))
+	_last_night_spawn_day = int(player_data.get("last_night_spawn_day", 0))
 	_player_dazed_turns = maxi(0, int(player_data.get("dazed_turns", 0)))
 	_player_asleep_turns = maxi(0, int(player_data.get("asleep_turns", 0)))
 
@@ -4538,10 +4972,23 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 			if not sid.is_empty() and not _registry.get_spell(sid).is_empty() and not _known_spells.has(sid):
 				_known_spells.append(sid)
 
+	_hotbar_pinned_spells.clear()
+	var raw_pins: Variant = player_data.get("hotbar_pinned_spells", null)
+	if raw_pins is Dictionary:
+		for k_var: Variant in (raw_pins as Dictionary).keys():
+			var k_str: String = String(k_var).strip_edges()
+			if not k_str.is_valid_int():
+				continue
+			var slot_i: int = k_str.to_int()
+			var pin_sid: String = String((raw_pins as Dictionary)[k_var]).strip_edges()
+			if slot_i >= 0 and slot_i < HOTBAR_SLOT_COUNT and _known_spells.has(pin_sid):
+				_hotbar_pinned_spells[slot_i] = pin_sid
+
 	_max_mp_build_bonus = int(player_data.get("max_mp_build_bonus", 0))
 	_carry_weight_race_bonus = float(player_data.get("carry_weight_race_bonus", 0.0))
 	_mp_regen_accum = maxf(0.0, float(player_data.get("mp_regen_accum", 0.0)))
 	_enemies_slain = maxi(0, int(player_data.get("enemies_slain", 0)))
+	_gold = maxi(0, int(player_data.get("gold", 0)))
 	_last_damage_source = String(player_data.get("last_damage_source", ""))
 	_cause_of_death = String(player_data.get("cause_of_death", ""))
 	_is_run_over = bool(player_data.get("is_run_over", false))
@@ -4572,10 +5019,19 @@ func from_save_dict(data: Dictionary) -> Dictionary:
 
 	var party_data: Variant = data.get("party", {})
 	if party_data is Dictionary:
-		_party.from_dict(party_data as Dictionary)
+		_party.from_dict(party_data as Dictionary, _inventory)
 	else:
 		_party.clear()
 	_sync_party_entities_on_map()
+
+	var merchant_data: Variant = data.get("merchant", null)
+	if merchant_data is Dictionary and not (merchant_data as Dictionary).is_empty():
+		_merchant.from_dict(merchant_data as Dictionary, _inventory)
+		_sync_merchant_presence(false)
+	else:
+		_merchant.clear()
+		_sync_merchant_presence(false)
+	_recompute_visibility()
 
 	var raw_vitals: Dictionary = player_data.get("vitals", {}) as Dictionary
 	var base_str: int = _progression.get_attribute_level("strength")
@@ -4668,6 +5124,10 @@ func get_party_state() -> Dictionary:
 		"mounted_id": _party.get_mounted_companion_id(),
 		"mounted_companion": _party.get_mounted_companion(),
 		"is_mounted": _party.is_mounted(),
+		"hosted_id": _party.get_hosted_companion_id(),
+		"hosted_companion": _party.get_hosted_companion(),
+		"is_hosted": _party.is_hosted(),
+		"host_bonuses": _party.get_host_bonuses(),
 		"bond_slots": _party.get_bond_slots(),
 		"carry_weight_bonus": _party.get_carry_weight_bonus(),
 	}
@@ -4816,7 +5276,7 @@ func mount_companion(companion_id: String = "") -> Dictionary:
 	_emit_popup(_player_pos, "MOUNTED", Color(0.65, 0.92, 1.0, 1.0), "info")
 	res["action"] = "mount"
 	res["turns_spent"] = 0
-	res["sfx"] = "equip"
+	res["sfx"] = "party_bond"
 	return res
 
 
@@ -4834,7 +5294,7 @@ func dismount_companion() -> Dictionary:
 	_log("You dismount from %s." % String(res.get("name", "your mount")), "interact")
 	res["action"] = "dismount"
 	res["turns_spent"] = 0
-	res["sfx"] = "equip"
+	res["sfx"] = "party_bond"
 	return res
 
 
@@ -4842,6 +5302,158 @@ func toggle_mount() -> Dictionary:
 	if _party.is_mounted():
 		return dismount_companion()
 	return mount_companion("")
+
+
+func is_hosted() -> bool:
+	return _party.is_hosted()
+
+
+func get_hosted_companion_id() -> String:
+	return _party.get_hosted_companion_id()
+
+
+func get_hosted_companion() -> Dictionary:
+	return _party.get_hosted_companion()
+
+
+func get_host_bonuses() -> Dictionary:
+	return _party.get_host_bonuses()
+
+
+func host_companion(companion_id: String = "") -> Dictionary:
+	var target_id: String = companion_id
+	if target_id.is_empty():
+		for comp: Dictionary in _party.get_active_companions():
+			if bool(comp.get("hostable", false)) and not bool(comp.get("downed", false)) and not _party.is_companion_mounted(String(comp.get("id", ""))):
+				target_id = String(comp.get("id", ""))
+				break
+	if target_id.is_empty():
+		_log("No hostable Symbiote is active in your Party.", "blocked")
+		return {"ok": false, "reason": "no_hostable_companion", "turns_spent": 0, "sfx": "bump"}
+	var res: Dictionary = _party.host_companion(target_id, _player_pos)
+	if not bool(res.get("ok", false)):
+		var rsn: String = String(res.get("reason", "cannot_host"))
+		if rsn == "companion_downed":
+			_log("Cannot host a Downed Companion — heal or rest first.", "blocked")
+		elif rsn == "not_hostable":
+			_log("That Companion cannot perch in your Host slot.", "blocked")
+		elif rsn == "already_mounted":
+			_log("Dismount that Companion before attaching it to your Host slot.", "blocked")
+		res["turns_spent"] = 0
+		res["sfx"] = "bump"
+		return res
+	_sync_party_entities_on_map()
+	_recompute_visibility()
+	var hcomp: Dictionary = res["companion"] as Dictionary
+	_log("%s perches on your shoulder in your Host slot." % String(hcomp.get("name", target_id)), "interact")
+	_emit_popup(_player_pos, "HOSTED", Color(0.82, 0.72, 1.0, 1.0), "info")
+	res["action"] = "host"
+	res["turns_spent"] = 0
+	res["sfx"] = "party_bond"
+	return res
+
+
+func detach_host_companion() -> Dictionary:
+	if not _party.is_hosted():
+		return {"ok": false, "reason": "not_hosted", "turns_spent": 0, "sfx": "bump"}
+	var place_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
+	var res: Dictionary = _party.detach_host(place_pos)
+	if not bool(res.get("ok", false)):
+		res["turns_spent"] = 0
+		res["sfx"] = "bump"
+		return res
+	_sync_party_entities_on_map()
+	_recompute_visibility()
+	_log("%s hops down from your Host slot." % String(res.get("name", "your Symbiote")), "interact")
+	res["action"] = "detach_host"
+	res["turns_spent"] = 0
+	res["sfx"] = "party_bond"
+	return res
+
+
+func toggle_host() -> Dictionary:
+	if _party.is_hosted():
+		return detach_host_companion()
+	return host_companion("")
+
+
+func get_companion_equipment(companion_id: String) -> Dictionary:
+	return _party.get_companion_equipment(companion_id)
+
+
+func get_companion_equipment_slots() -> Array[String]:
+	return PartyManagerScript.EQUIPMENT_SLOTS.duplicate()
+
+
+func get_companion_equippable_items(slot: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for it: Dictionary in _inventory.get_items():
+		var check: Dictionary = PartyManagerScript.can_companion_equip_item(it)
+		if bool(check.get("ok", false)) and String(check.get("slot", "")) == slot:
+			out.append(it)
+	return out
+
+
+func get_companion_effective_stats(companion_id: String) -> Dictionary:
+	return _party.get_companion_effective_stats(companion_id)
+
+
+func damage_companion_for_test(companion_id: String, amount: int) -> Dictionary:
+	var res: Dictionary = _party.apply_damage(companion_id, amount)
+	if bool(res.get("auto_unhosted", false)) or bool(res.get("auto_dismounted", false)):
+		var drop_pos: Vector2i = _find_nearest_walkable_tile(_player_pos, true)
+		var cref: Dictionary = _party.get_companion_ref(companion_id)
+		if not cref.is_empty():
+			cref["pos"] = drop_pos
+	_sync_carry_capacity()
+	_sync_party_entities_on_map()
+	return res
+
+
+func equip_companion_item(companion_id: String, item_uid: String) -> Dictionary:
+	if not _party.has_companion(companion_id):
+		return {"ok": false, "reason": "not_recruited", "sfx": "bump"}
+	var item: Dictionary = _inventory.get_item_by_uid(item_uid)
+	if item.is_empty():
+		return {"ok": false, "reason": "not_found", "sfx": "bump"}
+	var check: Dictionary = PartyManagerScript.can_companion_equip_item(item)
+	if not bool(check.get("ok", false)):
+		if String(check.get("reason", "")) == "ranged_not_supported":
+			_log("Companions can only equip melee weapons, tools, armor, and accessories.", "warning")
+		check["sfx"] = "bump"
+		return check
+	var rem: Dictionary = _inventory.remove_item(item_uid, 1)
+	if not bool(rem.get("ok", false)):
+		return {"ok": false, "reason": "remove_failed", "sfx": "bump"}
+	var moved_item: Dictionary = rem["removed"] as Dictionary
+	var eq_res: Dictionary = _party.equip_item(companion_id, moved_item)
+	if not bool(eq_res.get("ok", false)):
+		_inventory.add_item(moved_item)
+		eq_res["sfx"] = "bump"
+		return eq_res
+	var prev: Dictionary = eq_res.get("unequipped", {}) as Dictionary
+	if not prev.is_empty():
+		_inventory.add_item(prev)
+	_sync_carry_weight()
+	_sync_party_entities_on_map()
+	_log("Equipped %s on %s." % [String(moved_item.get("display_name", "item")), String(eq_res.get("companion_name", companion_id))], "interact")
+	eq_res["sfx"] = "equip"
+	return eq_res
+
+
+func unequip_companion_slot(companion_id: String, slot: String) -> Dictionary:
+	var res: Dictionary = _party.unequip_slot(companion_id, slot)
+	if not bool(res.get("ok", false)):
+		res["sfx"] = "bump"
+		return res
+	var prev: Dictionary = res.get("unequipped", {}) as Dictionary
+	if not prev.is_empty():
+		_inventory.add_item(prev)
+	_sync_carry_weight()
+	_sync_party_entities_on_map()
+	_log("Unequipped %s from %s." % [String(prev.get("display_name", "item")), String(res.get("companion_name", companion_id))], "interact")
+	res["sfx"] = "ui_click"
+	return res
 
 
 func feed_companion(companion_id: String, item_uid: String = "") -> Dictionary:
@@ -4932,8 +5544,9 @@ func _sync_party_entities_on_map() -> void:
 	_strip_party_entities_from_list(_entities)
 	for comp: Dictionary in _party.get_active_companions():
 		var cid: String = String(comp.get("id", ""))
-		if _party.is_companion_mounted(cid):
+		if _party.is_companion_bonded(cid):
 			continue
+		var eff: Dictionary = _party.get_companion_effective_stats(cid)
 		var cpos: Vector2i = comp.get("pos", _player_pos) as Vector2i
 		if not is_in_bounds(cpos):
 			cpos = _find_nearest_walkable_tile(_player_pos, true)
@@ -4953,8 +5566,8 @@ func _sync_party_entities_on_map() -> void:
 			"level": int(comp.get("level", 1)),
 			"hp": int(comp.get("hp", 1)),
 			"max_hp": int(comp.get("max_hp", 1)),
-			"dv": int(comp.get("dv", 8)),
-			"pv": int(comp.get("pv", 4)),
+			"dv": int(eff.get("dv", comp.get("dv", 8))),
+			"pv": int(eff.get("pv", comp.get("pv", 4))),
 			"downed": bool(comp.get("downed", false)),
 			"facing_x": int(comp.get("facing_x", 1)),
 			"blocking": true,
@@ -4966,7 +5579,7 @@ func _place_party_near_player() -> void:
 	_strip_party_entities_from_list(_entities)
 	var reserved: Dictionary = {_player_pos: true}
 	for cid: String in _party.get_active_ids():
-		if _party.is_companion_mounted(cid):
+		if _party.is_companion_bonded(cid):
 			continue
 		var spot: Vector2i = _find_nearest_walkable_tile(_player_pos, true, reserved)
 		reserved[spot] = true
@@ -5030,7 +5643,7 @@ func _build_enemy_targets() -> Array[Dictionary]:
 	]
 	for comp: Dictionary in _party.get_active_companions():
 		var cid: String = String(comp.get("id", ""))
-		if bool(comp.get("downed", false)) or _party.is_companion_mounted(cid):
+		if bool(comp.get("downed", false)) or _party.is_companion_bonded(cid):
 			continue
 		var is_vanguard: bool = String(comp.get("role", "")) == "vanguard" and String(comp.get("stance", "defensive")) != "passive"
 		targets.append({
@@ -5055,11 +5668,11 @@ func _process_party_turns(turns: int) -> void:
 			var comp: Dictionary = _party.get_companion(cid)
 			if comp.is_empty() or bool(comp.get("downed", false)):
 				continue
-			var mounted_self: bool = _party.is_companion_mounted(cid)
+			var bonded_self: bool = _party.is_companion_bonded(cid)
 			var comp_uid: String = "party_%s" % cid
 			var walk_fn: Callable = func(p: Vector2i) -> bool:
 				return _is_tile_walkable_for_actor(p, comp_uid)
-			var act: Dictionary = PartyManagerScript.decide_companion_action(comp, _player_pos, mounted_self, enemies, walk_fn)
+			var act: Dictionary = PartyManagerScript.decide_companion_action(comp, _player_pos, bonded_self, enemies, walk_fn)
 			var act_type: String = String(act.get("action", "idle"))
 			if act_type == "move":
 				var next_pos: Vector2i = act.get("target_pos", comp.get("pos", _player_pos)) as Vector2i
@@ -5094,7 +5707,7 @@ func _companion_attack_enemy(companion_id: String, target_enemy_id: String) -> v
 		return
 	var enemy: Dictionary = _entities[enemy_idx]
 	var epos: Vector2i = enemy.get("pos", Vector2i.ZERO) as Vector2i
-	var cpos: Vector2i = _player_pos if _party.is_companion_mounted(companion_id) else (comp.get("pos", _player_pos) as Vector2i)
+	var cpos: Vector2i = _player_pos if _party.is_companion_bonded(companion_id) else (comp.get("pos", _player_pos) as Vector2i)
 	if absi(epos.x - cpos.x) + absi(epos.y - cpos.y) > 1:
 		return
 
@@ -5145,6 +5758,14 @@ func _finalize_enemy_defeat(
 	for lit: Dictionary in loot_items:
 		add_item_to_inventory(lit)
 		loot_names.append(String(lit["display_name"]))
+	var enemy_def_id: String = String(enemy.get("enemy_id", enemy.get("id", "")))
+	var enemy_def: Dictionary = _registry.get_enemy(enemy_def_id)
+	var gold_min: int = maxi(0, int(enemy_def.get("gold_min", 0)))
+	var gold_max: int = maxi(gold_min, int(enemy_def.get("gold_max", 0)))
+	var gold_dropped: int = _rng.randi_range(gold_min, gold_max) if gold_max > 0 else 0
+	if gold_dropped > 0:
+		add_gold(gold_dropped)
+		loot_names.append("%d g" % gold_dropped)
 	var loot_msg: String = " Loot: %s." % ", ".join(loot_names) if not loot_names.is_empty() else ""
 	if killer_name.is_empty():
 		_log("Defeated %s!%s" % [def_name, loot_msg], "level_up")
@@ -5156,7 +5777,307 @@ func _finalize_enemy_defeat(
 	return {
 		"xp_reward": xp_reward,
 		"loot_items": loot_items,
+		"gold_dropped": gold_dropped,
 	}
+
+
+func get_gold() -> int:
+	return _gold
+
+
+func add_gold(amount: int) -> int:
+	if amount <= 0:
+		return _gold
+	_gold += amount
+	return _gold
+
+
+func spend_gold(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if _gold < amount:
+		return false
+	_gold -= amount
+	return true
+
+
+func _open_merchant_interaction() -> Dictionary:
+	_log("You greet the Traveling Merchant and browse their Merchant Stock.", "interact")
+	return {
+		"ok": true,
+		"action": "open_merchant",
+		"entity_id": MerchantSystemScript.MERCHANT_ENTITY_ID,
+		"turns_spent": 0,
+		"sfx": "ui_click",
+	}
+
+
+func is_merchant_present() -> bool:
+	return _merchant.is_present()
+
+
+func get_merchant_status() -> Dictionary:
+	return _merchant.get_status(_day, is_night())
+
+
+func get_merchant_stock() -> Array[Dictionary]:
+	return _merchant.get_stock()
+
+
+func get_merchant_buyback() -> Array[Dictionary]:
+	return _merchant.get_buyback()
+
+
+func get_sell_price(item: Dictionary) -> int:
+	return _merchant.get_sell_price(item)
+
+
+func _is_item_uid_equipped(uid: String) -> bool:
+	var eq_map: Dictionary = _inventory.get_equipment()
+	for slot: String in eq_map.keys():
+		var eq: Dictionary = eq_map[slot] as Dictionary
+		if not eq.is_empty() and String(eq.get("uid", "")) == uid:
+			return true
+	return false
+
+
+func buy_from_merchant(entry_id: String) -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "sfx": "bump"}
+	if not _merchant.is_present():
+		return {"ok": false, "reason": "merchant_absent", "sfx": "bump"}
+	var preview: Dictionary = _merchant.find_stock_entry(entry_id)
+	if preview.is_empty():
+		return {"ok": false, "reason": "not_found", "sfx": "bump"}
+	var price: int = int(preview.get("price", 1))
+	if _gold < price:
+		_log("You need %d g to buy that." % price, "warning")
+		return {"ok": false, "reason": "insufficient_gold", "price": price, "sfx": "bump"}
+	var taken: Dictionary = _merchant.take_stock_entry(entry_id, _item_factory)
+	if not bool(taken.get("ok", false)):
+		return {"ok": false, "reason": "not_found", "sfx": "bump"}
+	spend_gold(price)
+	var bought_item: Dictionary = taken["item"] as Dictionary
+	add_item_to_inventory(bought_item)
+	_log("Bought %s for %d g." % [String(bought_item.get("display_name", "Item")), price], "interact")
+	return {
+		"ok": true,
+		"item": bought_item,
+		"price": price,
+		"gold": _gold,
+		"sfx": "coin",
+	}
+
+
+func buyback_from_merchant(entry_id: String) -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "sfx": "bump"}
+	if not _merchant.is_present():
+		return {"ok": false, "reason": "merchant_absent", "sfx": "bump"}
+	var preview: Dictionary = _merchant.find_buyback_entry(entry_id)
+	if preview.is_empty():
+		return {"ok": false, "reason": "not_found", "sfx": "bump"}
+	var price: int = int(preview.get("price", 1))
+	if _gold < price:
+		_log("You need %d g to buy that back." % price, "warning")
+		return {"ok": false, "reason": "insufficient_gold", "price": price, "sfx": "bump"}
+	var taken: Dictionary = _merchant.take_buyback_entry(entry_id)
+	if not bool(taken.get("ok", false)):
+		return {"ok": false, "reason": "not_found", "sfx": "bump"}
+	spend_gold(price)
+	var item_copy: Dictionary = taken["item"] as Dictionary
+	add_item_to_inventory(item_copy)
+	var cnt: int = int(item_copy.get("count", 1))
+	var label: String = "%s%s" % [String(item_copy.get("display_name", "Item")), " x%d" % cnt if cnt > 1 else ""]
+	_log("Bought back %s for %d g." % [label, price], "interact")
+	return {
+		"ok": true,
+		"item": item_copy,
+		"price": price,
+		"gold": _gold,
+		"sfx": "coin",
+	}
+
+
+func sell_to_merchant(item_uid: String, count: int = 1) -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "sfx": "bump"}
+	if not _merchant.is_present():
+		return {"ok": false, "reason": "merchant_absent", "sfx": "bump"}
+	if _is_item_uid_equipped(item_uid):
+		_log("Unequip that item before selling it.", "warning")
+		return {"ok": false, "reason": "item_equipped", "sfx": "bump"}
+	var inv_item: Dictionary = _inventory.get_item_by_uid(item_uid)
+	if inv_item.is_empty():
+		return {"ok": false, "reason": "not_found", "sfx": "bump"}
+	var avail: int = maxi(1, int(inv_item.get("count", 1)))
+	var sell_cnt: int = clampi(count, 1, avail)
+	var unit_price: int = _merchant.get_sell_price(inv_item)
+	var total_gold: int = unit_price * sell_cnt
+	var rem: Dictionary = _inventory.remove_item(item_uid, sell_cnt)
+	if not bool(rem.get("ok", false)):
+		return {"ok": false, "reason": "remove_failed", "sfx": "bump"}
+	var sold_copy: Dictionary = rem["removed"] as Dictionary
+	_merchant.add_buyback(sold_copy, unit_price)
+	add_gold(total_gold)
+	_sync_carry_weight()
+	var label: String = "%s%s" % [String(sold_copy.get("display_name", "Item")), " x%d" % sell_cnt if sell_cnt > 1 else ""]
+	_log("Sold %s for %d g." % [label, total_gold], "interact")
+	return {
+		"ok": true,
+		"item": sold_copy,
+		"count": sell_cnt,
+		"gold_earned": total_gold,
+		"gold": _gold,
+		"sfx": "coin",
+	}
+
+
+func _find_merchant_spawn_pos() -> Vector2i:
+	var ow: Dictionary = _maps.get("overworld", {}) as Dictionary
+	if ow.is_empty():
+		return Vector2i(7, 14)
+	var ow_w: int = int(ow.get("width", 0))
+	var ow_h: int = int(ow.get("height", 0))
+	var ow_tiles: Array = ow.get("tiles", [])
+	var ow_ents: Array = ow.get("entities", [])
+	var candidates: Array[Vector2i] = [
+		Vector2i(7, 14),
+		Vector2i(8, 14),
+		Vector2i(9, 14),
+		Vector2i(8, 10),
+		Vector2i(7, 10),
+		Vector2i(6, 13),
+	]
+	for pos: Vector2i in candidates:
+		if pos.x < 0 or pos.y < 0 or pos.x >= ow_w or pos.y >= ow_h:
+			continue
+		var tile: Dictionary = ow_tiles[pos.y][pos.x] as Dictionary
+		if not _registry.is_tile_walkable(String(tile.get("tile_id", ""))):
+			continue
+		if _active_map_id == "overworld" and pos == _player_pos:
+			continue
+		if _building.is_tile_blocked(pos):
+			continue
+		var occupied: bool = false
+		for ent: Variant in ow_ents:
+			if ent is Dictionary and (ent as Dictionary).get("pos", Vector2i(-1, -1)) == pos:
+				occupied = true
+				break
+		if not occupied:
+			return pos
+	return Vector2i(7, 14)
+
+
+func can_dismantle_item(item_uid: String) -> bool:
+	return not get_dismantle_preview(item_uid).is_empty()
+
+
+func get_dismantle_preview(item_uid: String) -> Dictionary:
+	if _is_item_uid_equipped(item_uid):
+		return {}
+	var item: Dictionary = _inventory.get_item_by_uid(item_uid)
+	if item.is_empty():
+		return {}
+	var cat: String = String(item.get("category", ""))
+	if cat not in DISMANTLABLE_CATEGORIES:
+		return {}
+	var mat_id: String = String(item.get("material_id", ""))
+	if mat_id.is_empty() or _registry.get_material(mat_id).is_empty():
+		return {}
+	var yield_type_id: String = "ingot"
+	if mat_id == "wood":
+		yield_type_id = "log"
+	elif mat_id == "stone":
+		yield_type_id = "ore"
+	var qual_id: String = String(item.get("quality_id", "normal"))
+	var yield_count: int = 2 if qual_id in ["superior", "masterwork"] else 1
+	var mat_def: Dictionary = _registry.get_material(mat_id)
+	var type_def: Dictionary = _registry.get_item_type(yield_type_id)
+	var yield_name: String = "%s %s" % [
+		String(mat_def.get("display_name", mat_id.capitalize())),
+		String(type_def.get("display_name", yield_type_id.capitalize())),
+	]
+	return {
+		"base_type_id": yield_type_id,
+		"material_id": mat_id,
+		"count": yield_count,
+		"display_name": yield_name,
+		"xp": DISMANTLE_CRAFTING_XP,
+	}
+
+
+func dismantle_item(item_uid: String) -> Dictionary:
+	if _is_run_over:
+		return {"ok": false, "reason": "run_over", "turns_spent": 0, "sfx": "bump"}
+	if _is_item_uid_equipped(item_uid):
+		_log("Unequip that item before dismantling it.", "warning")
+		return {"ok": false, "reason": "item_equipped", "turns_spent": 0, "sfx": "bump"}
+	var preview: Dictionary = get_dismantle_preview(item_uid)
+	if preview.is_empty():
+		return {"ok": false, "reason": "not_dismantlable", "turns_spent": 0, "sfx": "bump"}
+	var rem: Dictionary = _inventory.remove_item(item_uid, 1)
+	if not bool(rem.get("ok", false)):
+		return {"ok": false, "reason": "remove_failed", "turns_spent": 0, "sfx": "bump"}
+	var src_item: Dictionary = rem["removed"] as Dictionary
+	var yielded: Dictionary = create_item(
+		String(preview["base_type_id"]),
+		String(preview["material_id"]),
+		"normal",
+		int(preview["count"])
+	)
+	add_item_to_inventory(yielded)
+	var xp_res: Dictionary = gain_skill_xp("crafting", DISMANTLE_CRAFTING_XP)
+	var sk_info: Dictionary = xp_res.get("skill", {}) as Dictionary
+	var xp_gained: float = float(sk_info.get("gained_xp", DISMANTLE_CRAFTING_XP if bool(xp_res.get("ok", false)) else 0.0))
+	var adv: Dictionary = _advance_turns(DISMANTLE_TURNS, true)
+	var cnt: int = int(preview["count"])
+	var yield_label: String = "%s%s" % [String(yielded.get("display_name", "Material")), " x%d" % cnt if cnt > 1 else ""]
+	_log("Dismantled %s into %s." % [String(src_item.get("display_name", "Item")), yield_label], "crafting")
+	return {
+		"ok": true,
+		"source_item": src_item,
+		"yielded": yielded,
+		"xp_gained": xp_gained,
+		"turns_spent": DISMANTLE_TURNS,
+		"day_changed": bool(adv["day_changed"]),
+		"collapsed": bool(adv["collapsed"]),
+		"sfx": "dismantle",
+	}
+
+
+func _sync_merchant_presence(log_events: bool) -> Dictionary:
+	var res: Dictionary = _merchant.sync_visit(_day, is_night(), _world_seed, _registry, _item_factory, _farming)
+	var ow: Dictionary = _maps.get("overworld", {}) as Dictionary
+	if not ow.is_empty():
+		var ow_ents: Array = ow.get("entities", [])
+		var existing_idx: int = -1
+		for idx: int in range(ow_ents.size()):
+			var ent: Variant = ow_ents[idx]
+			if ent is Dictionary and String((ent as Dictionary).get("id", "")) == MerchantSystemScript.MERCHANT_ENTITY_ID:
+				existing_idx = idx
+				break
+		if bool(res.get("present", false)):
+			if existing_idx < 0:
+				var mpos: Vector2i = _find_merchant_spawn_pos()
+				ow_ents.append({
+					"id": MerchantSystemScript.MERCHANT_ENTITY_ID,
+					"display_name": MerchantSystemScript.MERCHANT_DISPLAY_NAME,
+					"kind": "npc_merchant",
+					"pos": mpos,
+					"blocking": true,
+					"sprite": MerchantSystemScript.MERCHANT_SPRITE_PATH,
+				})
+		else:
+			if existing_idx >= 0:
+				ow_ents.remove_at(existing_idx)
+
+	if log_events:
+		if bool(res.get("arrived", false)):
+			_log("A Traveling Merchant has arrived near your homestead.", "interact")
+		elif bool(res.get("departed", false)):
+			_log("The Traveling Merchant packs up and departs at dusk.", "time")
+	return res
 
 
 func _award_party_kill_xp(xp_reward: float) -> void:

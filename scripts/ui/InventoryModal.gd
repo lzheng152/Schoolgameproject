@@ -28,6 +28,7 @@ var _equip_button: Button = null
 var _eat_button: Button = null
 var _plant_button: Button = null
 var _read_button: Button = null
+var _dismantle_button: Button = null
 var _drop_one_button: Button = null
 var _drop_all_button: Button = null
 var _inspector_label: Label = null
@@ -205,6 +206,17 @@ func _build_ui() -> void:
 	_read_button.owner = self
 	_read_button.unique_name_in_owner = true
 
+	_dismantle_button = Button.new()
+	_dismantle_button.name = "DismantleButton"
+	_dismantle_button.text = "Dismantle [V]"
+	_dismantle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dismantle_button.add_theme_font_size_override("font_size", 11)
+	MinimalistTheme.style_button(_dismantle_button, false)
+	_dismantle_button.pressed.connect(func() -> void: dismantle_selected())
+	btn_row.add_child(_dismantle_button)
+	_dismantle_button.owner = self
+	_dismantle_button.unique_name_in_owner = true
+
 	_drop_one_button = Button.new()
 	_drop_one_button.name = "DropOneButton"
 	_drop_one_button.text = "Drop 1"
@@ -266,7 +278,7 @@ func _build_ui() -> void:
 	footer.add_child(_footer_weight_label)
 
 	var keys_lbl: Label = Label.new()
-	keys_lbl.text = "Enter: Use | E: Eat | P: Plant | R: Read | X: Drop"
+	keys_lbl.text = "Enter: Use | E: Eat | P: Plant | R: Read | V: Dismantle | X: Drop"
 	MinimalistTheme.style_label(keys_lbl, 10, "text_muted")
 	footer.add_child(keys_lbl)
 
@@ -347,7 +359,8 @@ func refresh_from_session(session: Object) -> void:
 
 	var vitals: Dictionary = _session.get_vitals()
 	var enc: Dictionary = _session.get_encumbrance_state()
-	_footer_weight_label.text = "Carry Weight: %.2f / %.1f kg  [%s]" % [
+	_footer_weight_label.text = "Gold: %d g  |  Carry Weight: %.2f / %.1f kg  [%s]" % [
+		int(_session.get_gold()),
 		float(vitals.get("carry_weight", 0.0)),
 		float(vitals.get("max_carry_weight", 17.0)),
 		String(enc.get("tier", "normal")).capitalize(),
@@ -419,6 +432,20 @@ func read_selected() -> Dictionary:
 	return res
 
 
+func dismantle_selected() -> Dictionary:
+	if _session == null or _selected_index < 0 or _selected_index >= _items_cache.size():
+		return {"ok": false, "reason": "no_selection"}
+	var item: Dictionary = _items_cache[_selected_index]
+	var res: Dictionary = _session.dismantle_item(String(item.get("uid", "")))
+	if bool(res.get("ok", false)):
+		_selected_slot = ""
+		refresh_from_session(_session)
+		session_changed.emit(String(res.get("sfx", "dismantle")))
+	else:
+		session_changed.emit(String(res.get("sfx", "bump")))
+	return res
+
+
 func drop_selected(count: int = 1) -> Dictionary:
 	if _session == null or _selected_index < 0 or _selected_index >= _items_cache.size():
 		return {"ok": false, "reason": "no_selection"}
@@ -458,6 +485,9 @@ func handle_modal_key_event(event: InputEvent) -> bool:
 			return true
 		if kc == KEY_R:
 			read_selected()
+			return true
+		if kc == KEY_V:
+			dismantle_selected()
 			return true
 		if kc == KEY_X or kc == KEY_DELETE:
 			drop_selected(1)
@@ -516,6 +546,8 @@ func _update_inspector_and_buttons() -> void:
 		_plant_button.disabled = true
 		if _read_button != null:
 			_read_button.disabled = true
+		if _dismantle_button != null:
+			_dismantle_button.disabled = true
 		_drop_one_button.disabled = true
 		_drop_all_button.disabled = true
 		return
@@ -532,6 +564,17 @@ func _update_inspector_and_buttons() -> void:
 		_plant_button.disabled = not is_seed
 		if _read_button != null:
 			_read_button.disabled = not is_book
+		if _dismantle_button != null:
+			var d_preview: Dictionary = _session.get_dismantle_preview(String(it.get("uid", "")))
+			_dismantle_button.disabled = d_preview.is_empty()
+			if not d_preview.is_empty():
+				_dismantle_button.tooltip_text = "Dismantle into %s x%d (+%d Crafting XP, 1 turn)" % [
+					String(d_preview.get("display_name", "Material")),
+					int(d_preview.get("count", 1)),
+					int(round(float(d_preview.get("xp", 15.0)))),
+				]
+			else:
+				_dismantle_button.tooltip_text = "Only unequipped material-based gear and tools can be dismantled."
 		_drop_one_button.disabled = false
 		_drop_all_button.disabled = int(it.get("count", 1)) <= 1
 	else:
@@ -541,5 +584,7 @@ func _update_inspector_and_buttons() -> void:
 		_plant_button.disabled = true
 		if _read_button != null:
 			_read_button.disabled = true
+		if _dismantle_button != null:
+			_dismantle_button.disabled = true
 		_drop_one_button.disabled = true
 		_drop_all_button.disabled = true

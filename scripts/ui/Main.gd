@@ -10,6 +10,7 @@ const WidgetLayoutStore := preload("res://scripts/ui/WidgetLayoutStore.gd")
 const WidgetManagerWindow := preload("res://scripts/ui/WidgetManagerWindow.gd")
 const MinimapWidget := preload("res://scripts/ui/MinimapWidget.gd")
 const PartyWindowScript := preload("res://scripts/ui/PartyWindow.gd")
+const MerchantWindowScript := preload("res://scripts/ui/MerchantWindow.gd")
 const RunOverOverlayScript := preload("res://scripts/ui/RunOverOverlay.gd")
 
 const TITLE_SCENE_PATH: String = "res://scenes/TitleScreen.tscn"
@@ -49,11 +50,13 @@ var _hover_tooltip_label: Label = null
 var _action_log_text: RichTextLabel = null
 var _party_widget_box: VBoxContainer = null
 var _party_modal: Control = null
+var _merchant_modal: Control = null
+var _gold_label: Label = null
+var _merchant_status_label: Label = null
 
 # Hotbar & Quick Menu refs
 var _hotbar_buttons: Array[Button] = []
 var _hotbar_items: Array[Dictionary] = []
-var _hotbar_pinned_spells: Dictionary = {}
 var _selected_hotbar_slot: int = 0
 var _inventory_button: Button = null
 var _crafting_button: Button = null
@@ -116,6 +119,7 @@ func _ready() -> void:
 		_session.connect("run_over", _on_session_run_over)
 	_build_hud_widgets()
 	_setup_party_modal()
+	_setup_merchant_modal()
 	_setup_widget_manager()
 	_setup_banners_and_timers()
 	_setup_run_over_overlay()
@@ -246,6 +250,13 @@ func _build_vitals_content(parent: VBoxContainer) -> void:
 	parent.add_child(_weight_label)
 	_register_unique_node(_weight_label, "WeightLabel")
 
+	_gold_label = Label.new()
+	_gold_label.text = "Gold: 0 g"
+	_gold_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MinimalistTheme.style_label(_gold_label, 10, "accent")
+	parent.add_child(_gold_label)
+	_register_unique_node(_gold_label, "GoldLabel")
+
 
 func _build_hover_content(parent: VBoxContainer) -> void:
 	_hover_tooltip_label = Label.new()
@@ -293,6 +304,14 @@ func _build_clock_content(parent: VBoxContainer) -> void:
 	MinimalistTheme.style_label(_coords_label, 10, "text_muted")
 	parent.add_child(_coords_label)
 	_register_unique_node(_coords_label, "CoordsLabel")
+
+	_merchant_status_label = Label.new()
+	_merchant_status_label.text = "Merchant in camp"
+	_merchant_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_merchant_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MinimalistTheme.style_label(_merchant_status_label, 10, "accent")
+	parent.add_child(_merchant_status_label)
+	_register_unique_node(_merchant_status_label, "MerchantStatusLabel")
 
 
 func _build_action_log_content(parent: VBoxContainer) -> void:
@@ -374,6 +393,17 @@ func _setup_party_modal() -> void:
 	_register_unique_node(_party_modal, "PartyModal")
 	_party_modal.connect("close_requested", _close_party_modal)
 	_party_modal.connect("session_changed", _on_inventory_session_changed)
+
+
+func _setup_merchant_modal() -> void:
+	if _floating_windows_layer == null:
+		return
+	_merchant_modal = MerchantWindowScript.new()
+	_merchant_modal.visible = false
+	_floating_windows_layer.add_child(_merchant_modal)
+	_register_unique_node(_merchant_modal, "MerchantModal")
+	_merchant_modal.connect("close_requested", _close_merchant_modal)
+	_merchant_modal.connect("session_changed", _on_inventory_session_changed)
 
 
 func _make_quick_btn(label_text: String, unique_node_name: String, cb: Callable, parent: HBoxContainer) -> Button:
@@ -629,21 +659,18 @@ func select_hotbar_slot(idx: int) -> Dictionary:
 
 
 func slot_spell_on_hotbar(slot_idx: int, spell_id: String) -> bool:
-	if _session == null or slot_idx < 0 or slot_idx >= HOTBAR_SLOT_COUNT:
+	if _session == null:
 		return false
-	if not bool(_session.knows_spell(spell_id)):
-		return false
-	# Remove duplicate pin of the same spell from any other slot
-	for k: Variant in _hotbar_pinned_spells.keys():
-		if String(_hotbar_pinned_spells[k]) == spell_id:
-			_hotbar_pinned_spells.erase(k)
-	_hotbar_pinned_spells[slot_idx] = spell_id
-	_refresh_hotbar()
-	return true
+	var ok: bool = bool(_session.pin_spell_to_hotbar(slot_idx, spell_id))
+	if ok:
+		_refresh_hotbar()
+	return ok
 
 
 func clear_hotbar_spell_slot(slot_idx: int) -> void:
-	_hotbar_pinned_spells.erase(slot_idx)
+	if _session == null:
+		return
+	_session.clear_hotbar_spell_slot(slot_idx)
 	_refresh_hotbar()
 
 
@@ -710,16 +737,11 @@ func _refresh_hotbar() -> void:
 	if _session == null:
 		return
 
-	# Clean invalid pinned spells and collect unpinned known spells
+	# Read validated pinned spells from GameSession and collect unpinned known spells
+	var valid_pins: Dictionary = _session.get_hotbar_pinned_spells()
 	var pinned_ids: Dictionary = {}
-	var valid_pins: Dictionary = {}
-	for k: Variant in _hotbar_pinned_spells.keys():
-		var slot_i: int = int(k)
-		var sid: String = String(_hotbar_pinned_spells[k])
-		if slot_i >= 0 and slot_i < HOTBAR_SLOT_COUNT and bool(_session.knows_spell(sid)):
-			valid_pins[slot_i] = sid
-			pinned_ids[sid] = true
-	_hotbar_pinned_spells = valid_pins
+	for k: Variant in valid_pins.keys():
+		pinned_ids[String(valid_pins[k])] = true
 
 	var spell_entries: Array[Dictionary] = []
 	for sid: String in _session.get_known_spells():
@@ -747,8 +769,8 @@ func _refresh_hotbar() -> void:
 	_hotbar_items.clear()
 	var q_idx: int = 0
 	for slot_i: int in range(HOTBAR_SLOT_COUNT):
-		if _hotbar_pinned_spells.has(slot_i):
-			_hotbar_items.append(_make_hotbar_spell_entry(String(_hotbar_pinned_spells[slot_i])))
+		if valid_pins.has(slot_i):
+			_hotbar_items.append(_make_hotbar_spell_entry(String(valid_pins[slot_i])))
 		elif q_idx < fill_queue.size():
 			_hotbar_items.append(fill_queue[q_idx])
 			q_idx += 1
@@ -801,6 +823,8 @@ func _close_all_modals() -> void:
 	_chest_modal.visible = false
 	if _party_modal != null:
 		_party_modal.visible = false
+	if _merchant_modal != null:
+		_merchant_modal.visible = false
 	if _widget_manager != null:
 		_widget_manager.visible = false
 	if _pause_menu_modal != null:
@@ -834,6 +858,8 @@ func _close_floating_window(win: Control) -> void:
 		_close_character_sheet()
 	elif win == _party_modal:
 		_close_party_modal()
+	elif win == _merchant_modal:
+		_close_merchant_modal()
 	elif win == _widget_manager:
 		close_widget_manager()
 	elif win != null:
@@ -1020,6 +1046,21 @@ func _close_chest_modal() -> void:
 		_chest_modal.visible = false
 
 
+func open_merchant_modal() -> void:
+	if _merchant_modal == null or _session == null or not bool(_session.is_merchant_present()):
+		return
+	cancel_build_placement()
+	_merchant_modal.call("open_merchant", _session)
+	_merchant_modal.visible = true
+	_merchant_modal.move_to_front()
+
+
+func _close_merchant_modal() -> void:
+	if _merchant_modal != null and _merchant_modal.visible:
+		_play_sfx("ui_click")
+		_merchant_modal.visible = false
+
+
 func start_build_placement(structure_id: String) -> void:
 	if _session == null or structure_id.is_empty():
 		return
@@ -1143,6 +1184,15 @@ func execute_toggle_mount() -> Dictionary:
 	return res
 
 
+func execute_toggle_host() -> Dictionary:
+	if _session == null:
+		return {"ok": false, "reason": "no_session"}
+	var res: Dictionary = _session.toggle_host()
+	_play_sfx(String(res.get("sfx", "ui_click")))
+	_sync_all_views()
+	return res
+
+
 # ============================================================================
 # INPUT HANDLING
 # ============================================================================
@@ -1228,6 +1278,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			if shortcut_ev.keycode == KEY_M or shortcut_ev.physical_keycode == KEY_M:
 				execute_toggle_mount()
+				get_viewport().set_input_as_handled()
+				return
+			if shortcut_ev.keycode == KEY_H or shortcut_ev.physical_keycode == KEY_H:
+				execute_toggle_host()
 				get_viewport().set_input_as_handled()
 				return
 	if _ranged_targeting_active:
@@ -1386,6 +1440,8 @@ func execute_move(dir: Vector2i) -> Dictionary:
 	_play_sfx(String(result.get("sfx", "")))
 	if String(result.get("action", "")) == "open_chest":
 		open_chest_modal(result["pos"] as Vector2i)
+	elif String(result.get("action", "")) == "open_merchant":
+		open_merchant_modal()
 	_sync_all_views()
 	return result
 
@@ -1404,6 +1460,8 @@ func execute_interact() -> Dictionary:
 	_play_sfx(String(result.get("sfx", "")))
 	if String(result.get("action", "")) == "open_chest":
 		open_chest_modal(result["pos"] as Vector2i)
+	elif String(result.get("action", "")) == "open_merchant":
+		open_merchant_modal()
 	_sync_all_views()
 	return result
 
@@ -1686,6 +1744,11 @@ func _sync_all_views() -> void:
 		_chest_modal.call("refresh_from_session", _session)
 	if _party_modal != null and _party_modal.visible:
 		_party_modal.call("refresh_from_session", _session)
+	if _merchant_modal != null and _merchant_modal.visible:
+		if not bool(_session.is_merchant_present()):
+			_merchant_modal.visible = false
+		else:
+			_merchant_modal.call("refresh_from_session", _session)
 	if _session != null and bool(_session.is_run_over()) and _run_over_overlay != null and not _run_over_overlay.visible:
 		_show_run_over_screen(_session.get_run_over_summary())
 
@@ -1741,6 +1804,9 @@ func _update_hud() -> void:
 		_weight_label.text = "Load: %.1f / %.1f kg (Light)" % [wt, max_wt]
 		_weight_label.add_theme_color_override("font_color", MinimalistTheme.COLOR_TEXT_MUTED)
 
+	if _gold_label != null:
+		_gold_label.text = "Gold: %d g" % int(_session.get_gold())
+
 	if _sleep_button != null:
 		_sleep_button.disabled = not bool(_session.is_near_sleep_spot()) or bool(_session.is_in_dungeon())
 	var ac_state: Dictionary = _session.get_auto_combat_state()
@@ -1766,6 +1832,15 @@ func _update_hud() -> void:
 	var elev: int = _session.get_elevation_at(ppos)
 	_biome_label.text = "%s (Elev %d)" % [biome_name, elev]
 	_coords_label.text = "Pos (%d, %d) • Seed %d" % [ppos.x, ppos.y, _session.get_world_seed()]
+
+	if _merchant_status_label != null:
+		var mstat: Dictionary = _session.get_merchant_status()
+		if bool(mstat.get("present", false)):
+			_merchant_status_label.text = "Merchant in camp"
+			_merchant_status_label.add_theme_color_override("font_color", MinimalistTheme.COLOR_ACCENT)
+		else:
+			_merchant_status_label.text = "Merchant: Day %d" % int(mstat.get("next_visit_day", 1))
+			_merchant_status_label.add_theme_color_override("font_color", MinimalistTheme.COLOR_TEXT_MUTED)
 
 	if _minimap != null:
 		_minimap.call("refresh")
@@ -1830,6 +1905,7 @@ func _refresh_party_widget() -> void:
 	var active: Array = state.get("active", []) as Array
 	var max_party: int = int(state.get("max_active_party", 2))
 	var mounted_id: String = String(state.get("mounted_id", ""))
+	var hosted_id: String = String(state.get("hosted_id", ""))
 
 	var hdr: Label = Label.new()
 	hdr.text = "Party %d/%d  [P]" % [active.size(), max_party]
@@ -1856,12 +1932,13 @@ func _refresh_party_widget() -> void:
 		var stance: String = String(comp.get("stance", "defensive")).substr(0, 3).to_upper()
 		var is_downed: bool = bool(comp.get("downed", false))
 		var is_mnt: bool = (cid == mounted_id)
-		var tag: String = " [MNT]" if is_mnt else (" [DOWN]" if is_downed else "")
+		var is_hst: bool = (cid == hosted_id)
+		var tag: String = " [MNT]" if is_mnt else (" [HOST]" if is_hst else (" [DOWN]" if is_downed else ""))
 
 		var row_lbl: Label = Label.new()
 		row_lbl.text = "%s (%s)%s %d/%d" % [cname, stance, tag, hp, max_hp]
 		row_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		MinimalistTheme.style_label(row_lbl, 10, "danger" if is_downed else ("accent" if is_mnt else "text"))
+		MinimalistTheme.style_label(row_lbl, 10, "danger" if is_downed else ("accent" if (is_mnt or is_hst) else "text"))
 		_party_widget_box.add_child(row_lbl)
 
 		var bar: ProgressBar = ProgressBar.new()

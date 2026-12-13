@@ -29,6 +29,10 @@ const SUITE_PATHS: Array[String] = [
 	"res://tests/test_permadeath_run_over.gd",
 	"res://tests/test_magic_spells.gd",
 	"res://tests/test_review_fixes.gd",
+	"res://tests/test_economy_merchant.gd",
+	"res://tests/test_host_and_companion_gear.gd",
+	"res://tests/test_fog_and_threats.gd",
+	"res://tests/test_data_integrity.gd",
 ]
 
 
@@ -37,11 +41,20 @@ func _init() -> void:
 
 
 func _run_all() -> void:
+	var suite_filter: String = ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--suite="):
+			suite_filter = arg.substr("--suite=".length()).strip_edges().to_lower()
+
 	var total_passed: int = 0
 	var total_failed: int = 0
 	var failures: Array[String] = []
+	var suites_run: int = 0
 
 	for path: String in SUITE_PATHS:
+		if not suite_filter.is_empty() and not path.to_lower().contains(suite_filter):
+			continue
+		suites_run += 1
 		var script_res: Resource = load(path)
 		if script_res == null or not (script_res is GDScript) or not (script_res as GDScript).can_instantiate():
 			total_failed += 1
@@ -69,6 +82,10 @@ func _run_all() -> void:
 				failures.append(full_msg)
 				print("  [FAIL] %s: %s" % [method_name, err_msg])
 
+	if not suite_filter.is_empty() and suites_run == 0:
+		printerr("FAILURE: No test suite matched --suite=%s" % suite_filter)
+		quit(1)
+		return
 	print("\n=== Test Summary: %d passed, %d failed ===" % [total_passed, total_failed])
 	if total_failed > 0:
 		for f: String in failures:

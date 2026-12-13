@@ -523,4 +523,67 @@ func test_05_hotbar_spell_slotting_aoe_targeting_overlay_and_spellbook_ui_e2e(tr
 	return "OK"
 
 
+func test_06_hotbar_pinned_spells_persist_across_save_load_e2e(tree: SceneTree) -> String:
+	var main1: Node = MainScene.instantiate()
+	tree.root.add_child(main1)
+	await tree.process_frame
+	var s1: Object = main1.call("get_session")
+	s1.start_new_game(2506, {
+		"character_name": "Lyra",
+		"race_id": "elf",
+		"class_id": "mage",
+		"run_mode": "standard",
+	})
+	main1.call("_sync_all_views")
+	await tree.process_frame
+
+	# Pin Arcane Bolt to slot 3 and Mend to slot 5
+	if not bool(main1.call("slot_spell_on_hotbar", 3, "arcane_bolt")):
+		main1.queue_free()
+		return "Failed to pin arcane_bolt to slot 3"
+	if not bool(main1.call("slot_spell_on_hotbar", 5, "mend")):
+		main1.queue_free()
+		return "Failed to pin mend to slot 5"
+
+	var save_dict: Dictionary = s1.to_save_dict()
+	main1.queue_free()
+	await tree.process_frame
+
+	# Boot a fresh Main scene, load the saved session, and verify pins survive on the Hotbar
+	var main2: Node = MainScene.instantiate()
+	tree.root.add_child(main2)
+	await tree.process_frame
+	var s2: Object = main2.call("get_session")
+	var lres: Dictionary = s2.from_save_dict(save_dict)
+	if not bool(lres.get("ok", false)):
+		main2.queue_free()
+		return "from_save_dict failed: %s" % str(lres)
+	main2.call("_sync_all_views")
+	await tree.process_frame
+
+	var slot3: Dictionary = main2.call("select_hotbar_slot", 3) as Dictionary
+	var slot5: Dictionary = main2.call("select_hotbar_slot", 5) as Dictionary
+	if String(slot3.get("kind", "")) != "spell" or String(slot3.get("spell_id", "")) != "arcane_bolt":
+		main2.queue_free()
+		return "Expected slot 3 to restore pinned arcane_bolt after reload, got %s" % str(slot3)
+	if String(slot5.get("kind", "")) != "spell" or String(slot5.get("spell_id", "")) != "mend":
+		main2.queue_free()
+		return "Expected slot 5 to restore pinned mend after reload, got %s" % str(slot5)
+
+	# Legacy save without hotbar_pinned_spells loads cleanly with empty pins
+	var legacy: Dictionary = save_dict.duplicate(true)
+	(legacy["player"] as Dictionary).erase("hotbar_pinned_spells")
+	var s_leg: Object = GameSessionScript.new()
+	if not bool(s_leg.from_save_dict(legacy).get("ok", false)):
+		main2.queue_free()
+		return "Legacy save without hotbar_pinned_spells failed to load"
+	if not s_leg.has_method("get_hotbar_pinned_spells") or not (s_leg.get_hotbar_pinned_spells() as Dictionary).is_empty():
+		main2.queue_free()
+		return "Legacy save should default hotbar_pinned_spells to empty"
+
+	main2.queue_free()
+	await tree.process_frame
+	return "OK"
+
+
 

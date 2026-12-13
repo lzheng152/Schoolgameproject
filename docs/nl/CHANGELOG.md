@@ -2,6 +2,16 @@
 
 Alle belangrijke wijzigingen in dit project worden hier per mijlpaalversie gedocumenteerd.
 
+## [v2.0.0] — Modulaire HUD, Karakterbuilds, Party Symbiose, Magie, Economie & Fog of War
+### Toegevoegd
+- **Modulaire HUD & Floating Windows:** 7 versleepbare, vergrendelbare **HUD Widgets** (`Vitals`, `Party`, `Hover`, `Minimap`, `World Clock`, `Action Log`, `Hotbar`) opgeslagen via `WidgetLayoutStore`, `WidgetManagerWindow` (`Tab`) en niet-blokkerende **Floating Windows** met formulevrije RPG-proza.
+- **Karaktercreatie, Builds & Permadeath:** `CharacterCreation.tscn` met **5 Rassen** (`Human`, `Elf`, `Dwarf`, `Beastkin`, `Fairy`), **5 Klassen** (`Warrior`, `Rogue`, `Ranger`, `Mage`, `Executioner`), **10 mechanische Feats**, `MP`-systeem en `Permadeath` **Run Mode**.
+- **Uitgebreide Gevechten, Ranged & Magie:** `Dagger`, `Spear` (2-tegels bereik), `Greataxe`, `Mace`, `Bow` + `Arrows`, `Throwing Knife` met Bresenham-zichtlijn & richt-overlay, `Staff` + **4 Spells** (`Arcane Bolt`, `Ember Burst`, `Mend`, `Phase Step`), **Spellbooks** en persistente vastgezette spreuken op de **Hotbar**.
+- **Party, Bond Slots & Companion Gear:** `PartyManager.gd` en `PartyWindow.gd` met 4 rekruteerbare **Companions** (`Loyal Hound`, `Putit Pet`, `Homestead Goat`, `Homestead Chicken`), **Riding** (**Mount**) en **Host** (**Symbiote**, `H`-sneltoets) **Bond Slots**, 3-slots **Companion Gear** en dagelijks **Fresh Egg** verzamelen.
+- **Economie, Traveling Merchant & Dismantling:** Gewichtloze **Gold**-valuta, periodieke **Traveling Merchant** (`MerchantSystem.gd`, `MerchantWindow.gd`) met roterende **Merchant Stock** & **Buyback**, vijand-/kist-Gold en **Dismantling** van uitrusting in `InventoryModal`.
+- **Fog of War, Dynamische Bedreigingen & Visdiepte:** Drietrap **Fog of War** (`Unexplored` / `Shrouded` / `Visible`) in `WorldRenderer`, `MinimapWidget` en hover-tooltips; dynamische **Vision Radius**; **Nocturnal Prowlers**; **Camp Raids** vanaf Dag 3; en hengel-geschaald vissen met kwaliteitsvangsten, gezonken schatten en zeldzame **Golden Carp**.
+- **Art, Audio & Verificatie:** `17` handgemaakte `32×32` sprites (`tools/sprites_art.py`), `31` retro WAV-SFX met eigen spreuk-/boog-/party-/handelgeluiden, `tools/check.ps1`-guardrail (`-Suite`, `-Screenshots`) en **29 geautomatiseerde testsuites (146 tests)**.
+
 ## [v1.0.0] — Eindversie: Volledige E2E-doorloop, Visuele UI-Audit & Tweetalige Documentatie
 ### Toegevoegd
 - Volledige verbonden echte scene-E2E-doorloopsuite (`tests/test_full_playthrough_e2e.gd`) geregistreerd in `tests/test_runner.gd` die de complete v1.0.0 spelloop end-to-end verifieert (`TitleScreen` → Seeded New Game → Bewegen & Verzamelen → Basisbouw, Kist & Deur → Craften & Uitrusten → 3-Ingrediënten Koken & Eten → Landbouw, Slapen in Bed & Oogsten → Dungeonovergang & Solo *Elin* Gevecht → F5 Opslaan → F9 Laden → `TitleScreen` Continue; **45 geslaagd, 0 gefaald**).

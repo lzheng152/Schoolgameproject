@@ -76,6 +76,28 @@
       "weight": 0.5,
       "value": 7,
       "description": "Rich daily milk from the Homestead Goat."
+    },
+    {
+      "id": "egg",
+      "display_name": "Fresh Egg",
+      "nutrition": 11,
+      "attribute_id": "dexterity",
+      "attribute_xp": 10.0,
+      "potential_restore": 8.0,
+      "weight": 0.25,
+      "value": 6,
+      "description": "A warm daily egg laid by the Homestead Chicken."
+    },
+    {
+      "id": "golden_carp",
+      "display_name": "Golden Carp",
+      "nutrition": 18,
+      "attribute_id": "magic",
+      "attribute_xp": 16.0,
+      "potential_restore": 15.0,
+      "weight": 0.7,
+      "value": 22,
+      "description": "A shimmering pond carp prized by cooks and merchants alike."
     }
   ]
 }

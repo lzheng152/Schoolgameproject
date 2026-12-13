@@ -16,6 +16,12 @@ func get_next_uid_counter() -> int:
 	return _next_uid
 
 
+func allocate_uid() -> String:
+	var uid: String = "item_%d" % _next_uid
+	_next_uid += 1
+	return uid
+
+
 func create_item(
 	registry: Object,
 	base_type_id: String,

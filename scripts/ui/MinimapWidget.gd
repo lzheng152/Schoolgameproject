@@ -89,13 +89,19 @@ func _draw() -> void:
 	var cell_h: float = inner_h / float(map_size.y)
 	var in_dungeon: bool = bool(_session.is_in_dungeon())
 
-	# 1. Terrain tiles
+	# 1. Terrain tiles (three-state Fog of War: Unexplored / Shrouded / Visible)
 	for y: int in range(map_size.y):
 		for x: int in range(map_size.x):
-			var tile: Dictionary = _session.get_tile(Vector2i(x, y))
-			var tid: String = String(tile.get("tile_id", "grass"))
-			var elev: int = int(tile.get("elevation", 0))
-			var col: Color = _tile_color(tid, elev, in_dungeon)
+			var tpos: Vector2i = Vector2i(x, y)
+			var vis: int = int(_session.get_tile_visibility(tpos))
+			var col: Color = Color(0.05, 0.06, 0.09, 1.0)
+			if vis > 0:
+				var tile: Dictionary = _session.get_tile(tpos)
+				var tid: String = String(tile.get("tile_id", "grass"))
+				var elev: int = int(tile.get("elevation", 0))
+				col = _tile_color(tid, elev, in_dungeon)
+				if vis == 1:
+					col = col.darkened(0.45)
 			draw_rect(
 				Rect2(
 					Vector2(pad + float(x) * cell_w, pad + float(y) * cell_h),
@@ -114,12 +120,18 @@ func _draw() -> void:
 			var cpos: Vector2i = crop.get("pos", Vector2i(-1, -1))
 			if not _in_map_bounds(cpos, map_size):
 				continue
+			var cvis: int = int(_session.get_tile_visibility(cpos))
+			if cvis == 0:
+				continue
+			var ccol: Color = Color(0.62, 0.88, 0.36, 1.0)
+			if cvis == 1:
+				ccol = ccol.darkened(0.45)
 			draw_rect(
 				Rect2(
 					Vector2(pad + float(cpos.x) * cell_w, pad + float(cpos.y) * cell_h),
 					Vector2(maxf(2.0, cell_w), maxf(2.0, cell_h))
 				),
-				Color(0.62, 0.88, 0.36, 1.0)
+				ccol
 			)
 
 		var structures: Array = _session.get_structures()
@@ -130,12 +142,17 @@ func _draw() -> void:
 			var spos: Vector2i = st.get("pos", Vector2i(-1, -1))
 			if not _in_map_bounds(spos, map_size):
 				continue
+			var svis: int = int(_session.get_tile_visibility(spos))
+			if svis == 0:
+				continue
 			var sid: String = String(st.get("structure_id", ""))
 			var scol: Color = Color(0.84, 0.66, 0.38, 1.0)
 			if sid == "storage_chest":
 				scol = Color(0.95, 0.80, 0.35, 1.0)
 			elif sid == "bed":
 				scol = Color(0.68, 0.84, 0.96, 1.0)
+			if svis == 1:
+				scol = scol.darkened(0.45)
 			draw_rect(
 				Rect2(
 					Vector2(pad + float(spos.x) * cell_w, pad + float(spos.y) * cell_h),
@@ -144,29 +161,29 @@ func _draw() -> void:
 				scol
 			)
 
-	# 4. Key landmarks (camp mat, dungeon entrance, stairs up, dungeon treasure chest)
+	# 4. Key landmarks (only shown once explored)
 	if in_dungeon:
 		var stairs_pos: Vector2i = _session.get_dungeon_stairs_up_pos()
-		if _in_map_bounds(stairs_pos, map_size):
+		if _in_map_bounds(stairs_pos, map_size) and int(_session.get_tile_visibility(stairs_pos)) > 0:
 			_draw_marker(stairs_pos, pad, cell_w, cell_h, Color(0.76, 0.46, 0.92, 1.0))
 		var dchest_pos: Vector2i = _session.get_dungeon_chest_pos()
-		if _in_map_bounds(dchest_pos, map_size):
+		if _in_map_bounds(dchest_pos, map_size) and int(_session.get_tile_visibility(dchest_pos)) > 0:
 			_draw_marker(dchest_pos, pad, cell_w, cell_h, Color(0.98, 0.84, 0.32, 1.0))
 	else:
 		var camp_pos: Vector2i = _session.get_camp_mat_pos()
-		if _in_map_bounds(camp_pos, map_size):
+		if _in_map_bounds(camp_pos, map_size) and int(_session.get_tile_visibility(camp_pos)) > 0:
 			_draw_marker(camp_pos, pad, cell_w, cell_h, Color(0.95, 0.78, 0.42, 1.0))
 		var dent_pos: Vector2i = _session.get_dungeon_entrance_pos()
-		if _in_map_bounds(dent_pos, map_size):
+		if _in_map_bounds(dent_pos, map_size) and int(_session.get_tile_visibility(dent_pos)) > 0:
 			_draw_marker(dent_pos, pad, cell_w, cell_h, Color(0.76, 0.42, 0.90, 1.0))
 
-	# 5. Entities (hostile enemies in crimson, friendly/neutral in gold)
+	# 5. Entities (only shown on Visible tiles under Fog of War)
 	for ent_var: Variant in _session.get_entities():
 		if not (ent_var is Dictionary):
 			continue
 		var ent: Dictionary = ent_var as Dictionary
 		var epos: Vector2i = ent.get("pos", Vector2i(-1, -1))
-		if not _in_map_bounds(epos, map_size):
+		if not _in_map_bounds(epos, map_size) or int(_session.get_tile_visibility(epos)) < 2:
 			continue
 		var is_hostile: bool = bool(ent.get("hostile", false)) or String(ent.get("kind", "")) == "enemy"
 		var ecol: Color = MinimalistTheme.COLOR_DANGER if is_hostile else MinimalistTheme.COLOR_ACCENT

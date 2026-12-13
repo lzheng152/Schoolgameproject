@@ -17,8 +17,8 @@ func test_01_modular_item_factory_16_types_8_materials_4_qualities(_tree: SceneT
 		return "Expected 8 materials in registry, got %d" % reg.get_materials().size()
 	if reg.get_qualities().size() != 4:
 		return "Expected 4 quality tiers in registry, got %d" % reg.get_qualities().size()
-	if reg.get_ingredients().size() != 7:
-		return "Expected 7 ingredients in registry, got %d" % reg.get_ingredients().size()
+	if reg.get_ingredients().size() < 7:
+		return "Expected at least 7 ingredients in registry, got %d" % reg.get_ingredients().size()
 
 	# Compare Normal Wood Sword vs Normal Iron Sword vs Masterwork Mithril Sword
 	var wood_sword: Dictionary = session.create_item("sword", "wood", "normal")
@@ -373,5 +373,53 @@ func test_05_fishing_foraging_mushrooms_and_daily_goat_milking(_tree: SceneTree)
 		return "Expected milking Homestead Goat on Day 2 to succeed, got %s" % str(milk3)
 	if int(session.get_item_count("ingredient", "", "milk")) != 2:
 		return "Expected 2 Fresh Milk after milking on Day 1 and Day 2"
+
+	return "OK"
+
+
+func test_06_fishing_depth_rod_scaling_quality_and_bonus_catches(_tree: SceneTree) -> String:
+	var session: Object = GameSessionScript.new()
+	session.start_new_game(4406)
+
+	if session.get_registry().get_ingredient("golden_carp").is_empty():
+		return "Missing 'golden_carp' ingredient in DataRegistry"
+	if not session.has_method("get_fishing_odds"):
+		return "GameSession missing get_fishing_odds()"
+
+	var wood_rod: Dictionary = session.create_item("fishing_rod", "wood", "normal")
+	var mithril_rod: Dictionary = session.create_item("fishing_rod", "mithril", "fine")
+	var wood_odds: Dictionary = session.get_fishing_odds(wood_rod)
+	var mithril_odds: Dictionary = session.get_fishing_odds(mithril_rod)
+	if float(mithril_odds.get("bonus_chance", 0.0)) <= float(wood_odds.get("bonus_chance", 0.0)):
+		return "Expected Mithril Fishing Rod bonus_chance > Wood Rod (wood=%s, mithril=%s)" % [str(wood_odds), str(mithril_odds)]
+	if float(mithril_odds.get("high_quality_chance", 0.0)) <= float(wood_odds.get("high_quality_chance", 0.0)):
+		return "Expected Mithril Fishing Rod high_quality_chance > Wood Rod"
+
+	# Equip a Mithril Fishing Rod and cast 25 times (keeping stamina/hunger topped off)
+	var found_water: Dictionary = _find_tile_and_adjacent_walkable(session, "water")
+	if found_water.is_empty():
+		return "Could not find a water tile on seed 4406"
+	session.set_player_pos_for_test(found_water["stand"])
+	session.add_item_to_inventory(mithril_rod)
+
+	var saw_high_quality_fish: bool = false
+	var saw_bonus_catch: bool = false
+	for _cast: int in range(25):
+		session.restore_stamina(100)
+		session.restore_hunger(100.0)
+		var res: Dictionary = session.fish_at(found_water["target"])
+		if not bool(res.get("ok", false)):
+			return "fish_at failed during depth loop: %s" % str(res)
+		var caught: Dictionary = res.get("item_gained", {}) as Dictionary
+		if String(caught.get("quality_id", "normal")) != "normal":
+			saw_high_quality_fish = true
+		var bonus: Dictionary = res.get("bonus_catch", {}) as Dictionary
+		if not bonus.is_empty():
+			saw_bonus_catch = true
+
+	if not saw_high_quality_fish:
+		return "Expected Mithril Fishing Rod to land at least one Fine/Superior/Masterwork fish over 25 casts"
+	if not saw_bonus_catch:
+		return "Expected Mithril Fishing Rod to land at least one bonus catch (Gold, Golden Carp, or sunken loot) over 25 casts"
 
 	return "OK"

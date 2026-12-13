@@ -1,0 +1,83 @@
+extends RefCounted
+
+## Deterministic data-reference integrity suite.
+## Catches typos between hardcoded sim ID tables and JSON definitions in data/.
+
+const DataRegistryScript := preload("res://scripts/sim/DataRegistry.gd")
+const MerchantSystemScript := preload("res://scripts/sim/MerchantSystem.gd")
+const GameSessionScript := preload("res://scripts/sim/GameSession.gd")
+const AudioManagerScript := preload("res://scripts/ui/AudioManager.gd")
+
+
+func test_01_merchant_catalog_ids_exist_in_registry(_tree: SceneTree) -> String:
+	var reg: Object = DataRegistryScript.new()
+	reg.load_all()
+
+	for cid: String in MerchantSystemScript.CROP_IDS:
+		if reg.get_crop(cid).is_empty():
+			return "MerchantSystem.CROP_IDS contains unknown crop '%s'" % cid
+	for iid: String in MerchantSystemScript.INGREDIENT_IDS:
+		if reg.get_ingredient(iid).is_empty():
+			return "MerchantSystem.INGREDIENT_IDS contains unknown ingredient '%s'" % iid
+	for gid: String in MerchantSystemScript.GEAR_TYPE_IDS:
+		if reg.get_item_type(gid).is_empty():
+			return "MerchantSystem.GEAR_TYPE_IDS contains unknown item_type '%s'" % gid
+	for sid: String in MerchantSystemScript.SPELLBOOK_IDS:
+		if reg.get_item_type(sid).is_empty():
+			return "MerchantSystem.SPELLBOOK_IDS contains unknown spellbook '%s'" % sid
+
+	# Verify full 9-item Merchant Stock generates with zero dropped entries across multiple seeds/days
+	var session: Object = GameSessionScript.new()
+	for s: int in [101, 202, 303]:
+		session.start_new_game(s)
+		var stock: Array[Dictionary] = session.get_merchant_stock()
+		if stock.size() != 9:
+			return "Expected exactly 9 Merchant Stock items for seed %d (no silently dropped IDs), got %d" % [s, stock.size()]
+
+	return "OK"
+
+
+func test_02_enemy_and_companion_data_references_valid(_tree: SceneTree) -> String:
+	var reg: Object = DataRegistryScript.new()
+	reg.load_all()
+
+	for eid_var: Variant in reg.get_enemies().keys():
+		var edef: Dictionary = reg.get_enemy(String(eid_var))
+		var spath: String = String(edef.get("sprite", ""))
+		if not spath.is_empty() and not ResourceLoader.exists(spath):
+			return "Enemy '%s' references missing sprite: %s" % [String(eid_var), spath]
+		for loot_var: Variant in (edef.get("loot_table", []) as Array):
+			if not (loot_var is Dictionary):
+				continue
+			var loot: Dictionary = loot_var as Dictionary
+			if String(loot.get("kind", "item")) == "ingredient":
+				var iid: String = String(loot.get("ingredient_id", ""))
+				if reg.get_ingredient(iid).is_empty():
+					return "Enemy '%s' loot_table references unknown ingredient '%s'" % [String(eid_var), iid]
+			else:
+				var btid: String = String(loot.get("base_type_id", ""))
+				if reg.get_item_type(btid).is_empty():
+					return "Enemy '%s' loot_table references unknown item_type '%s'" % [String(eid_var), btid]
+
+	for cid_var: Variant in reg.get_companions().keys():
+		var cdef: Dictionary = reg.get_companion(String(cid_var))
+		var cpath: String = String(cdef.get("sprite", ""))
+		if not cpath.is_empty() and not ResourceLoader.exists(cpath):
+			return "Companion '%s' references missing sprite: %s" % [String(cid_var), cpath]
+
+	return "OK"
+
+
+func test_03_all_audio_sfx_files_exist(_tree: SceneTree) -> String:
+	var required_new: Array[String] = [
+		"coin", "dismantle", "spell_cast", "spell_heal",
+		"spell_blink", "bow_shot", "throw_knife", "party_bond",
+	]
+	for key: String in required_new:
+		if not AudioManagerScript.SFX_PATHS.has(key):
+			return "AudioManager.SFX_PATHS missing dedicated SFX '%s'" % key
+	for sfx_key: Variant in AudioManagerScript.SFX_PATHS.keys():
+		var path: String = String(AudioManagerScript.SFX_PATHS[sfx_key])
+		if not FileAccess.file_exists(path):
+			return "AudioManager SFX '%s' file missing on disk: %s" % [String(sfx_key), path]
+	return "OK"

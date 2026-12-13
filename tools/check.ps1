@@ -13,7 +13,8 @@ Runs three checks:
 Also runs `res://tests/capture_screenshots.gd` into `./screenshots`.
 #>
 param(
-    [switch]$Screenshots
+    [switch]$Screenshots,
+    [string]$Suite = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -81,7 +82,12 @@ try {
         exit 1
     }
 
-    & $godotBin --headless --path . --script res://tests/test_runner.gd
+    if ([string]::IsNullOrWhiteSpace($Suite)) {
+        & $godotBin --headless --path . --script res://tests/test_runner.gd
+    } else {
+        Write-Host "Filtering test suites matching: $Suite"
+        & $godotBin --headless --path . --script res://tests/test_runner.gd -- "--suite=$Suite"
+    }
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
     }

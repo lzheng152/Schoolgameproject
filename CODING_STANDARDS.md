@@ -7,6 +7,7 @@ Judgement-call standards enforced during `/code-review`. Mechanical checks (`cla
 - **Static typing:** Type all variables, parameters, and return values in GDScript (`Godot 4.7.2`).
 - **Simulation / UI boundary:** Keep game rules, math, and state mutations under `scripts/sim/`. Keep `scripts/ui/` focused on rendering, layout, and dispatching user intent to `GameSession`.
 - **Preload dependencies:** Reference UI and test scripts via `const Foo := preload("res://...")` so headless CLI runs stay independent of editor class-cache refreshes.
+- **State-transition completeness:** Any path that advances day/time (including rest and collapse) or mutates tile walkability/LOS (doors, building, chopping, mining) must resync dependent world systems (Traveling Merchant schedule, Fog of War visibility, Party positions).
 
 ## UI Layering & Input Discipline
 

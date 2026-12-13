@@ -6,6 +6,7 @@ extends RefCounted
 const DEFAULT_MAX_ACTIVE_PARTY: int = 2
 const VALID_STANCES: Array[String] = ["aggressive", "defensive", "passive"]
 const VALID_BOND_SLOTS: Array[String] = ["riding", "host"]
+const EQUIPMENT_SLOTS: Array[String] = ["weapon", "armor", "accessory"]
 const AGGRESSIVE_RANGE: int = 5
 const DEFENSIVE_LEASH: int = 2
 const CARDINAL_DIRS: Array[Vector2i] = [
@@ -112,6 +113,11 @@ func create_companion_from_def(def: Dictionary, spawn_pos: Vector2i) -> Dictiona
 		"description": String(def.get("description", "")),
 		"stance": stance,
 		"mountable": bool(def.get("mountable", false)),
+		"hostable": bool(def.get("hostable", false)),
+		"host_dv_bonus": int(def.get("host_dv_bonus", 0)),
+		"host_pv_bonus": int(def.get("host_pv_bonus", 0)),
+		"host_to_hit_bonus": int(def.get("host_to_hit_bonus", 0)),
+		"host_perception_bonus": int(def.get("host_perception_bonus", 0)),
 		"mount_carry_bonus": float(def.get("mount_carry_bonus", 0.0)),
 		"mount_intercept_chance": float(def.get("mount_intercept_chance", 0.0)),
 		"level": 1,
@@ -142,7 +148,11 @@ func create_companion_from_def(def: Dictionary, spawn_pos: Vector2i) -> Dictiona
 		"facing_x": 1,
 		"status_dazed": 0,
 		"status_asleep": 0,
-		"equipment": {},
+		"equipment": {
+			"weapon": {},
+			"armor": {},
+			"accessory": {},
+		},
 	}
 
 
@@ -257,9 +267,208 @@ func mount_companion(companion_id: String, player_pos: Vector2i) -> Dictionary:
 		return {"ok": false, "reason": "not_mountable"}
 	if bool(comp.get("downed", false)):
 		return {"ok": false, "reason": "companion_downed"}
+	if String(_bond_slots.get("host", "")) == companion_id:
+		return {"ok": false, "reason": "already_hosted"}
 	_bond_slots["riding"] = companion_id
 	comp["pos"] = player_pos
 	return {"ok": true, "companion": comp.duplicate(true)}
+
+
+func is_hosted() -> bool:
+	var host_id: String = String(_bond_slots.get("host", ""))
+	if host_id.is_empty() or not _roster.has(host_id):
+		return false
+	var comp: Dictionary = _roster[host_id] as Dictionary
+	return _active_ids.has(host_id) and not bool(comp.get("downed", false))
+
+
+func get_hosted_companion_id() -> String:
+	if not is_hosted():
+		return ""
+	return String(_bond_slots.get("host", ""))
+
+
+func get_hosted_companion() -> Dictionary:
+	var hid: String = get_hosted_companion_id()
+	if hid.is_empty():
+		return {}
+	return (_roster[hid] as Dictionary).duplicate(true)
+
+
+func is_companion_hosted(companion_id: String) -> bool:
+	return not companion_id.is_empty() and get_hosted_companion_id() == companion_id
+
+
+func is_companion_bonded(companion_id: String) -> bool:
+	return is_companion_mounted(companion_id) or is_companion_hosted(companion_id)
+
+
+func host_companion(companion_id: String, player_pos: Vector2i) -> Dictionary:
+	if not _roster.has(companion_id):
+		return {"ok": false, "reason": "not_recruited"}
+	if not _active_ids.has(companion_id):
+		return {"ok": false, "reason": "not_in_party"}
+	var comp: Dictionary = _roster[companion_id] as Dictionary
+	if not bool(comp.get("hostable", false)):
+		return {"ok": false, "reason": "not_hostable"}
+	if bool(comp.get("downed", false)):
+		return {"ok": false, "reason": "companion_downed"}
+	if String(_bond_slots.get("riding", "")) == companion_id:
+		return {"ok": false, "reason": "already_mounted"}
+	_bond_slots["host"] = companion_id
+	comp["pos"] = player_pos
+	return {"ok": true, "companion": comp.duplicate(true)}
+
+
+func detach_host(place_pos: Vector2i) -> Dictionary:
+	var host_id: String = String(_bond_slots.get("host", ""))
+	if host_id.is_empty():
+		return {"ok": false, "reason": "not_hosted"}
+	_bond_slots["host"] = ""
+	var comp_name: String = host_id
+	if _roster.has(host_id):
+		var comp: Dictionary = _roster[host_id] as Dictionary
+		comp["pos"] = place_pos
+		comp_name = String(comp.get("name", host_id))
+	return {"ok": true, "companion_id": host_id, "name": comp_name, "pos": place_pos}
+
+
+func get_host_bonuses() -> Dictionary:
+	if not is_hosted():
+		return {
+			"dv": 0,
+			"pv": 0,
+			"to_hit": 0,
+			"perception": 0,
+			"companion_id": "",
+			"companion_name": "",
+		}
+	var hid: String = get_hosted_companion_id()
+	var comp: Dictionary = _roster[hid] as Dictionary
+	return {
+		"dv": int(comp.get("host_dv_bonus", 0)),
+		"pv": int(comp.get("host_pv_bonus", 0)),
+		"to_hit": int(comp.get("host_to_hit_bonus", 0)),
+		"perception": int(comp.get("host_perception_bonus", 0)),
+		"companion_id": hid,
+		"companion_name": String(comp.get("name", hid)),
+	}
+
+
+static func _normalize_equipment_dict(raw_eq: Variant) -> Dictionary:
+	var eq: Dictionary = {
+		"weapon": {},
+		"armor": {},
+		"accessory": {},
+	}
+	if raw_eq is Dictionary:
+		for slot: String in EQUIPMENT_SLOTS:
+			var raw_item: Variant = (raw_eq as Dictionary).get(slot, {})
+			if raw_item is Dictionary and not (raw_item as Dictionary).is_empty():
+				eq[slot] = (raw_item as Dictionary).duplicate(true)
+	return eq
+
+
+static func can_companion_equip_item(item: Dictionary) -> Dictionary:
+	if item.is_empty():
+		return {"ok": false, "reason": "not_found"}
+	var slot: String = String(item.get("equip_slot", ""))
+	if slot.is_empty() or slot not in EQUIPMENT_SLOTS:
+		return {"ok": false, "reason": "not_equippable"}
+	if bool(item.get("ranged", false)) or bool(item.get("consumes_self", false)) or String(item.get("category", "")) == "ammo":
+		return {"ok": false, "reason": "ranged_not_supported"}
+	return {"ok": true, "slot": slot}
+
+
+func get_companion_equipment(companion_id: String) -> Dictionary:
+	if not _roster.has(companion_id):
+		return _normalize_equipment_dict({})
+	var comp: Dictionary = _roster[companion_id] as Dictionary
+	return _normalize_equipment_dict(comp.get("equipment", {}))
+
+
+func equip_item(companion_id: String, item: Dictionary) -> Dictionary:
+	if not _roster.has(companion_id):
+		return {"ok": false, "reason": "not_recruited"}
+	var check: Dictionary = can_companion_equip_item(item)
+	if not bool(check.get("ok", false)):
+		return check
+	var slot: String = String(check["slot"])
+	var comp: Dictionary = _roster[companion_id] as Dictionary
+	var eq: Dictionary = _normalize_equipment_dict(comp.get("equipment", {}))
+	var prev: Dictionary = (eq.get(slot, {}) as Dictionary).duplicate(true)
+	eq[slot] = item.duplicate(true)
+	comp["equipment"] = eq
+	return {
+		"ok": true,
+		"companion_id": companion_id,
+		"companion_name": String(comp.get("name", companion_id)),
+		"slot": slot,
+		"equipped": (eq[slot] as Dictionary).duplicate(true),
+		"unequipped": prev,
+	}
+
+
+func unequip_slot(companion_id: String, slot: String) -> Dictionary:
+	if not _roster.has(companion_id):
+		return {"ok": false, "reason": "not_recruited"}
+	if slot not in EQUIPMENT_SLOTS:
+		return {"ok": false, "reason": "invalid_slot"}
+	var comp: Dictionary = _roster[companion_id] as Dictionary
+	var eq: Dictionary = _normalize_equipment_dict(comp.get("equipment", {}))
+	var prev: Dictionary = (eq.get(slot, {}) as Dictionary).duplicate(true)
+	if prev.is_empty():
+		return {"ok": false, "reason": "slot_empty"}
+	eq[slot] = {}
+	comp["equipment"] = eq
+	return {
+		"ok": true,
+		"companion_id": companion_id,
+		"companion_name": String(comp.get("name", companion_id)),
+		"slot": slot,
+		"unequipped": prev,
+	}
+
+
+func get_companion_effective_stats(companion_id: String) -> Dictionary:
+	if not _roster.has(companion_id):
+		return {}
+	var comp: Dictionary = _roster[companion_id] as Dictionary
+	var eq: Dictionary = _normalize_equipment_dict(comp.get("equipment", {}))
+	var dv_bonus: int = 0
+	var pv_bonus: int = 0
+	var pen_bonus: int = 0
+	for slot: String in EQUIPMENT_SLOTS:
+		var it: Dictionary = eq.get(slot, {}) as Dictionary
+		if it.is_empty():
+			continue
+		dv_bonus += int(it.get("dv", 0))
+		pv_bonus += int(it.get("pv", 0))
+		pen_bonus += int(it.get("pen", 0))
+	var dice_count: int = int(comp.get("dice_count", 1))
+	var dice_sides: int = int(comp.get("dice_sides", 6))
+	var dice_bonus: int = int(comp.get("dice_bonus", 1))
+	var weapon: Dictionary = eq.get("weapon", {}) as Dictionary
+	if not weapon.is_empty():
+		dice_count = maxi(1, int(weapon.get("dice_count", dice_count)))
+		dice_sides = maxi(2, int(weapon.get("dice_sides", dice_sides)))
+		dice_bonus = int(weapon.get("dice_bonus", dice_bonus))
+	var dice_str: String = "%dd%d%s" % [
+		dice_count,
+		dice_sides,
+		"+%d" % dice_bonus if dice_bonus > 0 else (str(dice_bonus) if dice_bonus < 0 else ""),
+	]
+	return {
+		"to_hit": int(comp.get("to_hit", 12)),
+		"dv": int(comp.get("dv", 8)) + dv_bonus,
+		"pv": int(comp.get("pv", 4)) + pv_bonus,
+		"pen": int(comp.get("pen", 1)) + pen_bonus,
+		"dice_count": dice_count,
+		"dice_sides": dice_sides,
+		"dice_bonus": dice_bonus,
+		"dice_str": dice_str,
+		"perception": int(comp.get("perception", 6)),
+	}
 
 
 func dismount(place_pos: Vector2i) -> Dictionary:
@@ -307,12 +516,16 @@ func apply_damage(companion_id: String, amount: int) -> Dictionary:
 	comp["hp"] = new_hp
 	var became_downed: bool = false
 	var auto_dismounted: bool = false
+	var auto_unhosted: bool = false
 	if new_hp <= 0 and not bool(comp.get("downed", false)):
 		comp["downed"] = true
 		became_downed = true
 		if String(_bond_slots.get("riding", "")) == companion_id:
 			_bond_slots["riding"] = ""
 			auto_dismounted = true
+		if String(_bond_slots.get("host", "")) == companion_id:
+			_bond_slots["host"] = ""
+			auto_unhosted = true
 	return {
 		"ok": true,
 		"companion_id": companion_id,
@@ -323,6 +536,7 @@ func apply_damage(companion_id: String, amount: int) -> Dictionary:
 		"downed": bool(comp.get("downed", false)),
 		"became_downed": became_downed,
 		"auto_dismounted": auto_dismounted,
+		"auto_unhosted": auto_unhosted,
 	}
 
 
@@ -415,19 +629,20 @@ func build_combatant_dict(companion_id: String, elevation: int) -> Dictionary:
 	if not _roster.has(companion_id):
 		return {}
 	var comp: Dictionary = _roster[companion_id] as Dictionary
+	var eff: Dictionary = get_companion_effective_stats(companion_id)
 	return {
 		"name": String(comp.get("name", companion_id)),
 		"combatant_kind": "companion",
 		"companion_id": companion_id,
-		"to_hit": int(comp.get("to_hit", 12)),
-		"dv": int(comp.get("dv", 8)),
-		"pv": int(comp.get("pv", 4)),
-		"pen": int(comp.get("pen", 1)),
-		"dice_count": int(comp.get("dice_count", 1)),
-		"dice_sides": int(comp.get("dice_sides", 6)),
-		"dice_bonus": int(comp.get("dice_bonus", 1)),
+		"to_hit": int(eff.get("to_hit", 12)),
+		"dv": int(eff.get("dv", 8)),
+		"pv": int(eff.get("pv", 4)),
+		"pen": int(eff.get("pen", 1)),
+		"dice_count": int(eff.get("dice_count", 1)),
+		"dice_sides": int(eff.get("dice_sides", 6)),
+		"dice_bonus": int(eff.get("dice_bonus", 1)),
 		"damage_bonus": 0,
-		"perception": int(comp.get("perception", 6)),
+		"perception": int(eff.get("perception", 6)),
 		"elevation": elevation,
 		"dazed": int(comp.get("status_dazed", 0)) > 0,
 		"asleep": int(comp.get("status_asleep", 0)) > 0,
@@ -467,7 +682,7 @@ func evaluate_pre_hit_redirect(
 	if String(defender.get("name", "")) != "Player":
 		return {}
 	for cid: String in _active_ids:
-		if not _roster.has(cid) or is_companion_mounted(cid):
+		if not _roster.has(cid) or is_companion_bonded(cid):
 			continue
 		var comp: Dictionary = _roster[cid] as Dictionary
 		if bool(comp.get("downed", false)):
@@ -507,7 +722,7 @@ func evaluate_post_mitigation_absorb(
 			continue
 		var cpos: Vector2i = comp.get("pos", Vector2i.ZERO)
 		var dist: int = absi(cpos.x - player_pos.x) + absi(cpos.y - player_pos.y)
-		if dist <= 1:
+		if is_companion_hosted(cid) or dist <= 1:
 			var absorbed: int = clampi(int(round(float(mitigated_damage) * ratio)), 1, mitigated_damage - 1)
 			var remaining: int = maxi(1, mitigated_damage - absorbed)
 			return {
@@ -643,7 +858,7 @@ func to_dict() -> Dictionary:
 	}
 
 
-func from_dict(data: Dictionary) -> void:
+func from_dict(data: Dictionary, inventory_manager: Object = null) -> void:
 	clear()
 	if data.is_empty():
 		return
@@ -676,6 +891,18 @@ func from_dict(data: Dictionary) -> void:
 			comp["perception"] = int(comp.get("perception", 6))
 			comp["status_dazed"] = int(comp.get("status_dazed", 0))
 			comp["status_asleep"] = int(comp.get("status_asleep", 0))
+			comp["hostable"] = bool(comp.get("hostable", false))
+			comp["host_dv_bonus"] = int(comp.get("host_dv_bonus", 0))
+			comp["host_pv_bonus"] = int(comp.get("host_pv_bonus", 0))
+			comp["host_to_hit_bonus"] = int(comp.get("host_to_hit_bonus", 0))
+			comp["host_perception_bonus"] = int(comp.get("host_perception_bonus", 0))
+			var norm_eq: Dictionary = _normalize_equipment_dict(comp.get("equipment", {}))
+			if inventory_manager != null:
+				for slot: String in EQUIPMENT_SLOTS:
+					var eq_item: Dictionary = norm_eq.get(slot, {}) as Dictionary
+					if not eq_item.is_empty():
+						norm_eq[slot] = inventory_manager.normalize_item(eq_item)
+			comp["equipment"] = norm_eq
 			_roster[cid] = comp
 
 	var raw_active: Variant = data.get("active_ids", [])

@@ -26,6 +26,14 @@ const SFX_PATHS: Dictionary = {
 	"build": "res://assets/audio/build.wav",
 	"door": "res://assets/audio/door.wav",
 	"save": "res://assets/audio/save.wav",
+	"coin": "res://assets/audio/coin.wav",
+	"dismantle": "res://assets/audio/dismantle.wav",
+	"spell_cast": "res://assets/audio/spell_cast.wav",
+	"spell_heal": "res://assets/audio/spell_heal.wav",
+	"spell_blink": "res://assets/audio/spell_blink.wav",
+	"bow_shot": "res://assets/audio/bow_shot.wav",
+	"throw_knife": "res://assets/audio/throw_knife.wav",
+	"party_bond": "res://assets/audio/party_bond.wav",
 }
 
 var _streams: Dictionary = {}

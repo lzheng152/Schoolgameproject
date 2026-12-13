@@ -237,13 +237,20 @@ func _draw() -> void:
 	var reg: Object = _session.get_registry()
 	var tiles_def: Dictionary = reg.get_tiles()
 
+	const FOG_UNEXPLORED_COLOR: Color = Color(0.05, 0.06, 0.09, 1.0)
+	const FOG_SHROUD_OVERLAY: Color = Color(0.06, 0.08, 0.13, 0.56)
+
 	for y: int in range(map_size.y):
 		for x: int in range(map_size.x):
 			var pos: Vector2i = Vector2i(x, y)
+			var rect: Rect2 = Rect2(Vector2(float(x * TILE_SIZE), float(y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+			var vis: int = int(_session.get_tile_visibility(pos))
+			if vis == 0:
+				draw_rect(rect, FOG_UNEXPLORED_COLOR)
+				continue
 			var tile: Dictionary = _session.get_tile(pos)
 			var tile_id: String = String(tile.get("tile_id", "grass"))
 			var elev: int = int(tile.get("elevation", 0))
-			var rect: Rect2 = Rect2(Vector2(float(x * TILE_SIZE), float(y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 
 			var tex_path: String = String(tiles_def.get(tile_id, {}).get("texture", ""))
 			var tex: Texture2D = _textures.get(tex_path, null) as Texture2D
@@ -264,6 +271,8 @@ func _draw() -> void:
 		var crops_def: Dictionary = reg.get_crops()
 		for plot: Dictionary in _session.get_crops():
 			var cpos: Vector2i = plot.get("pos", Vector2i.ZERO)
+			if int(_session.get_tile_visibility(cpos)) == 0:
+				continue
 			var crect: Rect2 = Rect2(Vector2(float(cpos.x * TILE_SIZE), float(cpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 			var cid: String = String(plot.get("crop_id", ""))
 			var stage: int = int(plot.get("stage", 0))
@@ -287,6 +296,8 @@ func _draw() -> void:
 	if not bool(_session.is_in_dungeon()):
 		for fl: Dictionary in _session.get_structure_floors():
 			var fpos: Vector2i = fl.get("pos", Vector2i.ZERO)
+			if int(_session.get_tile_visibility(fpos)) == 0:
+				continue
 			var frect: Rect2 = Rect2(Vector2(float(fpos.x * TILE_SIZE), float(fpos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 			var ftex: Texture2D = _textures.get(String(fl.get("texture", "")), null) as Texture2D
 			if ftex != null:
@@ -296,6 +307,8 @@ func _draw() -> void:
 
 		for obj: Dictionary in _session.get_structure_objects():
 			var opos: Vector2i = obj.get("pos", Vector2i.ZERO)
+			if int(_session.get_tile_visibility(opos)) == 0:
+				continue
 			var orect: Rect2 = Rect2(Vector2(float(opos.x * TILE_SIZE), float(opos.y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
 			var use_open: bool = String(obj.get("interactive", "")) == "toggle_door" and bool(obj.get("is_open", false))
 			var tpath: String = String(obj.get("texture_open", "")) if use_open else String(obj.get("texture", ""))
@@ -305,6 +318,14 @@ func _draw() -> void:
 			else:
 				draw_rect(orect.grow(-3.0), Color(0.65, 0.45, 0.25, 1.0))
 
+	# Dim explored-but-Shrouded tiles (terrain, crops, structures) under Fog of War
+	for y: int in range(map_size.y):
+		for x: int in range(map_size.x):
+			var sp: Vector2i = Vector2i(x, y)
+			if int(_session.get_tile_visibility(sp)) == 1:
+				var srect: Rect2 = Rect2(Vector2(float(x * TILE_SIZE), float(y * TILE_SIZE)), Vector2(float(TILE_SIZE), float(TILE_SIZE)))
+				draw_rect(srect, FOG_SHROUD_OVERLAY)
+
 	# Sync visual animation states (hop, facing, dungeon switch) and draw Y-sorted entities + player
 	_sync_entity_visuals(false)
 	var auto_state: Dictionary = _session.get_auto_combat_state()
@@ -312,6 +333,8 @@ func _draw() -> void:
 	var draw_list: Array[Dictionary] = []
 	for ent: Dictionary in _session.get_entities():
 		var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
+		if int(_session.get_tile_visibility(epos)) < 2:
+			continue
 		draw_list.append({
 			"is_player": false,
 			"y": epos.y,
@@ -352,6 +375,17 @@ func _draw() -> void:
 				_draw_entity_sprite(PLAYER_VIS_KEY, player_pos, ptex, Color(0.25, 0.65, 0.95, 1.0), -6.0, false, Color.WHITE)
 			else:
 				_draw_entity_sprite(PLAYER_VIS_KEY, player_pos, ptex, Color(0.25, 0.65, 0.95, 1.0))
+			if bool(_session.is_hosted()):
+				var host_comp: Dictionary = _session.get_hosted_companion()
+				var hpath: String = String(host_comp.get("sprite", ""))
+				var htex: Texture2D = _textures.get(hpath, null) as Texture2D
+				if htex == null and not hpath.is_empty():
+					htex = _load_texture(hpath)
+					_textures[hpath] = htex
+				if htex != null:
+					var h_origin: Vector2 = Vector2(float(player_pos.x * TILE_SIZE) + 12.0, float(player_pos.y * TILE_SIZE) + (-16.0 if bool(_session.is_mounted()) else -10.0))
+					var h_size: Vector2 = Vector2(float(TILE_SIZE) * 0.65, float(TILE_SIZE) * 0.65)
+					draw_texture_rect(htex, Rect2(h_origin, h_size), false, Color.WHITE)
 		else:
 			var ent: Dictionary = item["ent"] as Dictionary
 			var epos: Vector2i = ent.get("pos", Vector2i.ZERO)
