@@ -115,11 +115,27 @@ static func serialize_map(map_data: Dictionary) -> Dictionary:
 				e["pos"] = vec2i_to_array(array_to_vec2i(e["pos"]))
 			entities_out.append(e)
 
+	var raw_tint: Variant = map_data.get("ambient_tint", [1.0, 1.0, 1.0, 1.0])
+	var tint_out: Array[float] = [1.0, 1.0, 1.0, 1.0]
+	if raw_tint is Array and (raw_tint as Array).size() >= 4:
+		var ta: Array = raw_tint as Array
+		tint_out = [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
+
 	return {
 		"width": width,
 		"height": height,
 		"tiles": tiles_out,
 		"entities": entities_out,
+		"is_dungeon": bool(map_data.get("is_dungeon", false)),
+		"dungeon_id": String(map_data.get("dungeon_id", "")),
+		"dungeon_name": String(map_data.get("dungeon_name", "")),
+		"depth": int(map_data.get("depth", 0)),
+		"floor_name": String(map_data.get("floor_name", "")),
+		"ambient_tint": tint_out,
+		"stairs_up_pos": vec2i_to_array(array_to_vec2i(map_data.get("stairs_up_pos", [-1, -1]), Vector2i(-1, -1))),
+		"stairs_down_pos": vec2i_to_array(array_to_vec2i(map_data.get("stairs_down_pos", [-1, -1]), Vector2i(-1, -1))),
+		"chest_pos": vec2i_to_array(array_to_vec2i(map_data.get("chest_pos", [-1, -1]), Vector2i(-1, -1))),
+		"return_portal_pos": vec2i_to_array(array_to_vec2i(map_data.get("return_portal_pos", [-1, -1]), Vector2i(-1, -1))),
 	}
 
 
@@ -144,11 +160,27 @@ static func deserialize_map(raw_map: Dictionary) -> Dictionary:
 			if ent_var is Dictionary:
 				entities_out.append(_normalize_entity(ent_var as Dictionary))
 
+	var raw_tint: Variant = raw_map.get("ambient_tint", [1.0, 1.0, 1.0, 1.0])
+	var tint_out: Array[float] = [1.0, 1.0, 1.0, 1.0]
+	if raw_tint is Array and (raw_tint as Array).size() >= 4:
+		var ta: Array = raw_tint as Array
+		tint_out = [float(ta[0]), float(ta[1]), float(ta[2]), float(ta[3])]
+
 	return {
 		"width": width,
 		"height": height,
 		"tiles": tiles_out,
 		"entities": entities_out,
+		"is_dungeon": bool(raw_map.get("is_dungeon", false)),
+		"dungeon_id": String(raw_map.get("dungeon_id", "")),
+		"dungeon_name": String(raw_map.get("dungeon_name", "")),
+		"depth": int(raw_map.get("depth", 0)),
+		"floor_name": String(raw_map.get("floor_name", "")),
+		"ambient_tint": tint_out,
+		"stairs_up_pos": array_to_vec2i(raw_map.get("stairs_up_pos", [-1, -1]), Vector2i(-1, -1)),
+		"stairs_down_pos": array_to_vec2i(raw_map.get("stairs_down_pos", [-1, -1]), Vector2i(-1, -1)),
+		"chest_pos": array_to_vec2i(raw_map.get("chest_pos", [-1, -1]), Vector2i(-1, -1)),
+		"return_portal_pos": array_to_vec2i(raw_map.get("return_portal_pos", [-1, -1]), Vector2i(-1, -1)),
 	}
 
 

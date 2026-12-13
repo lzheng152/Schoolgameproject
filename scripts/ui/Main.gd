@@ -41,6 +41,7 @@ var _weight_label: Label = null
 
 # Minimap & Clock HUD refs
 var _minimap: Control = null
+var _minimap_header_label: Label = null
 var _day_turn_label: Label = null
 var _biome_label: Label = null
 var _coords_label: Label = null
@@ -151,16 +152,16 @@ func _build_hud_widgets() -> void:
 	_build_hover_content(hover_body)
 	_register_hud_widget(hover_w)
 
-	# 3. Top-Right: Live Minimap (128x128 pixel-crisp Overworld/Dungeon map)
+	# 3. Top-Right: Live Minimap (128x128 pixel-crisp Overworld/Dungeon map + header)
 	var minimap_w: PanelContainer = HudWidgetFrame.new()
-	var minimap_body: VBoxContainer = minimap_w.setup("minimap", "Minimap", Vector2(1124, 10), Vector2(146, 146), false, true)
+	var minimap_body: VBoxContainer = minimap_w.setup("minimap", "Minimap", Vector2(1108, 10), Vector2(162, 160), false, true)
 	_hud_widgets_layer.add_child(minimap_w)
 	_build_minimap_content(minimap_body)
 	_register_hud_widget(minimap_w)
 
 	# 4. Top-Right (below Minimap): World Clock & Biome
 	var clock_w: PanelContainer = HudWidgetFrame.new()
-	var clock_body: VBoxContainer = clock_w.setup("clock", "Clock & Biome", Vector2(1040, 162), Vector2(230, 62), false, true)
+	var clock_body: VBoxContainer = clock_w.setup("clock", "Clock & Biome", Vector2(1040, 176), Vector2(230, 62), false, true)
 	_hud_widgets_layer.add_child(clock_w)
 	_build_clock_content(clock_body)
 	_register_hud_widget(clock_w)
@@ -270,6 +271,17 @@ func _build_hover_content(parent: VBoxContainer) -> void:
 
 
 func _build_minimap_content(parent: VBoxContainer) -> void:
+	parent.add_theme_constant_override("separation", 2)
+	_minimap_header_label = Label.new()
+	_minimap_header_label.text = "Overworld"
+	_minimap_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_minimap_header_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_minimap_header_label.custom_minimum_size = Vector2(144, 14)
+	_minimap_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MinimalistTheme.style_label(_minimap_header_label, 10, "accent")
+	parent.add_child(_minimap_header_label)
+	_register_unique_node(_minimap_header_label, "MinimapHeaderLabel")
+
 	_minimap = MinimapWidget.new()
 	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	parent.add_child(_minimap)
@@ -1755,7 +1767,7 @@ func _sync_all_views() -> void:
 
 func _update_night_tint() -> void:
 	if bool(_session.is_in_dungeon()):
-		_night_modulate.color = DUNGEON_MODULATE
+		_night_modulate.color = _session.get_active_ambient_tint()
 		return
 	var time_state: Dictionary = _session.get_time_state()
 	var strength: float = float(time_state.get("night_tint_strength", 0.0))
@@ -1828,9 +1840,19 @@ func _update_hud() -> void:
 	]
 
 	var ppos: Vector2i = _session.get_player_pos()
-	var biome_name: String = _session.get_biome_display_name(ppos)
 	var elev: int = _session.get_elevation_at(ppos)
-	_biome_label.text = "%s (Elev %d)" % [biome_name, elev]
+	if bool(_session.is_in_dungeon()):
+		var dname: String = _session.get_active_dungeon_name()
+		if dname.is_empty():
+			dname = _session.get_biome_display_name(ppos)
+		_biome_label.text = "%s • Depth %d (Elev %d)" % [
+			dname,
+			_session.get_active_dungeon_depth(),
+			elev,
+		]
+	else:
+		var biome_name: String = _session.get_biome_display_name(ppos)
+		_biome_label.text = "%s (Elev %d)" % [biome_name, elev]
 	_coords_label.text = "Pos (%d, %d) • Seed %d" % [ppos.x, ppos.y, _session.get_world_seed()]
 
 	if _merchant_status_label != null:
@@ -1844,6 +1866,8 @@ func _update_hud() -> void:
 
 	if _minimap != null:
 		_minimap.call("refresh")
+		if _minimap_header_label != null:
+			_minimap_header_label.text = String(_minimap.call("get_header_text"))
 
 	_refresh_hotbar()
 	_refresh_party_widget()

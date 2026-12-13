@@ -81,3 +81,43 @@ func test_03_all_audio_sfx_files_exist(_tree: SceneTree) -> String:
 		if not FileAccess.file_exists(path):
 			return "AudioManager SFX '%s' file missing on disk: %s" % [String(sfx_key), path]
 	return "OK"
+
+
+func test_04_dungeon_catalog_and_tile_textures_valid(_tree: SceneTree) -> String:
+	var reg: Object = DataRegistryScript.new()
+	if not reg.load_all():
+		return "DataRegistry.load_all() failed"
+
+	for tid_var: Variant in reg.get_tiles().keys():
+		var tdef: Dictionary = reg.get_tile_def(String(tid_var))
+		var tpath: String = String(tdef.get("texture", ""))
+		if not tpath.is_empty() and not ResourceLoader.exists(tpath):
+			return "Tile '%s' references missing texture: %s" % [String(tid_var), tpath]
+
+	var dungeons: Dictionary = reg.get_dungeons()
+	if dungeons.is_empty():
+		return "Dungeons catalog is empty"
+	for did_var: Variant in dungeons.keys():
+		var ddef: Dictionary = reg.get_dungeon(String(did_var))
+		var floors_var: Variant = ddef.get("floors", [])
+		if not (floors_var is Array) or (floors_var as Array).is_empty():
+			return "Dungeon '%s' has no floors" % String(did_var)
+		for f_var: Variant in (floors_var as Array):
+			if not (f_var is Dictionary):
+				return "Dungeon '%s' contains non-Dictionary floor" % String(did_var)
+			var f: Dictionary = f_var as Dictionary
+			var biome_id: String = String(f.get("biome", ""))
+			if reg.get_biome(biome_id).is_empty():
+				return "Dungeon '%s' depth %d references unknown biome '%s'" % [String(did_var), int(f.get("depth", 0)), biome_id]
+			for eid_var: Variant in (f.get("enemy_pool", []) as Array):
+				var eid: String = String(eid_var)
+				if reg.get_enemy(eid).is_empty():
+					return "Dungeon '%s' depth %d references unknown enemy '%s'" % [String(did_var), int(f.get("depth", 0)), eid]
+			for mat_var: Variant in (f.get("ore_veins", []) as Array):
+				var mat: String = String(mat_var)
+				if reg.get_material(mat).is_empty():
+					return "Dungeon '%s' depth %d references unknown ore material '%s'" % [String(did_var), int(f.get("depth", 0)), mat]
+			var boss_id: String = String(f.get("boss_id", ""))
+			if not boss_id.is_empty() and reg.get_enemy(boss_id).is_empty():
+				return "Dungeon '%s' depth %d references unknown boss_id '%s'" % [String(did_var), int(f.get("depth", 0)), boss_id]
+	return "OK"

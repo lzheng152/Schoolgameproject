@@ -1,0 +1,67 @@
+{
+  "dungeons": [
+    {
+      "id": "underground_cavern",
+      "display_name": "Underground Cavern",
+      "reset_policy": "on_clear",
+      "floors": [
+        {
+          "depth": 1,
+          "name": "Shallow Cavern",
+          "biome": "underground_cavern",
+          "width": 20,
+          "height": 20,
+          "ambient_tint": [0.82, 0.84, 0.94, 1.0],
+          "enemy_pool": [
+            "forest_slime",
+            "goblin_raider",
+            "cave_bat",
+            "dungeon_skeleton",
+            "cave_golem"
+          ],
+          "enemy_count": 8,
+          "ore_veins": ["iron", "iron", "silver", "silver", "mithril"],
+          "chest_tier": "shallow",
+          "layout_type": "quadrant_rooms",
+          "boss_id": ""
+        },
+        {
+          "depth": 2,
+          "name": "Deep Mines",
+          "biome": "underground_cavern",
+          "width": 22,
+          "height": 22,
+          "ambient_tint": [0.74, 0.76, 0.90, 1.0],
+          "enemy_pool": [
+            "goblin_raider",
+            "cave_bat",
+            "dungeon_skeleton",
+            "cave_golem"
+          ],
+          "enemy_count": 9,
+          "ore_veins": ["iron", "silver", "silver", "mithril", "mithril"],
+          "chest_tier": "deep",
+          "layout_type": "quadrant_rooms",
+          "boss_id": ""
+        },
+        {
+          "depth": 3,
+          "name": "Abyssal Sanctum",
+          "biome": "underground_cavern",
+          "width": 22,
+          "height": 22,
+          "ambient_tint": [0.66, 0.68, 0.86, 1.0],
+          "enemy_pool": [
+            "dungeon_skeleton",
+            "cave_golem"
+          ],
+          "enemy_count": 6,
+          "ore_veins": ["silver", "silver", "mithril", "mithril", "mithril"],
+          "chest_tier": "sanctum",
+          "layout_type": "sanctum",
+          "boss_id": ""
+        }
+      ]
+    }
+  ]
+}

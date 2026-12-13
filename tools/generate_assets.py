@@ -556,6 +556,24 @@ def gen_dungeon_stairs_up() -> List[List[Color]]:
     return c
 
 
+def gen_dungeon_stairs_down() -> List[List[Color]]:
+    c = gen_cavern_floor()
+    # Dark-tinted stone rim matching cavern masonry
+    fill_rect(c, 4, 4, 24, 24, (54, 52, 66, 255))
+    fill_rect(c, 6, 6, 20, 20, (32, 30, 44, 255))
+    # Descending stone steps narrowing into cool abyssal depth
+    for i in range(4):
+        y = 7 + i * 4
+        inset = 8 + i
+        width = 16 - i * 2
+        shade = 148 - i * 26
+        fill_rect(c, inset, y, width, 3, (shade - 10, shade - 6, shade + 12, 255))
+    # Deep indigo/cyan abyssal pit at bottom of stairwell
+    fill_rect(c, 11, 22, 10, 4, (16, 20, 36, 255))
+    fill_rect(c, 12, 23, 8, 2, (36, 64, 96, 255))
+    return c
+
+
 def gen_treasure_chest() -> List[List[Color]]:
     c = gen_cavern_floor()
     fill_rect(c, 5, 10, 22, 16, (124, 76, 36, 255))
@@ -736,6 +754,7 @@ def generate_all(include_sprites: bool = False) -> None:
         "cavern_ledge.png": gen_cavern_ledge(),
         "cavern_wall.png": gen_cavern_wall(),
         "dungeon_stairs_up.png": gen_dungeon_stairs_up(),
+        "dungeon_stairs_down.png": gen_dungeon_stairs_down(),
         "treasure_chest.png": gen_treasure_chest(),
         "treasure_chest_open.png": gen_treasure_chest_open(),
         "crop_wheat_0.png": gen_crop_wheat(0),

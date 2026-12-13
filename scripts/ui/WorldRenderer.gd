@@ -25,7 +25,7 @@ var _targeting_aoe_tiles: Array[Vector2i] = []
 var _targeting_target_pos: Vector2i = Vector2i(-1, -1)
 var _targeting_los_clear: bool = true
 var _anim_time: float = 0.0
-var _last_in_dungeon: bool = false
+var _last_map_id: String = ""
 var _entity_visuals: Dictionary = {}
 
 
@@ -85,7 +85,7 @@ func world_to_tile(world_pos: Vector2) -> Vector2i:
 func bind_session(session: Object) -> void:
 	_session = session
 	_entity_visuals.clear()
-	_last_in_dungeon = bool(_session.is_in_dungeon()) if _session != null else false
+	_last_map_id = String(_session.get_active_map_id()) if _session != null else ""
 	_preload_textures()
 	_sync_entity_visuals(true)
 	queue_redraw()
@@ -496,9 +496,9 @@ func _entity_vis_key(ent: Dictionary) -> String:
 func _sync_entity_visuals(snap: bool) -> void:
 	if _session == null:
 		return
-	var cur_dungeon: bool = bool(_session.is_in_dungeon())
-	if cur_dungeon != _last_in_dungeon:
-		_last_in_dungeon = cur_dungeon
+	var cur_map_id: String = String(_session.get_active_map_id())
+	if cur_map_id != _last_map_id:
+		_last_map_id = cur_map_id
 		_entity_visuals.clear()
 		snap = true
 

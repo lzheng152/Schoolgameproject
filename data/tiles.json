@@ -103,6 +103,12 @@
       "texture": "res://assets/tiles/dungeon_stairs_up.png"
     },
     {
+      "id": "dungeon_stairs_down",
+      "display_name": "Cavern Stairs Down",
+      "walkable": true,
+      "texture": "res://assets/tiles/dungeon_stairs_down.png"
+    },
+    {
       "id": "treasure_chest",
       "display_name": "Ancient Treasure Chest",
       "walkable": false,
