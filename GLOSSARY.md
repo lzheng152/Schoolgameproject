@@ -145,3 +145,33 @@ _Avoid_: Night mob, night spawn, nocturnal monster
 **Camp Raid**:
 A periodic night-time assault every third night starting Day 3 in which raiders march toward the player's homestead camp.
 _Avoid_: Base attack, siege, wave event
+
+## Dungeons & Bosses
+
+**Dungeon**:
+A named multi-floor underground site entered from the Overworld, containing progressively tougher **Floors** and culminating in a **Boss** encounter.
+_Avoid_: Instance, cave, nefia, zone
+
+**Floor**:
+A single level inside a **Dungeon**, identified by depth, persistent during an expedition, and connected to neighboring levels by stairs.
+_Avoid_: Level, stage, layer, room
+
+**Boss**:
+A unique multi-phase guardian stationed on a **Dungeon**'s deepest **Floor**, featuring telegraphed special attacks and a dedicated health bar.
+_Avoid_: Miniboss, elite, champion, final mob
+
+**Return Portal**:
+A surface exit unlocked in the **Boss** chamber upon defeat that brings the **Party** straight back to the **Dungeon**'s Overworld entrance.
+_Avoid_: Escape rope, teleporter, warp pad, fast travel
+
+**Telegraph**:
+A one-turn ground warning highlighting the exact tiles a **Boss**'s special attack will strike on the following turn.
+_Avoid_: AoE indicator, danger zone, cast preview
+
+**Boss Reward Chest**:
+A locked chest in the **Boss** chamber that unlocks upon defeating the **Boss** to award a **Class Set** and display the dungeon clear summary.
+_Avoid_: Boss loot box, victory chest, clear cache
+
+**Class Set**:
+A cohesive three-piece set of high-tier equipment (weapon, armor, and accessory) tailored to a **Class** and rolled from a weighted **Boss** reward table upon clearing a **Dungeon**.
+_Avoid_: Starter kit, tier set, boss bundle, relic set
