@@ -2,6 +2,11 @@
 
 A 2D top-down sandbox survival roguelike RPG inspired by *Elin*, built in **Godot 4.7.2** with statically typed GDScript, a modular HUD/Floating Window interface, and a data-driven JSON architecture.
 
+## Download & Play (Windows — No Godot Required)
+- **Download Latest Release (`v2.0.0`):** https://github.com/lzheng152/Schoolgameproject/releases/tag/v2.0.0
+  - **Quick Play:** Download `Echoes_of_the_Wild.exe` and double-click to play immediately.
+  - **Install with Desktop & Start Menu Shortcut:** Download `Echoes_of_the_Wild_v2.0.0_Windows.zip`, unzip it, and run `Install_Desktop_Shortcut.bat`.
+
 ## Highlights
 - **Character Creation & Builds:** Choose Name, optional World Seed, **Run Mode** (`Standard` soft-collapse vs. `Permadeath` run-over epitaph deleting save), **5 Races** (`Human`, `Elf`, `Dwarf`, `Beastkin`, `Fairy`), **5 Classes** (*Elin*-style launchpads: `Warrior`, `Rogue`, `Ranger`, `Mage`, `Executioner`), and **10 mechanical Feats**.
 - **Deterministic Seeded Worlds & Real Fog of War:** `30×30` two-biome Overworld (Lush Meadow & Forest + elevated Rocky Highlands) and persistent `20×20` Underground Cavern Dungeon with three-state **Fog of War** (`Unexplored` / `Shrouded` / `Visible`), dynamic **Vision Radius** (Day/Night/Dungeon + Perception), **Nocturnal Prowlers**, and periodic **Camp Raids** starting Day 3.
