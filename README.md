@@ -19,7 +19,11 @@ A 2D top-down sandbox survival roguelike RPG inspired by *Elin*, built in **Godo
   ```
   Run a single suite during TDD with `-Suite <pattern>`, or capture screenshots with `-Screenshots`.
 
-## Documentation
+## Documentation & School Deliverables
+- **Word Documents (`.docx`):**
+  - [English Deliverables Portfolio (`Echoes_of_the_Wild_Deliverables_EN.docx`)](docs/en/Echoes_of_the_Wild_Deliverables_EN.docx)
+  - [Nederlands Overzicht Schoolproducten (`Echoes_of_the_Wild_Deliverables_NL.docx`)](docs/nl/Echoes_of_the_Wild_Deliverables_NL.docx)
+  - [Code Guide & Live Demo Cheat Sheet (`Echoes_of_the_Wild_Code_Guide_and_Demo_Cheat_Sheet.docx`)](docs/Echoes_of_the_Wild_Code_Guide_and_Demo_Cheat_Sheet.docx)
 - **Domain & Standards:** [`GLOSSARY.md`](GLOSSARY.md) · [`CODING_STANDARDS.md`](CODING_STANDARDS.md) · [`docs/adr/`](docs/adr/)
-- **English:** [`docs/en/GDD.md`](docs/en/GDD.md) · [`docs/en/TDD.md`](docs/en/TDD.md) · [`docs/en/DEVLOG.md`](docs/en/DEVLOG.md) · [`docs/en/CHECKLIST.md`](docs/en/CHECKLIST.md) · [`docs/en/CHANGELOG.md`](docs/en/CHANGELOG.md)
-- **Nederlands:** [`docs/nl/GDD.md`](docs/nl/GDD.md) · [`docs/nl/TDD.md`](docs/nl/TDD.md) · [`docs/nl/DEVLOG.md`](docs/nl/DEVLOG.md) · [`docs/nl/CHECKLIST.md`](docs/nl/CHECKLIST.md) · [`docs/nl/CHANGELOG.md`](docs/nl/CHANGELOG.md)
+- **English (Markdown):** [`docs/en/GDD.md`](docs/en/GDD.md) · [`docs/en/TDD.md`](docs/en/TDD.md) · [`docs/en/DEVLOG.md`](docs/en/DEVLOG.md) · [`docs/en/CHECKLIST.md`](docs/en/CHECKLIST.md) · [`docs/en/CHANGELOG.md`](docs/en/CHANGELOG.md)
+- **Nederlands (Markdown):** [`docs/nl/GDD.md`](docs/nl/GDD.md) · [`docs/nl/TDD.md`](docs/nl/TDD.md) · [`docs/nl/DEVLOG.md`](docs/nl/DEVLOG.md) · [`docs/nl/CHECKLIST.md`](docs/nl/CHECKLIST.md) · [`docs/nl/CHANGELOG.md`](docs/nl/CHANGELOG.md)
